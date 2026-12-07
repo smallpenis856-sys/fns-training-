@@ -38,14 +38,11 @@ export default function AdminLayout() {
   const [pending, setPending] = useState(0);
 
   useEffect(() => {
-    setMenuOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
+    if (location.pathname !== '/admin' && !location.pathname.startsWith('/admin/review')) return;
     let active = true;
-    apiGet<AdminDashboardData>('/api/dashboard')
+    apiGet<Pick<AdminDashboardData['counts'], 'pending_reviews'>>('/api/dashboard?part=pending-count')
       .then((data) => {
-        if (active) setPending(data.counts.pending_reviews);
+        if (active) setPending(data.pending_reviews);
       })
       .catch(() => {});
     return () => {
@@ -62,6 +59,7 @@ export default function AdminLayout() {
             key={item.to}
             to={item.to}
             end={item.end}
+            onClick={() => setMenuOpen(false)}
             className={({ isActive }) =>
               `flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition ${
                 isActive

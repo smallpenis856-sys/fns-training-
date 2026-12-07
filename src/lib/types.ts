@@ -139,7 +139,6 @@ export interface AdminDashboardData {
     }[];
     events: { id: number; title: string; type: EventType; starts_at: string }[];
   };
-  recent_activity: ActivityRow[];
 }
 
 export interface ActivityRow {

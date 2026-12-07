@@ -213,36 +213,6 @@ export default function Overview() {
           )}
         </Card>
       </div>
-
-      <Card className="p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
-            Recent activity
-          </h2>
-          <Link to="/admin/activity" className="text-xs font-bold text-teal-600 hover:underline">
-            Full log
-          </Link>
-        </div>
-        {data.recent_activity.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">No activity yet.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-            {data.recent_activity.map((row) => (
-              <li key={row.id} className="py-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                    {activityLabel(row.action)}
-                  </span>
-                  <span className="text-xs text-slate-400">{formatDateTime(row.created_at)}</span>
-                </div>
-                <p className="mt-1 text-sm text-slate-700 dark:text-slate-200 break-anywhere">
-                  {row.detail}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
     </div>
   );
 }

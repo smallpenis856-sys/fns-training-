@@ -107,24 +107,22 @@ async function adminView(settings) {
     { data: tasks },
     { data: submissions },
     { data: events },
-    { data: activity },
     { data: profiles },
   ] = await Promise.all([
     supabase.from('profiles').select('id').eq('role', 'trainee').eq('is_deleted', false),
     supabase.from('tasks').select('*').order('deadline'),
     supabase.from('submissions').select('id,task_id,trainee_id,status,is_late,submitted_at'),
     supabase.from('events').select('*').order('starts_at'),
-    supabase.from('activity_log').select('*').order('created_at', { ascending: false }).limit(8),
     supabase.from('profiles').select('id,full_name,username').eq('is_deleted', false),
   ]);
 
   const pending = (submissions || []).filter((s) => s.status === 'submitted');
-  const overdueTasks = (tasks || []).filter((t) => new Date(t.deadline) < now);
   const submittedKeys = new Set((submissions || []).map((s) => `${s.task_id}:${s.trainee_id}`));
+  const tasksById = new Map((tasks || []).map((task) => [task.id, task]));
   const { data: assignments } = await supabase.from('task_assignments').select('task_id,trainee_id');
   let overdueCount = 0;
   (assignments || []).forEach((a) => {
-    const task = (tasks || []).find((t) => t.id === a.task_id);
+    const task = tasksById.get(a.task_id);
     if (!task) return;
     if (new Date(task.deadline) < now && !submittedKeys.has(`${a.task_id}:${a.trainee_id}`)) {
       overdueCount += 1;
@@ -165,7 +163,6 @@ async function adminView(settings) {
         .filter((e) => isSamePktDay(e.starts_at, now))
         .map((e) => ({ id: e.id, title: e.title, type: e.type, starts_at: e.starts_at })),
     },
-    recent_activity: activity || [],
   };
 }
 
@@ -177,6 +174,17 @@ export default async function handler(req, res) {
     if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
     const actor = await getActor(req);
     if (!actor) return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
+
+    if (req.query.part === 'pending-count') {
+      if (actor.role !== 'admin') return res.status(403).json({ error: 'Admin access required.' });
+      const { count, error } = await supabase
+        .from('submissions')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'submitted');
+      if (error) throw error;
+      return res.status(200).json({ pending_reviews: count || 0 });
+    }
+
     const settings = await getSettings();
     const payload =
       actor.role === 'admin' ? await adminView(settings) : await traineeView(actor, settings);

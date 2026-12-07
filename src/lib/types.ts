@@ -155,7 +155,7 @@ export interface AdminTrainee {
   username: string;
   real_email: string;
   created_at: string;
-  points: number;
+  is_deleted: boolean;
   stats: { submitted: number; approved: number; rejected: number };
 }
 

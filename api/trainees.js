@@ -73,28 +73,21 @@ export default async function handler(req, res) {
       const q = String(req.query.q || '').trim();
       let query = supabase
         .from('profiles')
-        .select('id,full_name,username,real_email,created_at')
-        .eq('role', 'trainee')
-        .eq('is_deleted', false)
-        .order('full_name', { ascending: true });
+        .select('id,full_name,username,real_email,created_at,is_deleted')
+        .eq('role', 'trainee');
+      if (req.query.include_removed !== 'true') query = query.eq('is_deleted', false);
+      query = query.order('full_name', { ascending: true });
       if (q) query = query.ilike('full_name', `%${q}%`);
       const { data: trainees, error } = await query;
       if (error) throw error;
 
       const ids = (trainees || []).map((t) => t.id);
-      const { data: ledger } = ids.length
-        ? await supabase.from('points_ledger').select('trainee_id,points').in('trainee_id', ids)
-        : { data: [] };
       const { data: subs } = ids.length
         ? await supabase
             .from('submissions')
             .select('trainee_id,status')
             .in('trainee_id', ids)
         : { data: [] };
-      const points = new Map();
-      (ledger || []).forEach((r) =>
-        points.set(r.trainee_id, (points.get(r.trainee_id) || 0) + (r.points || 0))
-      );
       const counts = new Map();
       (subs || []).forEach((s) => {
         const c = counts.get(s.trainee_id) || { submitted: 0, approved: 0, rejected: 0 };
@@ -107,7 +100,6 @@ export default async function handler(req, res) {
       return res.status(200).json(
         (trainees || []).map((t) => ({
           ...t,
-          points: points.get(t.id) || 0,
           stats: counts.get(t.id) || { submitted: 0, approved: 0, rejected: 0 },
         }))
       );

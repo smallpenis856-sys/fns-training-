@@ -9,6 +9,7 @@ import {
   Send,
   Trash2,
   MessageSquare,
+  Timer,
 } from 'lucide-react';
 import type { Submission, Task, TaskFile } from '../../lib/types';
 import { countdown, formatBytes, formatDateTime } from '../../lib/format';
@@ -208,14 +209,15 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
             {anyLate ? <LateChip /> : null}
             {variant !== 'history' ? (
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold sm:text-sm ${
+                className={`inline-flex min-h-9 items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold sm:text-sm ${
                   timer.overdue
-                    ? 'bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200'
+                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
                     : timer.urgent
-                    ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                     : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
                 }`}
               >
+                <Timer className="h-4 w-4" aria-hidden="true" />
                 {timer.text}
               </span>
             ) : null}

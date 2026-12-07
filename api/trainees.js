@@ -222,7 +222,15 @@ export default async function handler(req, res) {
       if (password) authUpdates.password = password;
       if (Object.keys(authUpdates).length > 0) {
         const { error } = await supabase.auth.admin.updateUserById(id, authUpdates);
-        if (error) return res.status(400).json({ error: error.message });
+        if (error) {
+          if (/user not found/i.test(error.message || '')) {
+            return res.status(409).json({
+              error:
+                'Supabase Auth could not find the linked login account, so no changes were saved. Check that Vercel’s SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SUPABASE_URL belong to the same Supabase project, then redeploy.',
+            });
+          }
+          return res.status(400).json({ error: error.message });
+        }
       }
 
       await supabase

@@ -63,7 +63,7 @@ export default function AdminLayout() {
             className={({ isActive }) =>
               `flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                 isActive
-                  ? 'bg-lime-200 text-slate-900 dark:bg-lime-300 dark:text-slate-950'
+                  ? 'bg-teal-600 text-white hover:bg-teal-700'
                   : 'bg-white/60 text-slate-600 hover:bg-white dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-800'
               }`
             }

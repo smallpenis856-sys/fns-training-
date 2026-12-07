@@ -23,7 +23,7 @@ const NAV = [
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/admin/tasks', label: 'Tasks', icon: ClipboardList },
   { to: '/admin/review', label: 'Review', icon: FileCheck2, badge: true },
-  { to: '/admin/trainees', label: 'Trainees', icon: Users },
+  { to: '/admin/trainees', label: 'Trainee Management', icon: Users },
   { to: '/admin/events', label: 'Events & attendance', icon: CalendarDays },
   { to: '/admin/progress', label: 'Progress & reports', icon: BarChart3 },
   { to: '/admin/leaderboard', label: 'Leaderboard', icon: Trophy },

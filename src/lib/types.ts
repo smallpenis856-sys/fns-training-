@@ -5,6 +5,7 @@ export interface Profile {
   role: Role;
   username: string;
   full_name: string;
+  real_email: string;
 }
 
 export interface PublicSettings {

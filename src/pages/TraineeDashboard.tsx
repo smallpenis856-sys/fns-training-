@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LogOut, MessageCircle, RefreshCw, AlertCircle } from 'lucide-react';
+import {
+  AlertCircle,
+  BadgeCheck,
+  CircleHelp,
+  LogOut,
+  MessageCircle,
+  RefreshCw,
+  Settings2,
+} from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { apiGet } from '../lib/api';
 import { useNow } from '../lib/useNow';
 import { bucketTasks, isOverdue, taskStatus } from '../lib/taskStatus';
 import { countdown, whatsappLink } from '../lib/format';
 import type { TraineeDashboardData } from '../lib/types';
-import { Button, Card, Skeleton } from '../components/ui';
+import { Button, Card, Modal, Skeleton } from '../components/ui';
 import { BrandMark } from '../components/BrandMark';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { NotificationBell } from '../components/NotificationBell';
@@ -16,13 +24,26 @@ import { EventsSection } from '../components/trainee/EventsSection';
 import { ProgressSection } from '../components/trainee/ProgressSection';
 import { LeaderboardSection } from '../components/trainee/LeaderboardSection';
 
+function initials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] || '')
+    .join('')
+    .toUpperCase();
+}
+
 export default function TraineeDashboard() {
   const { profile, settings, logout } = useAuth();
   const [data, setData] = useState<TraineeDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountPanel, setAccountPanel] = useState<'profile' | 'settings' | null>(null);
   const now = useNow(30000);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -39,6 +60,24 @@ export default function TraineeDashboard() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !accountMenuRef.current?.contains(event.target)) {
+        setAccountOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAccountOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [accountOpen]);
 
   const buckets = useMemo(
     () => (data ? bucketTasks(data.tasks, now) : { current: null, attention: [], history: [] }),
@@ -105,14 +144,88 @@ export default function TraineeDashboard() {
           >
             <RefreshCw className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-            aria-label="Sign out"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
+          <div className="relative" ref={accountMenuRef}>
+            <button
+              type="button"
+              onClick={() => setAccountOpen((open) => !open)}
+              className="rounded-full p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+              aria-label="Open account menu"
+              aria-expanded={accountOpen}
+              aria-controls="trainee-account-menu"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-tr from-rose-400 via-violet-500 to-amber-300 p-[2px]">
+                <span className="flex h-full w-full items-center justify-center rounded-full bg-sky-700 text-xs font-extrabold text-white">
+                  {initials(profile?.full_name || 'Trainee')}
+                </span>
+              </span>
+            </button>
+            {accountOpen ? (
+              <div
+                id="trainee-account-menu"
+                className="absolute right-0 top-full z-50 mt-3 w-[min(24rem,calc(100vw-2rem))] rounded-3xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+              >
+                <div className="mb-2 flex items-center gap-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-rose-400 via-violet-500 to-amber-300 p-[2px]">
+                    <span className="flex h-full w-full items-center justify-center rounded-full bg-sky-700 text-sm font-extrabold text-white">
+                      {initials(profile?.full_name || 'Trainee')}
+                    </span>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-extrabold text-slate-900 dark:text-slate-50">
+                      {profile?.full_name || 'Trainee'}
+                    </span>
+                    <span className="block truncate text-sm text-slate-500 dark:text-slate-400">
+                      {profile?.real_email || `@${profile?.username || ''}`}
+                    </span>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    setAccountPanel('profile');
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl bg-slate-100 px-3 py-3 text-left text-sm font-semibold text-slate-900 dark:bg-slate-800 dark:text-slate-50"
+                >
+                  <BadgeCheck className="h-5 w-5 shrink-0" />
+                  Profile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    setAccountPanel('settings');
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <Settings2 className="h-5 w-5 shrink-0" />
+                  Settings
+                </button>
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setAccountOpen(false)}
+                  className="flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <CircleHelp className="h-5 w-5 shrink-0" />
+                  Help center
+                </a>
+                <div className="my-2 border-t border-slate-200 dark:border-slate-700" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    void logout();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <LogOut className="h-5 w-5 shrink-0" />
+                  Sign out
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
       </header>
 
@@ -251,6 +364,45 @@ export default function TraineeDashboard() {
           </a>
         </div>
       </nav>
+
+      <Modal
+        open={accountPanel === 'profile'}
+        onClose={() => setAccountPanel(null)}
+        title="Profile"
+      >
+        <dl className="space-y-4">
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Full name</dt>
+            <dd className="mt-1 font-semibold text-slate-900 dark:text-slate-50">{profile?.full_name || 'Trainee'}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Username</dt>
+            <dd className="mt-1 font-semibold text-slate-900 dark:text-slate-50">@{profile?.username}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Email</dt>
+            <dd className="mt-1 break-all font-semibold text-slate-900 dark:text-slate-50">{profile?.real_email || 'Not added'}</dd>
+          </div>
+        </dl>
+      </Modal>
+
+      <Modal
+        open={accountPanel === 'settings'}
+        onClose={() => setAccountPanel(null)}
+        title="Settings"
+      >
+        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          Need to update your account details or password? Contact your Admin Officer and they can help.
+        </p>
+        <a
+          href={waHref}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-600 px-4 text-sm font-bold text-white hover:bg-teal-700"
+        >
+          Contact Admin Officer
+        </a>
+      </Modal>
     </div>
   );
 }

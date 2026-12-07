@@ -51,7 +51,7 @@ export default function AdminLayout() {
   }, [location.pathname]);
 
   const navList = (
-    <nav className="space-y-1 p-3">
+    <nav className="space-y-2 p-3">
       {NAV.map((item) => {
         const Icon = item.icon;
         return (
@@ -61,10 +61,10 @@ export default function AdminLayout() {
             end={item.end}
             onClick={() => setMenuOpen(false)}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition ${
+              `flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                 isActive
-                  ? 'bg-teal-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                  ? 'bg-lime-200 text-slate-900 dark:bg-lime-300 dark:text-slate-950'
+                  : 'bg-white/60 text-slate-600 hover:bg-white dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-800'
               }`
             }
           >
@@ -83,7 +83,7 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="hidden h-dvh min-h-0 w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex dark:border-slate-800 dark:bg-slate-900">
+      <aside className="hidden h-dvh min-h-0 w-64 shrink-0 flex-col border-r border-slate-200 bg-slate-100/90 lg:flex dark:border-slate-800 dark:bg-slate-900">
         <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800">
           <BrandMark className="h-10 w-10" />
           <div className="min-w-0">
@@ -100,7 +100,7 @@ export default function AdminLayout() {
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="flex w-full items-center gap-3 rounded-full bg-white/60 px-3.5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             <LogOut className="h-5 w-5" />
             Sign out
@@ -134,7 +134,7 @@ export default function AdminLayout() {
             onClick={() => setMenuOpen(false)}
           >
             <div
-              className="flex h-full min-h-0 w-72 max-w-[85vw] flex-col bg-white dark:bg-slate-900"
+              className="flex h-full min-h-0 w-72 max-w-[85vw] flex-col bg-slate-100 dark:bg-slate-900"
               onClick={(event) => event.stopPropagation()}
             >
               <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
@@ -156,7 +156,7 @@ export default function AdminLayout() {
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-600 dark:text-slate-300"
+                  className="flex w-full items-center gap-3 rounded-full bg-white/60 px-3.5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
                   <LogOut className="h-5 w-5" />
                   Sign out

@@ -85,8 +85,8 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800">
+      <aside className="hidden h-dvh min-h-0 w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800">
           <BrandMark className="h-10 w-10" />
           <div className="min-w-0">
             <p className="truncate text-sm font-extrabold text-slate-900 dark:text-slate-50">
@@ -97,8 +97,8 @@ export default function AdminLayout() {
             </p>
           </div>
         </div>
-        <div className="sticky top-0">{navList}</div>
-        <div className="border-t border-slate-200 p-3 dark:border-slate-800">
+        <div className="min-h-0 flex-1 overflow-y-auto">{navList}</div>
+        <div className="shrink-0 border-t border-slate-200 p-3 dark:border-slate-800">
           <button
             type="button"
             onClick={() => void logout()}
@@ -136,10 +136,10 @@ export default function AdminLayout() {
             onClick={() => setMenuOpen(false)}
           >
             <div
-              className="flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto bg-white dark:bg-slate-900"
+              className="flex h-full min-h-0 w-72 max-w-[85vw] flex-col bg-white dark:bg-slate-900"
               onClick={(event) => event.stopPropagation()}
             >
-              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
                 <div className="flex items-center gap-2">
                   <BrandMark className="h-9 w-9 shrink-0" />
                   <p className="text-sm font-extrabold">Admin Officer</p>
@@ -153,8 +153,8 @@ export default function AdminLayout() {
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <div className="flex-1">{navList}</div>
-              <div className="border-t border-slate-200 p-3 dark:border-slate-800">
+              <div className="min-h-0 flex-1 overflow-y-auto">{navList}</div>
+              <div className="shrink-0 border-t border-slate-200 p-3 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => void logout()}

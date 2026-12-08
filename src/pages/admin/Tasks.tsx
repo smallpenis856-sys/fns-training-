@@ -1,0 +1,513 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Plus, Pencil, Trash2, ListChecks, FileText, Users } from 'lucide-react';
+import { apiGet, apiSend } from '../../lib/api';
+import { formatDateTime, formatBytes, pktDateInput } from '../../lib/format';
+import { uploadTaskFile } from '../../lib/upload';
+import type { UploadedFile } from '../../lib/upload';
+import type { AdminTrainee, Task, TaskFile } from '../../lib/types';
+import { useToast } from '../../contexts/ToastContext';
+import { FilePreview } from '../../components/FilePreview';
+import type { PreviewFile } from '../../components/FilePreview';
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  Field,
+  Modal,
+  PageHeader,
+  Skeleton,
+  inputClass,
+} from '../../components/ui';
+import { FileUploader } from '../../components/FileUploader';
+
+function TaskForm({
+  open,
+  onClose,
+  task,
+  trainees,
+  onSaved,
+}: {
+  open: boolean;
+  onClose: () => void;
+  task: Task | null;
+  trainees: AdminTrainee[];
+  onSaved: () => void | Promise<void>;
+}) {
+  const toast = useToast();
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [deadlineDate, setDeadlineDate] = useState('');
+  const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [existingFiles, setExistingFiles] = useState<TaskFile[]>([]);
+  const [removedFileIds, setRemovedFileIds] = useState<number[]>([]);
+  const [assignTo, setAssignTo] = useState<'all' | 'individual'>('all');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [extraTrainees, setExtraTrainees] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!open) return;
+    setTitle(task?.title || '');
+    setDescription(task?.description || '');
+    setDeadlineDate(task ? pktDateInput(task.deadline) : '');
+    setExistingFiles(task?.files || []);
+    setRemovedFileIds([]);
+    setFiles([]);
+    setAssignTo('all');
+    setSelected([]);
+    setExtraTrainees([]);
+    setErrors({});
+  }, [open, task]);
+
+  const save = async () => {
+    const nextErrors: Record<string, string> = {};
+    if (!title.trim()) nextErrors.title = 'Please enter a task title.';
+    if (!deadlineDate) nextErrors.deadline = 'Please choose the deadline date.';
+    if (!task && files.length === 0) nextErrors.files = 'Please attach at least one file.';
+    if (task && existingFiles.length - removedFileIds.length + files.length < 1) {
+      nextErrors.files = 'A task must keep at least one file.';
+    }
+    if (!task && assignTo === 'individual' && selected.length === 0) {
+      nextErrors.trainees = 'Please select at least one trainee.';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+    setBusy(true);
+    try {
+      if (task) {
+        await apiSend('/api/tasks', 'PUT', {
+          id: task.id,
+          title,
+          description,
+          deadlineDate,
+          addFiles: files.map((f) => ({ file_name: f.fileName, path: f.path, mime_type: f.mimeType, size: f.size })),
+          removeFileIds: removedFileIds,
+          addTraineeIds: extraTrainees,
+        });
+        toast.push('Task updated.', 'success');
+      } else {
+        await apiSend('/api/tasks', 'POST', {
+          title,
+          description,
+          deadlineDate,
+          files: files.map((f) => ({ file_name: f.fileName, path: f.path, mime_type: f.mimeType, size: f.size })),
+          assignTo,
+          traineeIds: selected,
+        });
+        toast.push('Task created and trainees notified by email.', 'success');
+      }
+      await onSaved();
+      onClose();
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not save the task.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggle = (id: string, list: string[], setter: (value: string[]) => void) => {
+    setter(list.includes(id) ? list.filter((v) => v !== id) : [...list, id]);
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={task ? 'Edit task' : 'New weekly task'}
+      size="lg"
+      footer={
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button onClick={save} loading={busy}>
+            {task ? 'Save changes' : 'Create task'}
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Task title" required error={errors.title}>
+          <input
+            className={inputClass}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="e.g. Week 3 — Build a landing page"
+          />
+        </Field>
+
+        <Field label="Description (optional)">
+          <textarea
+            className={`${inputClass} min-h-24`}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            placeholder="Instructions for the trainees"
+          />
+        </Field>
+
+        <Field
+          label="Deadline date"
+          required
+          error={errors.deadline}
+          hint="The deadline is automatically set to 11:59 PM Asia/Karachi on this date."
+        >
+          <input
+            type="date"
+            className={inputClass}
+            value={deadlineDate}
+            onChange={(event) => setDeadlineDate(event.target.value)}
+          />
+        </Field>
+
+        {task ? (
+          <div>
+            <p className="mb-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Current files
+            </p>
+            <ul className="space-y-2">
+              {existingFiles.map((file) => {
+                const removed = removedFileIds.includes(file.id);
+                return (
+                  <li
+                    key={file.id}
+                    className="flex items-center gap-2 rounded-xl border border-slate-200 p-2.5 text-sm dark:border-slate-800"
+                  >
+                    <FileText className="h-4 w-4 text-teal-600" />
+                    <span className={`min-w-0 flex-1 truncate ${removed ? 'line-through opacity-50' : ''}`}>
+                      {file.file_name}
+                    </span>
+                    <span className="text-xs text-slate-500">{formatBytes(file.size_bytes)}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRemovedFileIds((prev) =>
+                          prev.includes(file.id)
+                            ? prev.filter((id) => id !== file.id)
+                            : [...prev, file.id]
+                        )
+                      }
+                      className="text-xs font-semibold text-rose-600"
+                    >
+                      {removed ? 'Undo' : 'Remove'}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+
+        <Field label={task ? 'Add more files' : 'Task files'} required={!task} error={errors.files}>
+          <FileUploader
+            upload={(file, onProgress) => uploadTaskFile(task?.id || null, file, onProgress)}
+            onChange={setFiles}
+            label={task ? 'Add files' : 'Add the PDF form and any extra files'}
+            hint="The first file you add becomes the main task form."
+          />
+        </Field>
+
+        {task ? (
+          <div>
+            <p className="mb-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Add trainees to this task
+            </p>
+            <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-800">
+              {trainees
+                .filter((t) => !(task.assigned_ids || []).includes(t.id))
+                .map((trainee) => (
+                  <label key={trainee.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-slate-300 text-teal-600"
+                      checked={extraTrainees.includes(trainee.id)}
+                      onChange={() => toggle(trainee.id, extraTrainees, setExtraTrainees)}
+                    />
+                    {trainee.full_name}
+                  </label>
+                ))}
+              {trainees.filter((t) => !(task.assigned_ids || []).includes(t.id)).length === 0 ? (
+                <p className="px-2 py-2 text-xs text-slate-500">
+                  Every trainee is already assigned.
+                </p>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <div>
+            <p className="mb-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Send to <span className="text-rose-500">*</span>
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setAssignTo('all')}
+                className={`rounded-xl border p-3 text-left text-sm font-semibold ${
+                  assignTo === 'all'
+                    ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/40'
+                    : 'border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                Send to All
+                <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                  {trainees.length} current trainee(s)
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAssignTo('individual')}
+                className={`rounded-xl border p-3 text-left text-sm font-semibold ${
+                  assignTo === 'individual'
+                    ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/40'
+                    : 'border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                Send to Individual
+                <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                  Choose specific trainees
+                </span>
+              </button>
+            </div>
+
+            {assignTo === 'individual' ? (
+              <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-800">
+                {trainees.map((trainee) => (
+                  <label
+                    key={trainee.id}
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-slate-300 text-teal-600"
+                      checked={selected.includes(trainee.id)}
+                      onChange={() => toggle(trainee.id, selected, setSelected)}
+                    />
+                    {trainee.full_name}
+                  </label>
+                ))}
+              </div>
+            ) : null}
+            {errors.trainees ? (
+              <p className="mt-1.5 text-sm font-medium text-rose-600">{errors.trainees}</p>
+            ) : null}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+export default function Tasks() {
+  const toast = useToast();
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [trainees, setTrainees] = useState<AdminTrainee[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Task | null>(null);
+  const [deleting, setDeleting] = useState<Task | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<PreviewFile | null>(null);
+
+  const openTaskFile = async (file: TaskFile) => {
+    try {
+      const res = await apiGet<{ url: string; file_name: string; mime_type: string }>(
+        `/api/tasks?action=file-url&fileId=${file.id}`
+      );
+      setPreview({
+        name: res.file_name,
+        url: res.url,
+        mime: res.mime_type,
+        size: file.size_bytes,
+        provider: 'supabase',
+      });
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not open the file.', 'error');
+    }
+  };
+
+  const load = useCallback(async () => {
+    try {
+      const [taskRes, traineeRes] = await Promise.all([
+        apiGet<{ tasks: Task[] }>('/api/tasks'),
+        apiGet<AdminTrainee[]>('/api/trainees'),
+      ]);
+      setTasks(taskRes.tasks);
+      setTrainees(traineeRes);
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not load tasks.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const remove = async () => {
+    if (!deleting) return;
+    setBusy(true);
+    try {
+      await apiSend('/api/tasks', 'DELETE', { id: deleting.id });
+      toast.push('Task deleted and leaderboard recalculated.', 'success');
+      setDeleting(null);
+      await load();
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not delete the task.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Tasks"
+        subtitle="One practical task per week. Trainees only see the tasks assigned to them."
+        action={
+          <Button
+            icon={<Plus className="h-5 w-5" />}
+            onClick={() => {
+              setEditing(null);
+              setFormOpen(true);
+            }}
+          >
+            New task
+          </Button>
+        }
+      />
+
+      {loading ? (
+        <div className="space-y-3">
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+        </div>
+      ) : tasks.length === 0 ? (
+        <Card>
+          <EmptyState
+            title="No tasks yet"
+            description="Create the first weekly task — attach the PDF form and pick a deadline."
+            action={
+              <Button onClick={() => setFormOpen(true)} icon={<Plus className="h-5 w-5" />}>
+                New task
+              </Button>
+            }
+          />
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {tasks.map((task) => (
+            <Card key={task.id} className="p-5">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
+                    {task.title}
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    Deadline {formatDateTime(task.deadline)}
+                  </p>
+                  {task.description ? (
+                    <p className="mt-2 line-clamp-2 text-sm text-slate-600 dark:text-slate-300">
+                      {task.description}
+                    </p>
+                  ) : null}
+                  <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      <Users className="h-3.5 w-3.5" />
+                      {task.assigned_count || 0} assigned
+                    </span>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      {task.submission_count || 0} submissions
+                    </span>
+                    {(task.pending_review_count || 0) > 0 ? (
+                      <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                        {task.pending_review_count} pending review
+                      </span>
+                    ) : null}
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+                      {task.approved_count || 0} approved
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={<ListChecks className="h-4 w-4" />}
+                    to={`/admin/tasks/${task.id}`}
+                  >
+                    Status
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={<Pencil className="h-4 w-4" />}
+                    onClick={() => {
+                      setEditing(task);
+                      setFormOpen(true);
+                    }}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<Trash2 className="h-4 w-4" />}
+                    onClick={() => setDeleting(task)}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400">
+                {task.files.map((file) => (
+                  <button
+                    key={file.id}
+                    type="button"
+                    onClick={() => void openTaskFile(file)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 hover:border-teal-400 dark:border-slate-700"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    {file.file_name}
+                  </button>
+                ))}
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <TaskForm
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        task={editing}
+        trainees={trainees}
+        onSaved={load}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        title="Delete this task?"
+        message={
+          <>
+            <p>
+              <strong>All data of this task will be deleted</strong> — including every submission,
+              grade and the points earned from it. The leaderboard will be recalculated.
+            </p>
+            <p className="mt-2">This cannot be undone.</p>
+          </>
+        }
+        confirmLabel="Delete task"
+        danger
+        busy={busy}
+        onConfirm={remove}
+        onCancel={() => setDeleting(null)}
+      />
+
+      <FilePreview file={preview} onClose={() => setPreview(null)} />
+    </div>
+  );
+}

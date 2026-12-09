@@ -1,7 +1,7 @@
 {
-  "name": "Online Internship Program",
-  "short_name": "Internship",
-  "description": "Weekly tasks, submissions, feedback, events and leaderboard for trainees and the Admin Officer.",
+  "name": "E Training Program",
+  "short_name": "E Training",
+  "description": "E Training Program \u2014 tasks, submissions, feedback, events and leaderboard for trainees and the Admin Officer.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -10,7 +10,10 @@
   "theme_color": "#0d9488",
   "lang": "en",
   "dir": "ltr",
-  "categories": ["education", "productivity"],
+  "categories": [
+    "education",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",

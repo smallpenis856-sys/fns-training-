@@ -132,7 +132,7 @@ export default function TraineeDashboard() {
               Hi, {profile?.full_name || 'Trainee'} 👋
             </p>
             <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-              {data?.settings.program_name || 'Online Internship Program'}
+              {data?.settings.program_name || 'E Training Program'}
             </p>
           </div>
           <NotificationBell notices={notices} />

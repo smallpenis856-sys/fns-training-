@@ -1,7 +1,7 @@
 import supabase from '../../api/db-client.js';
 
 const DEFAULTS = {
-  program_name: process.env.PROGRAM_NAME || 'Online Internship Program',
+  program_name: process.env.PROGRAM_NAME || 'E Training Program',
   batch_name: process.env.BATCH_NAME || 'Current Batch',
   admin_email: process.env.ADMIN_OFFICER_EMAIL || '',
   admin_whatsapp: process.env.ADMIN_OFFICER_WHATSAPP || '',

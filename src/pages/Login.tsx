@@ -49,7 +49,7 @@ export default function Login() {
         <div className="mb-6 flex flex-col items-center text-center">
           <BrandMark className="h-16 w-16" />
           <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50">
-            Online Internship Program
+            E Training Program
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Sign in with the username and password from your Admin Officer

@@ -221,7 +221,7 @@ create policy no_direct_access on public.login_attempts for all using (false);
 
 -- ------------------------------------------------------------- seed data
 insert into public.settings (key, value) values
-  ('program_name', 'Online Internship Program'),
+  ('program_name', 'E Training Program'),
   ('batch_name', 'Batch 2026'),
   ('admin_email', ''),
   ('admin_whatsapp', '')

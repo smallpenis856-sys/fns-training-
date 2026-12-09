@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Check,
@@ -22,7 +22,6 @@ import type { PreviewFile } from '../../components/FilePreview';
 export default function ReviewDetail() {
   const { submissionId } = useParams();
   const toast = useToast();
-  const navigate = useNavigate();
   const [submission, setSubmission] = useState<AdminSubmission | null>(null);
   const [history, setHistory] = useState<AdminSubmission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,7 +55,7 @@ export default function ReviewDetail() {
     void load();
   }, [load]);
 
-  const save = async (andNext = false) => {
+  const save = async () => {
     if (!submission) return;
     if (decision === 'rejected' && !feedback.trim()) {
       setFormError('Please write feedback so the trainee knows what to improve.');
@@ -77,12 +76,7 @@ export default function ReviewDetail() {
           : 'Rejected. The trainee has been emailed your feedback.',
         'success'
       );
-      if (andNext && decision === 'approved') {
-        const queue = await apiGet<{ submissions: AdminSubmission[] }>('/api/submissions?action=pending');
-        const next = queue.submissions.find((item) => item.id !== submission.id);
-        if (next) navigate(`/admin/review/${next.id}`);
-        else navigate('/admin/review');
-      } else await load();
+      await load();
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not save the decision.', 'error');
     } finally {
@@ -300,22 +294,10 @@ export default function ReviewDetail() {
             />
           </Field>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {[
-            'Well done, neat work!',
-            'PDF form incomplete, please fill all fields and re-submit.',
-            'Video link/file is unclear.',
-            'Please add more detail to your answers.',
-            'Good effort—please review the instructions and try again.',
-          ].map((suggestion) => (
-            <button key={suggestion} type="button" onClick={() => setFeedback(suggestion)} className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-teal-500 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200">{suggestion}</button>
-          ))}
-        </div>
 
-        <Button className="mt-4" size="lg" block loading={busy} onClick={() => void save()}>
+        <Button className="mt-4" size="lg" block loading={busy} onClick={save}>
           {alreadyReviewed ? 'Save decision' : decision === 'approved' ? 'Approve submission' : 'Reject submission'}
         </Button>
-        {!alreadyReviewed ? <Button className="mt-2" variant="secondary" size="lg" block loading={busy} disabled={decision !== 'approved'} onClick={() => void save(true)}>Approve &amp; Next</Button> : null}
       </Card>
 
       {history.length > 0 ? (

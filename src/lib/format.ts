@@ -101,15 +101,12 @@ export function countdown(deadlineIso: string, now: number): Countdown {
 
 export function eventTypeLabel(type: string): string {
   switch (type) {
-    case 'online_session':
     case 'learning_session':
-      return 'Online Session';
+      return 'Learning Session';
     case 'public_speaking_talk':
       return 'Public Speaking Talk';
     case 'professional_visit':
       return 'Professional Visit';
-    case 'in_person_workshop':
-      return 'In-Person Workshop / Meetup';
     case 'announcement':
       return 'Announcement';
     default:
@@ -119,15 +116,12 @@ export function eventTypeLabel(type: string): string {
 
 export function eventTypeEmoji(type: string): string {
   switch (type) {
-    case 'online_session':
     case 'learning_session':
-      return '💻';
+      return '🎓';
     case 'public_speaking_talk':
       return '🎤';
     case 'professional_visit':
       return '🏢';
-    case 'in_person_workshop':
-      return '🤝';
     default:
       return '📣';
   }

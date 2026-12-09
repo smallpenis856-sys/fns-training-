@@ -101,7 +101,7 @@ function buildSheets(data: FullReport): Sheet[] {
 
 export default function Settings() {
   const toast = useToast();
-  const [tab, setTab] = useState<TabKey>(() => new URLSearchParams(window.location.search).get('tab') === 'storage' ? 'storage' : 'contact');
+  const [tab, setTab] = useState<TabKey>('contact');
   const [info, setInfo] = useState<SettingsResponse | null>(null);
   const [storage, setStorage] = useState<StorageResponse | null>(null);
   const [emails, setEmails] = useState<EmailLogRow[]>([]);

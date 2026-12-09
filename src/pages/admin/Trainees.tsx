@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Copy,
   Eye,
@@ -12,8 +12,13 @@ import {
   Upload,
   CheckCircle2,
   AlertCircle,
+  Users,
+  Filter,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { apiGet, apiSend } from '../../lib/api';
+import { formatDateTime } from '../../lib/format';
 import { parseSpreadsheet } from '../../lib/export';
 import type { AdminTrainee } from '../../lib/types';
 import { useToast } from '../../contexts/ToastContext';
@@ -431,47 +436,76 @@ export default function Trainees() {
   const toast = useToast();
   const [trainees, setTrainees] = useState<AdminTrainee[]>([]);
   const [query, setQuery] = useState('');
+  const [activityFilter, setActivityFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [editing, setEditing] = useState<AdminTrainee | null>(null);
   const [deleting, setDeleting] = useState<AdminTrainee | null>(null);
   const [busy, setBusy] = useState(false);
-  const [revealed, setRevealed] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     try {
-      setTrainees(await apiGet<AdminTrainee[]>(`/api/trainees?q=${encodeURIComponent(query)}`));
+      setTrainees(await apiGet<AdminTrainee[]>('/api/trainees?include_removed=true'));
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not load trainees.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [query, toast]);
+  }, [toast]);
 
   useEffect(() => {
-    const id = window.setTimeout(() => void load(), 200);
-    return () => window.clearTimeout(id);
+    void load();
   }, [load]);
 
-  const reveal = async (trainee: AdminTrainee) => {
-    if (revealed[trainee.id]) {
-      setRevealed((prev) => {
-        const next = { ...prev };
-        delete next[trainee.id];
-        return next;
-      });
-      return;
-    }
-    try {
-      const res = await apiGet<{ password: string }>(
-        `/api/trainees?action=password&id=${trainee.id}`
-      );
-      setRevealed((prev) => ({ ...prev, [trainee.id]: res.password || 'Not available' }));
-    } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Could not show the password.', 'error');
-    }
-  };
+  const filteredTrainees = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return trainees.filter((trainee) => {
+      const matchesQuery =
+        !q ||
+        trainee.full_name.toLowerCase().includes(q) ||
+        trainee.username.toLowerCase().includes(q) ||
+        trainee.real_email.toLowerCase().includes(q);
+      const activity = trainee.stats.approved + trainee.stats.submitted + trainee.stats.rejected;
+      const inactive = !trainee.is_deleted && activity === 0;
+      const matchesActivity =
+        activityFilter === 'all' ||
+        (activityFilter === 'awaiting' && trainee.stats.submitted > 0) ||
+        (activityFilter === 'progress' && activity > 0) ||
+        (activityFilter === 'none' && inactive);
+      const matchesStatus =
+        statusFilter === 'all' ||
+        (statusFilter === 'active' && !trainee.is_deleted && !inactive) ||
+        (statusFilter === 'inactive' && inactive) ||
+        (statusFilter === 'removed' && trainee.is_deleted);
+      return matchesQuery && matchesActivity && matchesStatus;
+    });
+  }, [activityFilter, query, statusFilter, trainees]);
+
+  const pageSize = 10;
+  const pageCount = Math.max(1, Math.ceil(filteredTrainees.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const visibleTrainees = filteredTrainees.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const firstVisible = filteredTrainees.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const lastVisible = Math.min(currentPage * pageSize, filteredTrainees.length);
+  const pageStart = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
+  const pageNumbers = Array.from({ length: Math.min(5, pageCount) }, (_, index) => pageStart + index);
+  const summary = useMemo(() => {
+    const active = trainees.filter((trainee) => !trainee.is_deleted);
+    const inactive = active.filter(
+      (trainee) =>
+        trainee.stats.approved + trainee.stats.submitted + trainee.stats.rejected === 0
+    );
+    return {
+      total: active.length,
+      withProgress: active.length - inactive.length,
+      awaitingReview: active.reduce((sum, trainee) => sum + trainee.stats.submitted, 0),
+      inactive: inactive.length,
+      removed: trainees.length - active.length,
+    };
+  }, [trainees]);
 
   const remove = async () => {
     if (!deleting) return;
@@ -491,8 +525,8 @@ export default function Trainees() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Trainees"
-        subtitle="Create, edit and remove trainee accounts. There is no public sign-up."
+        title="Trainee Management"
+        subtitle="Manage trainee accounts, login details and learning progress."
         action={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -500,7 +534,7 @@ export default function Trainees() {
               icon={<FileSpreadsheet className="h-5 w-5" />}
               onClick={() => setBulkOpen(true)}
             >
-              Bulk create
+              Bulk import
             </Button>
             <Button
               icon={<Plus className="h-5 w-5" />}
@@ -509,94 +543,226 @@ export default function Trainees() {
                 setFormOpen(true);
               }}
             >
-              New trainee
+              Add New Trainee
             </Button>
           </div>
         }
       />
 
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input
-          className={`${inputClass} pl-10`}
-          placeholder="Search by name"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {loading ? (
+          <>
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+          </>
+        ) : (
+          [
+            { label: 'Active accounts', value: summary.total, note: 'Not removed', Icon: Users, tone: 'bg-violet-100 text-violet-600' },
+            { label: 'With progress', value: summary.withProgress, note: 'Learning activity recorded', Icon: CheckCircle2, tone: 'bg-emerald-100 text-emerald-700' },
+            { label: 'Awaiting review', value: summary.awaitingReview, note: 'Submissions to review', Icon: AlertCircle, tone: 'bg-amber-100 text-amber-700' },
+            { label: 'Removed', value: summary.removed, note: 'Login access removed', Icon: Trash2, tone: 'bg-rose-100 text-rose-700' },
+          ].map(({ label, value, note, Icon, tone }) => (
+            <Card key={label} className="flex items-center justify-between gap-3 p-4">
+              <div>
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</p>
+                <p className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-slate-50">{value.toLocaleString()}</p>
+                <p className="mt-0.5 text-[11px] text-slate-400">{note}</p>
+              </div>
+              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${tone}`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+            </Card>
+          ))
+        )}
       </div>
 
-      {loading ? (
-        <Skeleton className="h-64" />
-      ) : trainees.length === 0 ? (
-        <Card>
-          <EmptyState
-            title="No trainees found"
-            description="Create a trainee account or import a spreadsheet."
-          />
-        </Card>
-      ) : (
-        <div className="grid gap-3">
-          {trainees.map((trainee) => (
-            <Card key={trainee.id} className="p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="min-w-0 flex-1">
-                  <p className="text-base font-bold text-slate-900 dark:text-slate-50">
-                    {trainee.full_name}
-                  </p>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
-                    <span className="font-mono">{trainee.username}</span> · {trainee.real_email}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
-                    <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-teal-900 dark:bg-teal-950 dark:text-teal-200">
-                      {trainee.points} points
-                    </span>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                      {trainee.stats.approved} approved
-                    </span>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                      {trainee.stats.submitted} waiting
-                    </span>
-                    {revealed[trainee.id] ? (
-                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-mono text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-                        {revealed[trainee.id]}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon={revealed[trainee.id] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    onClick={() => void reveal(trainee)}
-                  >
-                    {revealed[trainee.id] ? 'Hide' : 'Show'}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon={<Pencil className="h-4 w-4" />}
-                    onClick={() => {
-                      setEditing(trainee);
-                      setFormOpen(true);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<Trash2 className="h-4 w-4" />}
-                    onClick={() => setDeleting(trainee)}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          ))}
+      <Card className="overflow-hidden">
+        <div className="space-y-3 border-b border-slate-200 p-4 dark:border-slate-800">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                className={`${inputClass} pl-10`}
+                placeholder="Search by name, email or username..."
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPage(1);
+                }}
+              />
+            </div>
+            <label className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 dark:border-slate-700 dark:bg-slate-950">
+              <Filter className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+              <span className="sr-only">Filter trainees by activity</span>
+              <select
+                className="min-w-36 bg-transparent text-sm font-semibold text-slate-700 outline-none dark:text-slate-200"
+                value={activityFilter}
+                onChange={(event) => {
+                  setActivityFilter(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="all">All activity</option>
+                <option value="awaiting">Awaiting review</option>
+                <option value="progress">With progress</option>
+                <option value="none">No activity</option>
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter trainees by account status">
+            {[
+              { id: 'all', label: 'All', count: summary.total + summary.removed },
+              { id: 'active', label: 'Active', count: summary.withProgress },
+              { id: 'inactive', label: 'Inactive', count: summary.inactive },
+              { id: 'removed', label: 'Removed', count: summary.removed },
+            ].map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={statusFilter === option.id}
+                onClick={() => {
+                  setStatusFilter(option.id);
+                  setPage(1);
+                }}
+                className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
+                  statusFilter === option.id
+                    ? 'border-teal-600 bg-teal-600 text-white'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                }`}
+              >
+                {option.label} <span className="ml-1 opacity-75">{option.count}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      )}
+
+        {loading ? (
+          <Skeleton className="m-4 h-64" />
+        ) : filteredTrainees.length === 0 ? (
+          <EmptyState
+            title={trainees.length === 0 ? 'No trainees yet' : 'No trainees match these filters'}
+            description={trainees.length === 0 ? 'Add a trainee or import a spreadsheet to get started.' : 'Try a different search or activity filter.'}
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left text-sm">
+                <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+                  <tr>
+                    <th className="px-4 py-3">Trainee</th>
+                    <th className="px-4 py-3">Email</th>
+                    <th className="px-4 py-3">Progress</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Joined</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {visibleTrainees.map((trainee) => (
+                    <tr key={trainee.id} className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/30">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-extrabold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200" aria-hidden="true">
+                            {trainee.full_name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-slate-900 dark:text-slate-50">{trainee.full_name}</p>
+                            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                              {trainee.is_deleted ? 'Login access removed' : `@${trainee.username}`}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{trainee.real_email || '—'}</td>
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-slate-700 dark:text-slate-200">{trainee.stats.approved} approved</p>
+                        <p className="text-xs text-slate-500">{trainee.stats.submitted} awaiting · {trainee.stats.rejected} returned</p>
+                      </td>
+                      <td className="px-4 py-3">
+                        {trainee.is_deleted ? (
+                          <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">Removed</span>
+                        ) : trainee.stats.approved + trainee.stats.submitted + trainee.stats.rejected === 0 ? (
+                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 dark:bg-amber-950 dark:text-amber-300">Inactive · no activity</span>
+                        ) : (
+                          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Active</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500 dark:text-slate-400">{formatDateTime(trainee.created_at)}</td>
+                      <td className="px-4 py-3">
+                        {trainee.is_deleted ? (
+                          <span className="block text-right text-xs text-slate-400">—</span>
+                        ) : (
+                          <div className="flex justify-end gap-1">
+                            <button
+                              type="button"
+                              title="Edit trainee"
+                              aria-label={`Edit ${trainee.full_name}`}
+                              onClick={() => {
+                                setEditing(trainee);
+                                setFormOpen(true);
+                              }}
+                              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Delete trainee"
+                              aria-label={`Delete ${trainee.full_name}`}
+                              onClick={() => setDeleting(trainee)}
+                              className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950 dark:hover:text-rose-300"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Showing {firstVisible}–{lastVisible} of {filteredTrainees.length} trainees
+              </p>
+              <nav className="flex items-center justify-end gap-1" aria-label="Trainee pages">
+                <button
+                  type="button"
+                  aria-label="Previous page"
+                  disabled={currentPage === 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                {pageNumbers.map((number) => (
+                  <button
+                    key={number}
+                    type="button"
+                    aria-current={currentPage === number ? 'page' : undefined}
+                    onClick={() => setPage(number)}
+                    className={`h-9 min-w-9 rounded-lg px-2 text-xs font-bold ${currentPage === number ? 'bg-violet-600 text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+                  >
+                    {number}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  aria-label="Next page"
+                  disabled={currentPage === pageCount}
+                  onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
+                  className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </nav>
+            </div>
+          </>
+        )}
+      </Card>
 
       <TraineeForm
         open={formOpen}

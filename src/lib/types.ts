@@ -5,6 +5,7 @@ export interface Profile {
   role: Role;
   username: string;
   full_name: string;
+  real_email: string;
 }
 
 export interface PublicSettings {
@@ -64,11 +65,9 @@ export interface Task {
 }
 
 export type EventType =
-  | 'online_session'
   | 'learning_session'
   | 'public_speaking_talk'
   | 'professional_visit'
-  | 'in_person_workshop'
   | 'announcement';
 
 export interface EventItem {
@@ -77,13 +76,7 @@ export interface EventItem {
   title: string;
   starts_at: string;
   message: string | null;
-  meeting_link?: string | null;
-  recording_link?: string | null;
-  venue?: string | null;
-  map_link?: string | null;
   my_attendance?: 'present' | 'absent' | null;
-  my_absence_notice?: { reason: string; submitted_at: string } | null;
-  absence_notices?: { trainee_id: string; trainee_name: string; reason: string; submitted_at: string }[];
   attendance?: AttendanceRow[];
 }
 
@@ -147,8 +140,6 @@ export interface AdminDashboardData {
     }[];
     events: { id: number; title: string; type: EventType; starts_at: string }[];
   };
-  recent_activity: ActivityRow[];
-  at_risk?: { name: string; username: string; reason: string }[];
 }
 
 export interface ActivityRow {
@@ -165,7 +156,7 @@ export interface AdminTrainee {
   username: string;
   real_email: string;
   created_at: string;
-  points: number;
+  is_deleted: boolean;
   stats: { submitted: number; approved: number; rejected: number };
 }
 

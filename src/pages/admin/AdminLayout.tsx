@@ -23,7 +23,7 @@ const NAV = [
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/admin/tasks', label: 'Tasks', icon: ClipboardList },
   { to: '/admin/review', label: 'Review', icon: FileCheck2, badge: true },
-  { to: '/admin/trainees', label: 'Trainees', icon: Users },
+  { to: '/admin/trainees', label: 'Trainee Management', icon: Users },
   { to: '/admin/events', label: 'Events & attendance', icon: CalendarDays },
   { to: '/admin/progress', label: 'Progress & reports', icon: BarChart3 },
   { to: '/admin/leaderboard', label: 'Leaderboard', icon: Trophy },
@@ -38,14 +38,11 @@ export default function AdminLayout() {
   const [pending, setPending] = useState(0);
 
   useEffect(() => {
-    setMenuOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
+    if (location.pathname !== '/admin' && !location.pathname.startsWith('/admin/review')) return;
     let active = true;
-    apiGet<AdminDashboardData>('/api/dashboard')
+    apiGet<Pick<AdminDashboardData['counts'], 'pending_reviews'>>('/api/dashboard?part=pending-count')
       .then((data) => {
-        if (active) setPending(data.counts.pending_reviews);
+        if (active) setPending(data.pending_reviews);
       })
       .catch(() => {});
     return () => {
@@ -54,7 +51,7 @@ export default function AdminLayout() {
   }, [location.pathname]);
 
   const navList = (
-    <nav className="space-y-1 p-3">
+    <nav className="space-y-2 p-3">
       {NAV.map((item) => {
         const Icon = item.icon;
         return (
@@ -62,11 +59,12 @@ export default function AdminLayout() {
             key={item.to}
             to={item.to}
             end={item.end}
+            onClick={() => setMenuOpen(false)}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition ${
+              `flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                 isActive
-                  ? 'bg-teal-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                  ? 'bg-teal-600 text-white hover:bg-teal-700'
+                  : 'bg-white/60 text-slate-600 hover:bg-white dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-800'
               }`
             }
           >
@@ -85,8 +83,8 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800">
+      <aside className="hidden h-dvh min-h-0 w-64 shrink-0 flex-col border-r border-slate-200 bg-slate-100/90 lg:flex dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800">
           <BrandMark className="h-10 w-10" />
           <div className="min-w-0">
             <p className="truncate text-sm font-extrabold text-slate-900 dark:text-slate-50">
@@ -97,12 +95,12 @@ export default function AdminLayout() {
             </p>
           </div>
         </div>
-        <div className="sticky top-0">{navList}</div>
-        <div className="border-t border-slate-200 p-3 dark:border-slate-800">
+        <div className="min-h-0 flex-1 overflow-y-auto">{navList}</div>
+        <div className="shrink-0 border-t border-slate-200 p-3 dark:border-slate-800">
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="flex w-full items-center gap-3 rounded-full bg-white/60 px-3.5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             <LogOut className="h-5 w-5" />
             Sign out
@@ -136,10 +134,10 @@ export default function AdminLayout() {
             onClick={() => setMenuOpen(false)}
           >
             <div
-              className="flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto bg-white dark:bg-slate-900"
+              className="flex h-full min-h-0 w-72 max-w-[85vw] flex-col bg-slate-100 dark:bg-slate-900"
               onClick={(event) => event.stopPropagation()}
             >
-              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
                 <div className="flex items-center gap-2">
                   <BrandMark className="h-9 w-9 shrink-0" />
                   <p className="text-sm font-extrabold">Admin Officer</p>
@@ -153,12 +151,12 @@ export default function AdminLayout() {
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <div className="flex-1">{navList}</div>
-              <div className="border-t border-slate-200 p-3 dark:border-slate-800">
+              <div className="min-h-0 flex-1 overflow-y-auto">{navList}</div>
+              <div className="shrink-0 border-t border-slate-200 p-3 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-600 dark:text-slate-300"
+                  className="flex w-full items-center gap-3 rounded-full bg-white/60 px-3.5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
                   <LogOut className="h-5 w-5" />
                   Sign out

@@ -1,5 +1,19 @@
 @import "tailwindcss";
 
+@theme {
+  --color-teal-50: #eff8f1;
+  --color-teal-100: #d9eedf;
+  --color-teal-200: #b8ddc3;
+  --color-teal-300: #89c99d;
+  --color-teal-400: #4eaa6e;
+  --color-teal-500: #218343;
+  --color-teal-600: #015420;
+  --color-teal-700: #01451b;
+  --color-teal-800: #10371c;
+  --color-teal-900: #0d2a17;
+  --color-teal-950: #06180c;
+}
+
 /* Auto dark mode: follows the device setting (prefers-color-scheme). */
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
@@ -13,14 +27,14 @@
     margin: 0;
     font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
       Roboto, sans-serif;
-    background-color: #f6f8f9;
+    background-color: #f4f7f4;
     color: #0f172a;
     -webkit-font-smoothing: antialiased;
   }
 
   @media (prefers-color-scheme: dark) {
     body {
-      background-color: #020617;
+      background-color: #07120a;
       color: #f1f5f9;
     }
   }

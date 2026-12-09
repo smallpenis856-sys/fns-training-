@@ -147,8 +147,6 @@ export default async function handler(req, res) {
         });
       }
 
-      await supabase.from('login_attempts').insert({ username, succeeded: true });
-
       await supabase
         .from('login_attempts')
         .delete()

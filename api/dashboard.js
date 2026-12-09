@@ -30,14 +30,6 @@ async function traineeView(actor, settings) {
       supabase.from('attendance').select('event_id,status').eq('trainee_id', actor.id),
       getLeaderboard(),
     ]);
-  const eventIds = (events || []).map((event) => event.id);
-  const { data: absenceNotices } = eventIds.length
-    ? await supabase
-        .from('event_absence_notices')
-        .select('event_id,reason,submitted_at')
-        .eq('trainee_id', actor.id)
-        .in('event_id', eventIds)
-    : { data: [] };
 
   const { data: files } = taskIds.length
     ? await supabase.from('task_files').select('*').in('task_id', taskIds).order('id')
@@ -94,14 +86,10 @@ async function traineeView(actor, settings) {
     settings: publicSettings(settings),
     serverNow: new Date().toISOString(),
     tasks: enrichedTasks,
-    events: (events || []).map((e) => {
-      const notice = (absenceNotices || []).find((item) => item.event_id === e.id);
-      return {
-        ...e,
-        my_attendance: (attendance || []).find((a) => a.event_id === e.id)?.status || null,
-        my_absence_notice: notice ? { reason: notice.reason, submitted_at: notice.submitted_at } : null,
-      };
-    }),
+    events: (events || []).map((e) => ({
+      ...e,
+      my_attendance: (attendance || []).find((a) => a.event_id === e.id)?.status || null,
+    })),
     progress,
     leaderboard: leaderboard.map((row) => ({
       rank: row.rank,
@@ -119,39 +107,28 @@ async function adminView(settings) {
     { data: tasks },
     { data: submissions },
     { data: events },
-    { data: activity },
     { data: profiles },
   ] = await Promise.all([
     supabase.from('profiles').select('id').eq('role', 'trainee').eq('is_deleted', false),
     supabase.from('tasks').select('*').order('deadline'),
     supabase.from('submissions').select('id,task_id,trainee_id,status,is_late,submitted_at'),
     supabase.from('events').select('*').order('starts_at'),
-    supabase.from('activity_log').select('*').order('created_at', { ascending: false }).limit(8),
     supabase.from('profiles').select('id,full_name,username').eq('is_deleted', false),
   ]);
 
-  const { data: successfulLogins } = await supabase.from('login_attempts').select('username,created_at').eq('succeeded', true).order('created_at', { ascending: false });
   const pending = (submissions || []).filter((s) => s.status === 'submitted');
-  const overdueTasks = (tasks || []).filter((t) => new Date(t.deadline) < now);
   const submittedKeys = new Set((submissions || []).map((s) => `${s.task_id}:${s.trainee_id}`));
+  const tasksById = new Map((tasks || []).map((task) => [task.id, task]));
   const { data: assignments } = await supabase.from('task_assignments').select('task_id,trainee_id');
   let overdueCount = 0;
   (assignments || []).forEach((a) => {
-    const task = (tasks || []).find((t) => t.id === a.task_id);
+    const task = tasksById.get(a.task_id);
     if (!task) return;
     if (new Date(task.deadline) < now && !submittedKeys.has(`${a.task_id}:${a.trainee_id}`)) {
       overdueCount += 1;
     }
   });
 
-  const missed = [];
-  for (const profile of profiles || []) {
-    if (!profile.username) continue;
-    const assigned = (assignments || []).filter((a) => a.trainee_id === profile.id).map((a) => (tasks || []).find((t) => t.id === a.task_id)).filter((t) => t && new Date(t.deadline) < now).sort((a, b) => new Date(b.deadline) - new Date(a.deadline));
-    const absentConsecutive = assigned.slice(0, 2).length === 2 && assigned.slice(0, 2).every((t) => !(submissions || []).some((s) => s.task_id === t.id && s.trainee_id === profile.id));
-    const lastLogin = (successfulLogins || []).find((row) => row.username === profile.username)?.created_at;
-    if (absentConsecutive || !lastLogin || now.getTime() - new Date(lastLogin).getTime() >= 7 * 86400000) missed.push({ name: profile.full_name || profile.username, username: profile.username, reason: absentConsecutive ? 'Missed two consecutive tasks' : !lastLogin ? 'No recorded successful login' : 'No login for 7+ days' });
-  }
   const nameOf = (id) => (profiles || []).find((p) => p.id === id)?.full_name || 'Trainee';
   const taskOf = (id) => (tasks || []).find((t) => t.id === id);
 
@@ -186,8 +163,6 @@ async function adminView(settings) {
         .filter((e) => isSamePktDay(e.starts_at, now))
         .map((e) => ({ id: e.id, title: e.title, type: e.type, starts_at: e.starts_at })),
     },
-    recent_activity: activity || [],
-    at_risk: missed.slice(0, 12),
   };
 }
 
@@ -199,6 +174,17 @@ export default async function handler(req, res) {
     if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
     const actor = await getActor(req);
     if (!actor) return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
+
+    if (req.query.part === 'pending-count') {
+      if (actor.role !== 'admin') return res.status(403).json({ error: 'Admin access required.' });
+      const { count, error } = await supabase
+        .from('submissions')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'submitted');
+      if (error) throw error;
+      return res.status(200).json({ pending_reviews: count || 0 });
+    }
+
     const settings = await getSettings();
     const payload =
       actor.role === 'admin' ? await adminView(settings) : await traineeView(actor, settings);

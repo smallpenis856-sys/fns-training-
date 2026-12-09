@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Search, MessageCircle } from 'lucide-react';
+import { ArrowLeft, Search } from 'lucide-react';
 import { apiGet } from '../../lib/api';
-import { formatDateTime, whatsappLink } from '../../lib/format';
+import { formatDateTime } from '../../lib/format';
 import type { TaskStatusRow } from '../../lib/types';
 import { Button, Card, EmptyState, PageHeader, Skeleton, inputClass } from '../../components/ui';
 import { GradeChip, LateChip, StatusChip } from '../../components/StatusChip';
@@ -12,7 +12,6 @@ const FILTERS = [
   { key: 'pending', label: 'Pending' },
   { key: 'submitted', label: 'Submitted' },
   { key: 'late', label: 'Late' },
-  { key: 'overdue', label: 'Overdue' },
   { key: 'approved', label: 'Approved' },
   { key: 'rejected', label: 'Rejected' },
 ] as const;
@@ -55,7 +54,6 @@ export default function TaskStatus() {
       if (query && !row.full_name.toLowerCase().includes(query.toLowerCase())) return false;
       if (filter === 'all') return true;
       if (filter === 'late') return row.is_late;
-      if (filter === 'overdue') return row.overdue;
       return row.status === filter;
     });
   }, [rows, filter, query]);
@@ -66,7 +64,6 @@ export default function TaskStatus() {
       pending: rows.filter((r) => r.status === 'pending').length,
       submitted: rows.filter((r) => r.status === 'submitted').length,
       late: rows.filter((r) => r.is_late).length,
-      overdue: rows.filter((r) => r.overdue).length,
       approved: rows.filter((r) => r.status === 'approved').length,
       rejected: rows.filter((r) => r.status === 'rejected').length,
     };
@@ -137,7 +134,6 @@ export default function TaskStatus() {
                     <td className="px-4 py-3">
                       <p className="font-bold text-slate-800 dark:text-slate-100">{row.full_name}</p>
                       <p className="text-xs text-slate-500">{row.username}</p>
-                      {(filter === 'pending' || filter === 'overdue') && (row.status === 'pending' || row.overdue) ? <a aria-label={`WhatsApp reminder to ${row.full_name}`} title="Send WhatsApp reminder" href={whatsappLink('', `Hi ${row.full_name}, reminder: ${title} deadline is tonight at 11:59 PM`)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-300"><MessageCircle className="h-3.5 w-3.5" /> WhatsApp reminder</a> : null}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-1.5">

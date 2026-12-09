@@ -56,5 +56,6 @@ export function publicProfile(p) {
     role: p.role,
     username: p.username,
     full_name: p.full_name,
+    real_email: p.real_email || '',
   };
 }

@@ -1,6 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { useAuth } from '../../contexts/AuthContext';
-import { whatsappLink } from '../../lib/format';
+import { useState } from 'react';
 import {
   AlertTriangle,
   ChevronDown,
@@ -11,16 +9,16 @@ import {
   Send,
   Trash2,
   MessageSquare,
+  Timer,
 } from 'lucide-react';
 import type { Submission, Task, TaskFile } from '../../lib/types';
-import { countdown, formatBytes, formatDate, formatDateTime, formatTime, isPdf, pktDateInput } from '../../lib/format';
-import { cacheTaskPdfOffline, getCachedTaskPdfUrl } from '../../lib/offlineTaskPdfs';
+import { countdown, formatBytes, formatDateTime } from '../../lib/format';
 import { isOverdue, latestSubmission, taskStatus } from '../../lib/taskStatus';
 import { apiGet, apiSend } from '../../lib/api';
 import { uploadSubmissionFile } from '../../lib/upload';
 import type { UploadedFile } from '../../lib/upload';
 import { useToast } from '../../contexts/ToastContext';
-import { Button, Card, ConfirmDialog, Modal, inputClass } from '../ui';
+import { Button, Card, ConfirmDialog, inputClass } from '../ui';
 import { GradeChip, LateChip, StatusChip } from '../StatusChip';
 import { FilePreview } from '../FilePreview';
 import type { PreviewFile } from '../FilePreview';
@@ -118,75 +116,23 @@ function SubmissionRow({
 
 export function TaskCard({ task, now, variant, onChanged }: Props) {
   const toast = useToast();
-  const { profile } = useAuth();
   const [expanded, setExpanded] = useState(variant !== 'history');
   const [preview, setPreview] = useState<PreviewFile | null>(null);
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const submitGuard = useRef(false);
-  const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
-  const [undoSeconds, setUndoSeconds] = useState(0);
-  const [successSubmission, setSuccessSubmission] = useState<{
-    id: number;
-    submitted_at: string;
-    is_late: boolean;
-  } | null>(null);
   const [loadingFile, setLoadingFile] = useState<number | null>(null);
 
   const status = taskStatus(task);
   const overdue = isOverdue(task, now);
   const latest = latestSubmission(task);
   const timer = countdown(task.deadline, now);
-  const earlyBonusWindow = 48 * 60 * 60 * 1000;
-  const deadlineIsToday = pktDateInput(task.deadline) === pktDateInput(new Date(now).toISOString());
-  const deadlineNudge =
-    timer.ms < 0
-      ? {
-          text: '⚠️ Overdue — Submit ASAP (-1 late penalty applies)',
-          tone: 'border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200',
-        }
-      : timer.ms >= earlyBonusWindow
-      ? {
-          text: `⚡ Submit within ${countdown(task.deadline, now + earlyBonusWindow).text.replace(/ left$/, '')} to get +2 Early Bonus!`,
-          tone: 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200',
-        }
-      : {
-          text: `🕒 Early bonus ended — Submit before ${deadlineIsToday ? '11:59 PM tonight' : `${formatDate(task.deadline)} at ${formatTime(task.deadline)}`} for +1 On-Time Bonus`,
-          tone: 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-200',
-        };
   const anyLate = (task.submissions || []).some((s) => s.is_late);
   const reviewed = (task.submissions || []).find((s) => s.reviewed_at);
-
-  useEffect(() => {
-    if (!successSubmission) { setUndoSeconds(0); return; }
-    setUndoSeconds(10);
-    const endsAt = Date.now() + 10000;
-    const timerId = window.setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-      setUndoSeconds(remaining);
-      if (remaining === 0) window.clearInterval(timerId);
-    }, 250);
-    return () => window.clearInterval(timerId);
-  }, [successSubmission]);
 
   const openFile = async (file: TaskFile, download = false) => {
     setLoadingFile(file.id);
     try {
-      const pdfFile = isPdf(file.mime_type, file.file_name);
-      if (!download && pdfFile) {
-        const cachedUrl = await getCachedTaskPdfUrl(file.id);
-        if (cachedUrl) {
-          setPreview({
-            name: file.file_name,
-            url: cachedUrl,
-            mime: file.mime_type,
-            size: file.size_bytes,
-            provider: 'supabase',
-          });
-          return;
-        }
-      }
       const res = await apiGet<{ url: string; file_name: string; mime_type: string }>(
         `/api/tasks?action=file-url&fileId=${file.id}`
       );
@@ -199,20 +145,9 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
         link.click();
         link.remove();
       } else {
-        const offlineUrl = pdfFile
-          ? await cacheTaskPdfOffline(file.id, res.url, res.file_name, res.mime_type)
-          : null;
-        if (pdfFile) {
-          toast.push(
-            offlineUrl
-              ? 'PDF saved for offline viewing on this device.'
-              : 'PDF opened, but it could not be saved offline. Keep an internet connection to view it.',
-            offlineUrl ? 'success' : 'error'
-          );
-        }
         setPreview({
           name: res.file_name,
-          url: offlineUrl || res.url,
+          url: res.url,
           mime: res.mime_type,
           size: file.size_bytes,
           provider: 'supabase',
@@ -225,58 +160,23 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
     }
   };
 
-  const cleanName = (value: string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '');
-  const uploadForTask = (file: File, progress: (fraction: number) => void) => {
-    const week = task.title.match(/week\s*([0-9]+)/i)?.[1];
-    const prefix = week ? `Week${week}` : cleanName(task.title).slice(0, 24);
-    const attempt = (task.submissions?.length || 0) + 1;
-    const preferred = `${prefix}_${cleanName(profile?.full_name || 'Trainee')}_Attempt${attempt}.${file.name.split('.').pop() || 'file'}`;
-    return uploadSubmissionFile(task.id, file, progress, preferred);
-  };
-
-  const totalUploadBytes = files.reduce((total, file) => total + file.size, 0);
-
   const submit = async () => {
     if (files.length === 0) {
       toast.push('Please add at least one file before submitting.', 'error');
       return;
     }
-    if (submitGuard.current) return;
-    submitGuard.current = true;
     setSubmitting(true);
     try {
-      const result = await apiSend<{
-        submission: { id: number; submitted_at: string; is_late: boolean };
-      }>('/api/submissions', 'POST', { taskId: task.id, note, files });
-      setSubmitConfirmOpen(false);
-      setSuccessSubmission(result.submission);
+      await apiSend('/api/submissions', 'POST', { taskId: task.id, note, files });
+      toast.push('Your work has been submitted!', 'success');
       setFiles([]);
       setNote('');
+      await onChanged();
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not submit.', 'error');
     } finally {
-      submitGuard.current = false;
       setSubmitting(false);
     }
-  };
-
-  const submittedAt = successSubmission
-    ? `${new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Asia/Karachi',
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }).format(new Date(successSubmission.submitted_at))} at ${new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Asia/Karachi',
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: true,
-      }).format(new Date(successSubmission.submitted_at))}`
-    : '';
-
-  const closeSuccess = () => {
-    setSuccessSubmission(null);
-    void onChanged();
   };
 
   const alertTone =
@@ -299,30 +199,25 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50 sm:text-xl">
               {task.title}
             </h2>
-            <a href={whatsappLink('', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with Week 3 Task: ${task.title}`)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300"><MessageSquare className="h-3.5 w-3.5" /> Ask About This</a>
             <p className="mt-1 flex items-start gap-2 text-sm text-slate-500 dark:text-slate-400">
               <Clock className="mt-0.5 h-4 w-4 shrink-0" />
               <span>Due {formatDateTime(task.deadline)}</span>
             </p>
-            {variant !== 'history' && status !== 'submitted' && status !== 'approved' ? (
-              <p className={`mt-3 rounded-xl border px-3 py-2 text-sm font-bold ${deadlineNudge.tone}`}>
-                {deadlineNudge.text}
-              </p>
-            ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip status={status} />
             {anyLate ? <LateChip /> : null}
             {variant !== 'history' ? (
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold sm:text-sm ${
+                className={`inline-flex min-h-9 items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold sm:text-sm ${
                   timer.overdue
-                    ? 'bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200'
+                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
                     : timer.urgent
-                    ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                     : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
                 }`}
               >
+                <Timer className="h-4 w-4" aria-hidden="true" />
                 {timer.text}
               </span>
             ) : null}
@@ -372,7 +267,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
                 Task files
               </h3>
               <ul className="space-y-2">
-                {task.files.map((file, index) => (
+                {task.files.map((file) => (
                   <li
                     key={file.id}
                     className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3 sm:flex-row sm:items-center dark:border-slate-800"
@@ -408,17 +303,6 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
                       >
                         Download
                       </Button>
-                      {index === 0 && variant !== 'history' ? (
-                        <Button
-                          size="sm"
-                          icon={<Send className="h-4 w-4" />}
-                          onClick={() => setSubmitConfirmOpen(true)}
-                          loading={submitting}
-                          disabled={files.length === 0}
-                        >
-                          Submit
-                        </Button>
-                      ) : null}
                     </div>
                   </li>
                 ))}
@@ -484,7 +368,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
                   </p>
                 </div>
                 <FileUploader
-                  upload={uploadForTask}
+                  upload={(file, onProgress) => uploadSubmissionFile(task.id, file, onProgress)}
                   onChange={setFiles}
                 />
                 <textarea
@@ -494,47 +378,21 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
                   onChange={(event) => setNote(event.target.value)}
                   maxLength={2000}
                 />
+                <Button
+                  size="lg"
+                  block
+                  icon={<Send className="h-5 w-5" />}
+                  onClick={submit}
+                  loading={submitting}
+                  disabled={files.length === 0}
+                >
+                  Submit work
+                </Button>
               </div>
             ) : null}
           </div>
         ) : null}
       </div>
-
-      <ConfirmDialog
-        open={submitConfirmOpen}
-        title="Confirm your submission"
-        message={`Selected files: ${files.length} (${formatBytes(totalUploadBytes)}). Kya aap ne PDF form ke saare fields fill aur save kar liye hain?`}
-        confirmLabel="Submit files"
-        busy={submitting}
-        onConfirm={() => void submit()}
-        onCancel={() => setSubmitConfirmOpen(false)}
-      />
-
-      <Modal
-        open={Boolean(successSubmission)}
-        onClose={closeSuccess}
-        title="Submission received"
-      >
-        <div className="flex flex-col items-center py-5 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-            <Send className="h-8 w-8" />
-          </div>
-          <h3 className="mt-4 text-xl font-extrabold text-emerald-800 dark:text-emerald-300">
-            Submitted Successfully
-          </h3>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-            on {submittedAt}
-          </p>
-          <p className="mt-3 rounded-full bg-emerald-100 px-3 py-1.5 text-sm font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-            {successSubmission?.is_late ? 'Late Submission' : 'On Time / Early Bonus Eligible'}
-          </p>
-          <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
-            Your files are with the Admin Officer for review.
-          </p>
-          <Button className="mt-3" variant="secondary" disabled={undoSeconds === 0} onClick={async () => { if (!successSubmission || undoSeconds === 0) return; try { await apiSend('/api/submissions', 'DELETE', { id: successSubmission.id }); setSuccessSubmission(null); toast.push('Submission undone and its uploaded files removed.', 'success'); await onChanged(); } catch (err) { toast.push(err instanceof Error ? err.message : 'Could not undo submission.', 'error'); } }}>Undo submission ({undoSeconds}s)</Button>
-          <Button className="mt-2" onClick={closeSuccess}>Done</Button>
-        </div>
-      </Modal>
 
       <FilePreview file={preview} onClose={() => setPreview(null)} />
     </Card>

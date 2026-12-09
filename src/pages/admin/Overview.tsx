@@ -19,14 +19,11 @@ export default function Overview() {
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [storageBytes, setStorageBytes] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
       setError('');
-      const [dashboard, storage] = await Promise.all([apiGet<AdminDashboardData>('/api/dashboard'), apiGet<{ storage: { supabase_bytes: number } }>('/api/admin?section=storage')]);
-      setData(dashboard);
-      setStorageBytes(storage.storage.supabase_bytes);
+      setData(await apiGet<AdminDashboardData>('/api/dashboard'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the overview.');
     } finally {
@@ -53,7 +50,7 @@ export default function Overview() {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-48" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
@@ -86,10 +83,6 @@ export default function Overview() {
           </Button>
         }
       />
-
-      {storageBytes !== null && storageBytes >= 800 * 1024 * 1024 ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"><div><p className="font-extrabold">Storage is at or above 80% of the 1 GB Supabase limit</p><p className="text-sm">Review or remove files before storage runs out.</p></div><Link to="/admin/settings?tab=storage" className="rounded-lg bg-amber-700 px-3 py-2 text-sm font-bold text-white">Manage Storage</Link></div> : null}
-
-      <Card className="p-5"><h2 className="mb-3 text-base font-extrabold">Trainees needing follow-up</h2>{(data.at_risk || []).length ? <ul className="space-y-2">{(data.at_risk || []).map((row) => <li key={row.username} className="flex flex-wrap justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950/30"><span className="font-semibold">{row.name} <span className="font-normal text-slate-500">(@{row.username})</span></span><span className="text-amber-800 dark:text-amber-300">{row.reason}</span></li>)}</ul> : <p className="text-sm text-slate-500">No trainees currently meet these follow-up criteria.</p>}</Card>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -220,36 +213,6 @@ export default function Overview() {
           )}
         </Card>
       </div>
-
-      <Card className="p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
-            Recent activity
-          </h2>
-          <Link to="/admin/activity" className="text-xs font-bold text-teal-600 hover:underline">
-            Full log
-          </Link>
-        </div>
-        {data.recent_activity.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">No activity yet.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-            {data.recent_activity.map((row) => (
-              <li key={row.id} className="py-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                    {activityLabel(row.action)}
-                  </span>
-                  <span className="text-xs text-slate-400">{formatDateTime(row.created_at)}</span>
-                </div>
-                <p className="mt-1 text-sm text-slate-700 dark:text-slate-200 break-anywhere">
-                  {row.detail}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Lock, User, AlertCircle, Sparkles, ChevronDown } from 'lucide-react';
+import { Eye, EyeOff, Lock, User, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Button, Card, Field, inputClass } from '../components/ui';
 import { ApiError } from '../lib/api';
@@ -15,7 +15,6 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [showDemo, setShowDemo] = useState(false);
 
   if (!loading && session && profile) {
     return <Navigate to={profile.role === 'admin' ? '/admin' : '/trainee'} replace />;
@@ -128,49 +127,6 @@ export default function Login() {
             username and password.
           </p>
         </Card>
-
-        <div className="mt-4">
-          <button
-            type="button"
-            onClick={() => setShowDemo((v) => !v)}
-            className="mx-auto flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Demo accounts for this preview
-            <ChevronDown className={`h-3.5 w-3.5 transition ${showDemo ? 'rotate-180' : ''}`} />
-          </button>
-          {showDemo ? (
-            <div className="mt-2 rounded-2xl border border-slate-200 bg-white/70 p-4 text-xs dark:border-slate-800 dark:bg-slate-900/60">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUsername('admin');
-                    setPassword('admin12345');
-                  }}
-                  className="rounded-xl border border-slate-200 p-3 text-left hover:border-teal-400 dark:border-slate-700"
-                >
-                  <p className="font-bold text-slate-800 dark:text-slate-100">Admin Officer</p>
-                  <p className="font-mono text-slate-500">admin / admin12345</p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUsername('ali');
-                    setPassword('trainee123');
-                  }}
-                  className="rounded-xl border border-slate-200 p-3 text-left hover:border-teal-400 dark:border-slate-700"
-                >
-                  <p className="font-bold text-slate-800 dark:text-slate-100">Trainee</p>
-                  <p className="font-mono text-slate-500">ali / trainee123</p>
-                </button>
-              </div>
-              <p className="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
-                Tap a card to fill the form. Other sample trainees: sara, hamza (same password).
-              </p>
-            </div>
-          ) : null}
-        </div>
       </div>
     </div>
   );

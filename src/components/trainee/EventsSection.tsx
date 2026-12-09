@@ -2,10 +2,11 @@ import { CalendarDays, MapPin } from 'lucide-react';
 import type { EventItem } from '../../lib/types';
 import { eventTypeEmoji, eventTypeLabel, formatDateTime, whatsappLink } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
+import { WhatsAppIcon } from '../WhatsAppIcon';
 import { Card, EmptyState } from '../ui';
 
 export function EventsSection({ events, now }: { events: EventItem[]; now: number }) {
-  const { profile } = useAuth();
+  const { profile, settings } = useAuth();
   const upcoming = events
     .filter((event) => new Date(event.starts_at).getTime() >= now - 12 * 3600000)
     .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
@@ -50,7 +51,7 @@ export function EventsSection({ events, now }: { events: EventItem[]; now: numbe
               <h3 className="mt-2 text-base font-bold text-slate-900 dark:text-slate-50">
                 {event.title}
               </h3>
-              <a href={whatsappLink('', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with event: ${event.title}`)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:text-emerald-300">Ask About This on WhatsApp</a>
+              <a href={whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with event: ${event.title}`)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:text-emerald-300"><WhatsAppIcon /> Ask about this on WhatsApp</a>
               <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
                 <MapPin className="h-4 w-4" />
                 {formatDateTime(event.starts_at)}

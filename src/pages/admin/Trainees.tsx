@@ -437,7 +437,6 @@ export default function Trainees() {
   const [trainees, setTrainees] = useState<AdminTrainee[]>([]);
   const [query, setQuery] = useState('');
   const [activityFilter, setActivityFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
@@ -469,19 +468,13 @@ export default function Trainees() {
         trainee.username.toLowerCase().includes(q) ||
         trainee.real_email.toLowerCase().includes(q);
       const activity = trainee.stats.approved + trainee.stats.submitted + trainee.stats.rejected;
-      const inactive = !trainee.is_deleted && activity === 0;
       const matchesActivity =
         activityFilter === 'all' ||
         (activityFilter === 'awaiting' && trainee.stats.submitted > 0) ||
         (activityFilter === 'progress' && activity > 0);
-      const matchesStatus =
-        statusFilter === 'all' ||
-        (statusFilter === 'active' && !trainee.is_deleted && !inactive) ||
-        (statusFilter === 'inactive' && inactive) ||
-        (statusFilter === 'removed' && trainee.is_deleted);
-      return matchesQuery && matchesActivity && matchesStatus;
+      return matchesQuery && matchesActivity;
     });
-  }, [activityFilter, query, statusFilter, trainees]);
+  }, [activityFilter, query, trainees]);
 
   const pageSize = 10;
   const pageCount = Math.max(1, Math.ceil(filteredTrainees.length / pageSize));
@@ -599,41 +592,19 @@ export default function Trainees() {
                 className="min-w-36 bg-transparent text-sm font-semibold text-slate-700 outline-none dark:text-slate-200"
                 value={activityFilter}
                 onChange={(event) => {
-                  setActivityFilter(event.target.value);
+                  const value = event.target.value;
+                  setActivityFilter(value);
+                  if (value === 'all') setQuery('');
                   setPage(1);
                 }}
               >
-                <option value="all">All activity</option>
+                <option value="all">All trainees</option>
                 <option value="awaiting">Awaiting review</option>
                 <option value="progress">With progress</option>
               </select>
             </label>
           </div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter trainees by account status">
-            {[
-              { id: 'all', label: 'All', count: summary.total + summary.removed },
-              { id: 'active', label: 'Active', count: summary.withProgress },
-              { id: 'inactive', label: 'Inactive', count: summary.inactive },
-              { id: 'removed', label: 'Removed', count: summary.removed },
-            ].map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={statusFilter === option.id}
-                onClick={() => {
-                  setStatusFilter(option.id);
-                  setPage(1);
-                }}
-                className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
-                  statusFilter === option.id
-                    ? 'border-teal-600 bg-teal-600 text-white'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
-                }`}
-              >
-                {option.label} <span className="ml-1 opacity-75">{option.count}</span>
-              </button>
-            ))}
-          </div>
+
         </div>
 
         {loading ? (

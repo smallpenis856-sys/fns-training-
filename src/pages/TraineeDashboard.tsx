@@ -5,7 +5,6 @@ import {
   CircleHelp,
   LogOut,
   MessageCircle,
-  RefreshCw,
   Settings2,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -129,21 +128,13 @@ export default function TraineeDashboard() {
           <BrandMark className="h-10 w-10 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-base font-extrabold text-slate-900 dark:text-slate-50">
-              Hi, {profile?.full_name || 'Trainee'} 👋
+              Student Portal
             </p>
             <p className="truncate text-xs text-slate-500 dark:text-slate-400">
               {data?.settings.program_name || 'E Training Program'}
             </p>
           </div>
           <NotificationBell notices={notices} />
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="hidden h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 sm:flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-            aria-label="Refresh"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </button>
           <div className="relative" ref={accountMenuRef}>
             <button
               type="button"
@@ -171,9 +162,6 @@ export default function TraineeDashboard() {
                     </span>
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-extrabold text-slate-900 dark:text-slate-50">
-                      {profile?.full_name || 'Trainee'}
-                    </span>
                     <span className="block truncate text-sm text-slate-500 dark:text-slate-400">
                       {profile?.real_email || `@${profile?.username || ''}`}
                     </span>
@@ -371,10 +359,6 @@ export default function TraineeDashboard() {
         title="Profile"
       >
         <dl className="space-y-4">
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Full name</dt>
-            <dd className="mt-1 font-semibold text-slate-900 dark:text-slate-50">{profile?.full_name || 'Trainee'}</dd>
-          </div>
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Username</dt>
             <dd className="mt-1 font-semibold text-slate-900 dark:text-slate-50">@{profile?.username}</dd>

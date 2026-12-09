@@ -20,7 +20,7 @@ import { apiGet, apiSend } from '../../lib/api';
 import { uploadSubmissionFile } from '../../lib/upload';
 import type { UploadedFile } from '../../lib/upload';
 import { useToast } from '../../contexts/ToastContext';
-import { Button, Card, ConfirmDialog, inputClass } from '../ui';
+import { Button, Card, ConfirmDialog, Modal, inputClass } from '../ui';
 import { GradeChip, LateChip, StatusChip } from '../StatusChip';
 import { FilePreview } from '../FilePreview';
 import type { PreviewFile } from '../FilePreview';
@@ -127,6 +127,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [submitModalOpen, setSubmitModalOpen] = useState(false);
   const [loadingFile, setLoadingFile] = useState<number | null>(null);
 
   const status = taskStatus(task);
@@ -185,6 +186,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
     setSubmitting(true);
     try {
       const result = await apiSend<{ submission: { id: number } }>('/api/submissions', 'POST', { taskId: task.id, note, files });
+      setSubmitModalOpen(false);
       setUndoId(result.submission.id);
       setUndoUntil(Date.now() + 10000);
       window.setTimeout(() => setUndoId(null), 10000);
@@ -289,7 +291,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
                 Task files
               </h3>
               <ul className="space-y-2">
-                {task.files.map((file) => (
+                {task.files.map((file, fileIndex) => (
                   <li
                     key={file.id}
                     className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3 sm:flex-row sm:items-center dark:border-slate-800"
@@ -325,6 +327,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
                       >
                         Download
                       </Button>
+                      {fileIndex === 0 && variant !== 'history' ? <Button size="sm" icon={<Send className="h-4 w-4" />} onClick={() => setSubmitModalOpen(true)}>Submit</Button> : null}
                     </div>
                   </li>
                 ))}
@@ -378,44 +381,19 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
               </div>
             ) : null}
 
-            {variant !== 'history' ? (
-              <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/40">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                    {latest ? 'Submit again' : 'Submit your work'}
-                  </h3>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    You can submit as many times as you need — for example after a rejection, or
-                    to improve your grade.
-                  </p>
-                </div>
-                <FileUploader
-                  upload={uploadNamed}
-                  onChange={setFiles}
-                />
-                <textarea
-                  className={`${inputClass} min-h-24`}
-                  placeholder="Optional note for your Admin Officer"
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                  maxLength={2000}
-                />
-                <Button
-                  size="lg"
-                  block
-                  icon={<Send className="h-5 w-5" />}
-                  onClick={submit}
-                  loading={submitting}
-                  disabled={files.length === 0}
-                >
-                  Submit work
-                </Button>
-              </div>
-            ) : null}
+
           </div>
         ) : null}
       </div>
 
+      <Modal open={submitModalOpen} onClose={() => setSubmitModalOpen(false)} title="Submit your file">
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600 dark:text-slate-300">Choose your assignment file(s) and submit for review.</p>
+          <FileUploader upload={uploadNamed} onChange={setFiles} label="Select file to upload" />
+          <textarea className={`${inputClass} min-h-24`} placeholder="Optional note for your Admin Officer" value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} />
+          <Button size="lg" block icon={<Send className="h-5 w-5" />} onClick={() => void submit()} loading={submitting} disabled={files.length === 0}>Submit your file</Button>
+        </div>
+      </Modal>
       {undoId ? <div role="status" className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-xl"><span>Submitted · undo available for {Math.max(0, Math.ceil((undoUntil - Date.now()) / 1000))}s</span><button type="button" disabled={Date.now() >= undoUntil} onClick={async () => { try { await apiSend('/api/submissions', 'DELETE', { id: undoId }); setUndoId(null); toast.push('Submission undone.', 'success'); await onChanged(); } catch (err) { toast.push(err instanceof Error ? err.message : 'Could not undo submission.', 'error'); } }} className="font-extrabold text-amber-300 disabled:opacity-40">Undo</button></div> : null}
       <FilePreview file={preview} onClose={() => setPreview(null)} />
     </Card>

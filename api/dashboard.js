@@ -113,13 +113,22 @@ async function adminView(settings) {
     supabase.from('tasks').select('*').order('deadline'),
     supabase.from('submissions').select('id,task_id,trainee_id,status,is_late,submitted_at'),
     supabase.from('events').select('*').order('starts_at'),
-    supabase.from('profiles').select('id,full_name,username').eq('is_deleted', false),
+    supabase.from('profiles').select('id,full_name,username,role').eq('is_deleted', false),
   ]);
 
+  const { data: loginRows } = await supabase.from('activity_log').select('actor_id,created_at').eq('action', 'login').order('created_at', { ascending: false });
   const pending = (submissions || []).filter((s) => s.status === 'submitted');
   const submittedKeys = new Set((submissions || []).map((s) => `${s.task_id}:${s.trainee_id}`));
   const tasksById = new Map((tasks || []).map((task) => [task.id, task]));
   const { data: assignments } = await supabase.from('task_assignments').select('task_id,trainee_id');
+  const atRisk = [];
+  for (const trainee of (profiles || []).filter((p) => p.role === 'trainee')) {
+    const assignedPast = (assignments || []).filter((a) => a.trainee_id === trainee.id).map((a) => tasksById.get(a.task_id)).filter((task) => task && new Date(task.deadline) < now).sort((a, b) => new Date(b.deadline) - new Date(a.deadline));
+    const twoMissed = assignedPast.length >= 2 && assignedPast.slice(0, 2).every((task) => !(submissions || []).some((sub) => sub.trainee_id === trainee.id && sub.task_id === task.id));
+    const lastLogin = (loginRows || []).find((row) => row.actor_id === trainee.id)?.created_at;
+    const inactive = !lastLogin || now.getTime() - new Date(lastLogin).getTime() >= 7 * 86400000;
+    if (twoMissed || inactive) atRisk.push({ full_name: trainee.full_name || trainee.username || 'Trainee', username: trainee.username || '', reason: twoMissed ? 'Missed two consecutive tasks' : 'No login in 7 days' });
+  }
   let overdueCount = 0;
   (assignments || []).forEach((a) => {
     const task = tasksById.get(a.task_id);
@@ -142,6 +151,7 @@ async function adminView(settings) {
       admin_whatsapp: settings.admin_whatsapp,
     },
     serverNow: now.toISOString(),
+    at_risk: atRisk.slice(0, 12),
     counts: {
       trainees: (trainees || []).length,
       active_tasks: (tasks || []).filter((t) => new Date(t.deadline) >= now).length,

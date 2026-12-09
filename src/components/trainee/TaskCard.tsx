@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { whatsappLink } from '../../lib/format';
 import {
   AlertTriangle,
   ChevronDown,
@@ -219,6 +220,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50 sm:text-xl">
               {task.title}
             </h2>
+            <a href={whatsappLink('', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with Week 3 Task: ${task.title}`)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:text-emerald-300">Ask About This on WhatsApp</a>
             <p className="mt-1 flex items-start gap-2 text-sm text-slate-500 dark:text-slate-400">
               <Clock className="mt-0.5 h-4 w-4 shrink-0" />
               <span>Due {formatDateTime(task.deadline)}</span>

@@ -89,6 +89,8 @@ export default function Overview() {
 
       {supabaseStorageBytes !== null && supabaseStorageBytes >= 800 * 1024 * 1024 ? <Card className="border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-extrabold text-amber-950 dark:text-amber-100">Storage warning: {formatBytes(supabaseStorageBytes)} used of 1 GB</p><p className="text-sm text-amber-900 dark:text-amber-200">Usage has reached 80%. Review stored files to avoid running out of space.</p></div><Link to="/admin/settings?tab=storage" className="rounded-lg bg-amber-700 px-3 py-2 text-sm font-bold text-white">Settings · Storage</Link></div></Card> : null}
 
+      <Card className="p-5"><h2 className="mb-3 text-base font-extrabold">Trainees needing follow-up</h2>{(data.at_risk || []).length ? <ul className="space-y-2">{(data.at_risk || []).map((row) => <li key={row.username} className="flex flex-wrap justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950/30"><span className="font-semibold">{row.full_name} <span className="text-slate-500">@{row.username}</span></span><span className="text-amber-800 dark:text-amber-300">{row.reason}</span></li>)}</ul> : <p className="text-sm text-slate-500">No trainees meet these follow-up criteria.</p>}</Card>
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Total trainees"

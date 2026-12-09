@@ -144,6 +144,41 @@ export default function ReviewDetail() {
         ) : null}
       </Card>
 
+      {history[0] && new Date(history[0].submitted_at).getTime() < new Date(submission.submitted_at).getTime() ? (
+        <Card className="p-5">
+          <h2 className="mb-3 text-base font-extrabold text-slate-900 dark:text-slate-50">
+            Resubmission comparison
+          </h2>
+          <div className="grid gap-3 md:grid-cols-2">
+            <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/60 dark:bg-amber-950/30">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-amber-950 dark:text-amber-100">Previous feedback</h3>
+                <span className="text-xs text-amber-800 dark:text-amber-300">
+                  {history[0].status === 'approved' ? 'Approved' : history[0].status === 'rejected' ? 'Returned for changes' : 'Submitted'}
+                  {history[0].grade ? ` · Grade ${history[0].grade}` : ''}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+                {formatDateTime(history[0].reviewed_at || history[0].submitted_at)}
+              </p>
+              <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-800 dark:text-slate-100">
+                {history[0].feedback?.trim() || 'No written feedback was saved for the previous submission.'}
+              </p>
+            </section>
+            <section className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 dark:border-teal-900/60 dark:bg-teal-950/30">
+              <h3 className="text-sm font-extrabold text-teal-950 dark:text-teal-100">New submission</h3>
+              <p className="mt-1 text-xs text-teal-800 dark:text-teal-300">
+                {formatDateTime(submission.submitted_at)} · {submission.files.length} file(s)
+              </p>
+              {submission.note ? <p className="mt-3 whitespace-pre-line text-sm text-slate-700 dark:text-slate-200">Trainee note: {submission.note}</p> : null}
+              <ul className="mt-3 space-y-1">
+                {submission.files.map((file) => <li key={file.id} className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">• {file.file_name}</li>)}
+              </ul>
+            </section>
+          </div>
+        </Card>
+      ) : null}
+
       <Card className="p-5">
         <h2 className="mb-3 text-base font-extrabold text-slate-900 dark:text-slate-50">
           Submitted files ({submission.files.length})

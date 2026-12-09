@@ -1,0 +1,358 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Check,
+  Download,
+  ExternalLink,
+  Eye,
+  FileText,
+  MessageSquare,
+  X,
+} from 'lucide-react';
+import { apiGet, apiSend } from '../../lib/api';
+import { formatBytes, formatDateTime } from '../../lib/format';
+import type { AdminSubmission } from '../../lib/types';
+import { useToast } from '../../contexts/ToastContext';
+import { Button, Card, Field, Skeleton, inputClass } from '../../components/ui';
+import { GradeChip, LateChip, StatusChip } from '../../components/StatusChip';
+import { FilePreview } from '../../components/FilePreview';
+import type { PreviewFile } from '../../components/FilePreview';
+
+export default function ReviewDetail() {
+  const { submissionId } = useParams();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [submission, setSubmission] = useState<AdminSubmission | null>(null);
+  const [history, setHistory] = useState<AdminSubmission[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [decision, setDecision] = useState<'approved' | 'rejected'>('approved');
+  const [grade, setGrade] = useState<'A' | 'B' | 'C'>('A');
+  const [feedback, setFeedback] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<PreviewFile | null>(null);
+  const [formError, setFormError] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      setError('');
+      const data = await apiGet<{ submission: AdminSubmission; history: AdminSubmission[] }>(
+        `/api/submissions?id=${submissionId}`
+      );
+      setSubmission(data.submission);
+      setHistory(data.history);
+      setDecision(data.submission.status === 'rejected' ? 'rejected' : 'approved');
+      setGrade((data.submission.grade as 'A' | 'B' | 'C') || 'A');
+      setFeedback(data.submission.feedback || '');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load this submission.');
+    } finally {
+      setLoading(false);
+    }
+  }, [submissionId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const save = async (andNext = false) => {
+    if (!submission) return;
+    if (decision === 'rejected' && !feedback.trim()) {
+      setFormError('Please write feedback so the trainee knows what to improve.');
+      return;
+    }
+    setFormError('');
+    setBusy(true);
+    try {
+      await apiSend('/api/submissions?action=review', 'POST', {
+        submissionId: submission.id,
+        decision,
+        grade: decision === 'approved' ? grade : null,
+        feedback,
+      });
+      toast.push(
+        decision === 'approved'
+          ? `Approved with grade ${grade}. The trainee has been emailed.`
+          : 'Rejected. The trainee has been emailed your feedback.',
+        'success'
+      );
+      if (andNext && decision === 'approved') {
+        const queue = await apiGet<{ submissions: AdminSubmission[] }>('/api/submissions?action=pending');
+        const next = queue.submissions.find((item) => item.id !== submission.id);
+        if (next) navigate(`/admin/review/${next.id}`);
+        else navigate('/admin/review');
+      } else await load();
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not save the decision.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) return <Skeleton className="h-96" />;
+  if (error || !submission) {
+    return (
+      <Card className="p-6">
+        <p className="font-bold text-rose-700 dark:text-rose-300">{error || 'Not found'}</p>
+        <Button className="mt-3" size="sm" to="/admin/review">
+          Back to queue
+        </Button>
+      </Card>
+    );
+  }
+
+  const alreadyReviewed = submission.status !== 'submitted';
+
+  return (
+    <div className="space-y-5">
+      <Button variant="ghost" size="sm" to="/admin/review" icon={<ArrowLeft className="h-4 w-4" />}>
+        Back to pending review
+      </Button>
+
+      <Card className="p-5">
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold uppercase tracking-wide text-teal-600 dark:text-teal-400">
+              {submission.task?.title}
+            </p>
+            <h1 className="mt-1 text-xl font-extrabold text-slate-900 dark:text-slate-50">
+              {submission.trainee?.full_name}
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Submitted {formatDateTime(submission.submitted_at)} · deadline{' '}
+              {formatDateTime(submission.task?.deadline)}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {submission.status === 'approved' ? (
+              <StatusChip status="approved" />
+            ) : submission.status === 'rejected' ? (
+              <StatusChip status="rejected" />
+            ) : (
+              <StatusChip status="submitted" />
+            )}
+            {submission.is_late ? <LateChip /> : null}
+            {submission.grade ? <GradeChip grade={submission.grade} /> : null}
+          </div>
+        </div>
+
+        {submission.note ? (
+          <div className="mt-4 flex gap-2 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
+            <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
+            <p className="break-anywhere text-slate-700 dark:text-slate-200">{submission.note}</p>
+          </div>
+        ) : null}
+      </Card>
+
+      <Card className="p-5">
+        <h2 className="mb-3 text-base font-extrabold text-slate-900 dark:text-slate-50">
+          Submitted files ({submission.files.length})
+        </h2>
+        {submission.files.length === 0 ? (
+          <p className="text-sm text-slate-500">No files attached.</p>
+        ) : (
+          <ul className="space-y-2">
+            {submission.files.map((file) => (
+              <li
+                key={file.id}
+                className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3 sm:flex-row sm:items-center dark:border-slate-800"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <FileText className="h-5 w-5 shrink-0 text-teal-600" />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold break-anywhere">{file.file_name}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {formatBytes(file.size_bytes)} · uploaded {formatDateTime(file.uploaded_at)}
+                      {file.provider === 'drive' ? ' · Google Drive' : ''}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 sm:ml-auto">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={<Eye className="h-4 w-4" />}
+                    onClick={() =>
+                      setPreview({
+                        name: file.file_name,
+                        url: file.url,
+                        mime: file.mime_type,
+                        size: file.size_bytes,
+                        provider: file.provider,
+                        driveFileId: file.drive_file_id,
+                      })
+                    }
+                  >
+                    Preview
+                  </Button>
+                  {file.provider === 'drive' && file.drive_file_id ? (
+                    <a
+                      href={`https://drive.google.com/file/d/${file.drive_file_id}/view`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 text-sm font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      Open in Drive
+                    </a>
+                  ) : file.url ? (
+                    <a
+                      href={`${file.url}&download=${encodeURIComponent(file.file_name)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 text-sm font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                    >
+                      <Download className="h-4 w-4" />
+                      Download
+                    </a>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card className="p-5">
+        <h2 className="mb-1 text-base font-extrabold text-slate-900 dark:text-slate-50">
+          {alreadyReviewed ? 'Change your decision' : 'Your decision'}
+        </h2>
+        <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
+          A grade is only given when you approve. The trainee is emailed your decision and feedback.
+        </p>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setDecision('approved')}
+            className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition ${
+              decision === 'approved'
+                ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40'
+                : 'border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white">
+              <Check className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block text-sm font-bold">Approve</span>
+              <span className="block text-xs text-slate-500">Give a grade</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setDecision('rejected')}
+            className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition ${
+              decision === 'rejected'
+                ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40'
+                : 'border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-600 text-white">
+              <X className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block text-sm font-bold">Reject</span>
+              <span className="block text-xs text-slate-500">Ask for another attempt</span>
+            </span>
+          </button>
+        </div>
+
+        {decision === 'approved' ? (
+          <div className="mt-4">
+            <p className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Grade</p>
+            <div className="flex gap-2">
+              {(['A', 'B', 'C'] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setGrade(value)}
+                  className={`flex h-14 w-16 items-center justify-center rounded-2xl border text-lg font-extrabold transition ${
+                    grade === value
+                      ? 'border-teal-600 bg-teal-600 text-white'
+                      : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="mt-4">
+          <Field
+            label="Feedback"
+            required={decision === 'rejected'}
+            error={formError}
+            hint="Shown on the trainee dashboard and sent by email."
+          >
+            <textarea
+              className={`${inputClass} min-h-28`}
+              value={feedback}
+              onChange={(event) => setFeedback(event.target.value)}
+              placeholder={
+                decision === 'approved'
+                  ? 'Optional — what did they do well?'
+                  : 'What should they improve before submitting again?'
+              }
+            />
+          </Field>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {[
+            'Well done, neat work!',
+            'PDF form incomplete, please fill all fields and re-submit.',
+            'Video link/file is unclear.',
+            'Please add more detail to your answers.',
+            'Good effort—please review the instructions and try again.',
+          ].map((suggestion) => (
+            <button key={suggestion} type="button" onClick={() => setFeedback(suggestion)} className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-teal-500 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200">{suggestion}</button>
+          ))}
+        </div>
+
+        <Button className="mt-4" size="lg" block loading={busy} onClick={() => void save()}>
+          {alreadyReviewed ? 'Save decision' : decision === 'approved' ? 'Approve submission' : 'Reject submission'}
+        </Button>
+        {!alreadyReviewed ? <Button className="mt-2" variant="secondary" size="lg" block loading={busy} disabled={decision !== 'approved'} onClick={() => void save(true)}>Approve &amp; Next</Button> : null}
+      </Card>
+
+      {history.length > 0 ? (
+        <Card className="p-5">
+          <h2 className="mb-3 text-base font-extrabold text-slate-900 dark:text-slate-50">
+            Earlier submissions for this task
+          </h2>
+          <ul className="space-y-2">
+            {history.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800"
+              >
+                <span className="font-semibold">{formatDateTime(item.submitted_at)}</span>
+                {item.status === 'approved' ? (
+                  <StatusChip status="approved" size="sm" />
+                ) : item.status === 'rejected' ? (
+                  <StatusChip status="rejected" size="sm" />
+                ) : (
+                  <StatusChip status="submitted" size="sm" />
+                )}
+                {item.is_late ? <LateChip size="sm" /> : null}
+                {item.grade ? <GradeChip grade={item.grade} /> : null}
+                <span className="text-xs text-slate-500">{item.files.length} file(s)</span>
+                <Link
+                  to={`/admin/review/${item.id}`}
+                  className="ml-auto text-xs font-bold text-teal-600 hover:underline"
+                >
+                  Open
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <FilePreview file={preview} onClose={() => setPreview(null)} />
+    </div>
+  );
+}

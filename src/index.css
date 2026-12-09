@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+/* Auto dark mode: follows the device setting (prefers-color-scheme). */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+      Roboto, sans-serif;
+    background-color: #f6f8f9;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body {
+      background-color: #020617;
+      color: #f1f5f9;
+    }
+  }
+}
+
+/* Keep long file names and feedback readable on small screens. */
+.break-anywhere {
+  overflow-wrap: anywhere;
+}
+
+/* Custom scrollbars for wide tables on desktop. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 999px;
+}

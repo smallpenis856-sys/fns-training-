@@ -473,8 +473,7 @@ export default function Trainees() {
       const matchesActivity =
         activityFilter === 'all' ||
         (activityFilter === 'awaiting' && trainee.stats.submitted > 0) ||
-        (activityFilter === 'progress' && activity > 0) ||
-        (activityFilter === 'none' && inactive);
+        (activityFilter === 'progress' && activity > 0);
       const matchesStatus =
         statusFilter === 'all' ||
         (statusFilter === 'active' && !trainee.is_deleted && !inactive) ||
@@ -607,7 +606,6 @@ export default function Trainees() {
                 <option value="all">All activity</option>
                 <option value="awaiting">Awaiting review</option>
                 <option value="progress">With progress</option>
-                <option value="none">No activity</option>
               </select>
             </label>
           </div>
@@ -684,7 +682,7 @@ export default function Trainees() {
                         {trainee.is_deleted ? (
                           <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">Removed</span>
                         ) : trainee.stats.approved + trainee.stats.submitted + trainee.stats.rejected === 0 ? (
-                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 dark:bg-amber-950 dark:text-amber-300">Inactive · no activity</span>
+                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 dark:bg-amber-950 dark:text-amber-300">Inactive</span>
                         ) : (
                           <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Active</span>
                         )}

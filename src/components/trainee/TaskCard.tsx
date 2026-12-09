@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { whatsappLink } from '../../lib/format';
 import {
@@ -124,8 +124,11 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submitGuard = useRef(false);
   const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
+  const [undoSeconds, setUndoSeconds] = useState(0);
   const [successSubmission, setSuccessSubmission] = useState<{
+    id: number;
     submitted_at: string;
     is_late: boolean;
   } | null>(null);
@@ -154,6 +157,18 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
         };
   const anyLate = (task.submissions || []).some((s) => s.is_late);
   const reviewed = (task.submissions || []).find((s) => s.reviewed_at);
+
+  useEffect(() => {
+    if (!successSubmission) { setUndoSeconds(0); return; }
+    setUndoSeconds(10);
+    const endsAt = Date.now() + 10000;
+    const timerId = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      setUndoSeconds(remaining);
+      if (remaining === 0) window.clearInterval(timerId);
+    }, 250);
+    return () => window.clearInterval(timerId);
+  }, [successSubmission]);
 
   const openFile = async (file: TaskFile, download = false) => {
     setLoadingFile(file.id);
@@ -210,6 +225,15 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
     }
   };
 
+  const cleanName = (value: string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '');
+  const uploadForTask = (file: File, progress: (fraction: number) => void) => {
+    const week = task.title.match(/week\s*([0-9]+)/i)?.[1];
+    const prefix = week ? `Week${week}` : cleanName(task.title).slice(0, 24);
+    const attempt = (task.submissions?.length || 0) + 1;
+    const preferred = `${prefix}_${cleanName(profile?.full_name || 'Trainee')}_Attempt${attempt}.${file.name.split('.').pop() || 'file'}`;
+    return uploadSubmissionFile(task.id, file, progress, preferred);
+  };
+
   const totalUploadBytes = files.reduce((total, file) => total + file.size, 0);
 
   const submit = async () => {
@@ -217,10 +241,12 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
       toast.push('Please add at least one file before submitting.', 'error');
       return;
     }
+    if (submitGuard.current) return;
+    submitGuard.current = true;
     setSubmitting(true);
     try {
       const result = await apiSend<{
-        submission: { submitted_at: string; is_late: boolean };
+        submission: { id: number; submitted_at: string; is_late: boolean };
       }>('/api/submissions', 'POST', { taskId: task.id, note, files });
       setSubmitConfirmOpen(false);
       setSuccessSubmission(result.submission);
@@ -229,6 +255,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not submit.', 'error');
     } finally {
+      submitGuard.current = false;
       setSubmitting(false);
     }
   };
@@ -457,7 +484,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
                   </p>
                 </div>
                 <FileUploader
-                  upload={(file, onProgress) => uploadSubmissionFile(task.id, file, onProgress)}
+                  upload={uploadForTask}
                   onChange={setFiles}
                 />
                 <textarea
@@ -504,9 +531,8 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
           <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
             Your files are with the Admin Officer for review.
           </p>
-          <Button className="mt-5" onClick={closeSuccess}>
-            Done
-          </Button>
+          <Button className="mt-3" variant="secondary" disabled={undoSeconds === 0} onClick={async () => { if (!successSubmission || undoSeconds === 0) return; try { await apiSend('/api/submissions', 'DELETE', { id: successSubmission.id }); setSuccessSubmission(null); toast.push('Submission undone and its uploaded files removed.', 'success'); await onChanged(); } catch (err) { toast.push(err instanceof Error ? err.message : 'Could not undo submission.', 'error'); } }}>Undo submission ({undoSeconds}s)</Button>
+          <Button className="mt-2" onClick={closeSuccess}>Done</Button>
         </div>
       </Modal>
 

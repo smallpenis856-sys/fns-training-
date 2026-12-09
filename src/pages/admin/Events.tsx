@@ -49,6 +49,7 @@ function AttendanceModal({
   const toast = useToast();
   const [marks, setMarks] = useState<Record<string, 'present' | 'absent'>>({});
   const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     if (!event) return;
@@ -85,7 +86,7 @@ function AttendanceModal({
     <Modal
       open
       onClose={onClose}
-      title={`Attendance — ${event.title}`}
+      title={`${['professional_visit', 'in_person_workshop'].includes(event.type) ? 'Gate-check attendance' : 'Attendance'} — ${event.title}`}
       size="lg"
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
@@ -113,10 +114,11 @@ function AttendanceModal({
       }
     >
       <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-        Present gives the trainee +1 point.
+        {['professional_visit', 'in_person_workshop'].includes(event.type) ? 'Gate-check mode: search, then tap Present or Absent.' : 'Present gives the trainee +1 point.'}
       </p>
-      <ul className="space-y-2">
-        {trainees.map((trainee) => (
+      <input autoFocus className={`${inputClass} mb-3 min-h-12 text-base`} placeholder="Search trainee by name…" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <ul className="max-h-[60vh] space-y-2 overflow-y-auto">
+        {trainees.filter((t) => t.full_name.toLowerCase().includes(search.toLowerCase())).map((trainee) => (
           <li
             key={trainee.id}
             className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800"

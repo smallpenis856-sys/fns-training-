@@ -19,11 +19,14 @@ export default function Overview() {
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [storageBytes, setStorageBytes] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
       setError('');
-      setData(await apiGet<AdminDashboardData>('/api/dashboard'));
+      const [dashboard, storage] = await Promise.all([apiGet<AdminDashboardData>('/api/dashboard'), apiGet<{ storage: { supabase_bytes: number } }>('/api/admin?section=storage')]);
+      setData(dashboard);
+      setStorageBytes(storage.storage.supabase_bytes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the overview.');
     } finally {
@@ -83,6 +86,8 @@ export default function Overview() {
           </Button>
         }
       />
+
+      {storageBytes !== null && storageBytes >= 800 * 1024 * 1024 ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"><div><p className="font-extrabold">Storage is at or above 80% of the 1 GB Supabase limit</p><p className="text-sm">Review or remove files before storage runs out.</p></div><Link to="/admin/settings?tab=storage" className="rounded-lg bg-amber-700 px-3 py-2 text-sm font-bold text-white">Manage Storage</Link></div> : null}
 
       <Card className="p-5"><h2 className="mb-3 text-base font-extrabold">Trainees needing follow-up</h2>{(data.at_risk || []).length ? <ul className="space-y-2">{(data.at_risk || []).map((row) => <li key={row.username} className="flex flex-wrap justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950/30"><span className="font-semibold">{row.name} <span className="font-normal text-slate-500">(@{row.username})</span></span><span className="text-amber-800 dark:text-amber-300">{row.reason}</span></li>)}</ul> : <p className="text-sm text-slate-500">No trainees currently meet these follow-up criteria.</p>}</Card>
 

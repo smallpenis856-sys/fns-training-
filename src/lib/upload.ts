@@ -107,14 +107,15 @@ async function uploadToDrive(
 export async function uploadSubmissionFile(
   taskId: number,
   file: File,
-  onProgress: (fraction: number) => void
+  onProgress: (fraction: number) => void,
+  preferredName = file.name
 ): Promise<UploadedFile> {
   const target = await apiSend<UploadTarget & { driveReady?: boolean }>(
     '/api/submissions?action=upload-target',
     'POST',
     {
       taskId,
-      fileName: file.name,
+      fileName: preferredName,
       mimeType: file.type || 'application/octet-stream',
       size: file.size,
     }

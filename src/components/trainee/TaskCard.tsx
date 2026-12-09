@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useAuth } from '../../contexts/AuthContext';
 import {
   AlertTriangle,
   ChevronDown,
@@ -116,6 +117,10 @@ function SubmissionRow({
 
 export function TaskCard({ task, now, variant, onChanged }: Props) {
   const toast = useToast();
+  const { profile } = useAuth();
+  const submitGuard = useRef(false);
+  const [undoId, setUndoId] = useState<number | null>(null);
+  const [undoUntil, setUndoUntil] = useState(0);
   const [expanded, setExpanded] = useState(variant !== 'history');
   const [preview, setPreview] = useState<PreviewFile | null>(null);
   const [files, setFiles] = useState<UploadedFile[]>([]);
@@ -160,21 +165,36 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
     }
   };
 
+  const cleanFilePart = (value: string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '');
+  const uploadNamed = (file: File, progress: (fraction: number) => void) => {
+    const week = task.title.match(/week\s*(\d+)/i)?.[1];
+    const titleTag = week ? `Week${week}` : cleanFilePart(task.title).slice(0, 24);
+    const attempt = (task.submissions || []).length + 1;
+    const ext = file.name.includes('.') ? file.name.split('.').pop() : 'file';
+    return uploadSubmissionFile(task.id, file, progress, `${titleTag}_${cleanFilePart(profile?.full_name || 'Trainee')}_Attempt${attempt}.${ext}`);
+  };
+
   const submit = async () => {
     if (files.length === 0) {
       toast.push('Please add at least one file before submitting.', 'error');
       return;
     }
+    if (submitGuard.current) return;
+    submitGuard.current = true;
     setSubmitting(true);
     try {
-      await apiSend('/api/submissions', 'POST', { taskId: task.id, note, files });
-      toast.push('Your work has been submitted!', 'success');
+      const result = await apiSend<{ submission: { id: number } }>('/api/submissions', 'POST', { taskId: task.id, note, files });
+      setUndoId(result.submission.id);
+      setUndoUntil(Date.now() + 10000);
+      window.setTimeout(() => setUndoId(null), 10000);
+      toast.push('Submitted. You have 10 seconds to undo.', 'success');
       setFiles([]);
       setNote('');
       await onChanged();
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not submit.', 'error');
     } finally {
+      submitGuard.current = false;
       setSubmitting(false);
     }
   };
@@ -368,7 +388,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
                   </p>
                 </div>
                 <FileUploader
-                  upload={(file, onProgress) => uploadSubmissionFile(task.id, file, onProgress)}
+                  upload={uploadNamed}
                   onChange={setFiles}
                 />
                 <textarea
@@ -394,6 +414,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
         ) : null}
       </div>
 
+      {undoId ? <div role="status" className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-xl"><span>Submitted · undo available for {Math.max(0, Math.ceil((undoUntil - Date.now()) / 1000))}s</span><button type="button" disabled={Date.now() >= undoUntil} onClick={async () => { try { await apiSend('/api/submissions', 'DELETE', { id: undoId }); setUndoId(null); toast.push('Submission undone.', 'success'); await onChanged(); } catch (err) { toast.push(err instanceof Error ? err.message : 'Could not undo submission.', 'error'); } }} className="font-extrabold text-amber-300 disabled:opacity-40">Undo</button></div> : null}
       <FilePreview file={preview} onClose={() => setPreview(null)} />
     </Card>
   );

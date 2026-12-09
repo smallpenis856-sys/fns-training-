@@ -10,7 +10,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { apiGet, apiSend } from '../../lib/api';
-import { activityLabel, eventTypeLabel, formatDateTime } from '../../lib/format';
+import { activityLabel, eventTypeLabel, formatDateTime, formatBytes } from '../../lib/format';
 import type { AdminDashboardData } from '../../lib/types';
 import { Button, Card, PageHeader, Skeleton, StatCard } from '../../components/ui';
 import { LateChip } from '../../components/StatusChip';
@@ -19,11 +19,14 @@ export default function Overview() {
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [supabaseStorageBytes, setSupabaseStorageBytes] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
       setError('');
-      setData(await apiGet<AdminDashboardData>('/api/dashboard'));
+      const [dashboard, storage] = await Promise.all([apiGet<AdminDashboardData>('/api/dashboard'), apiGet<{ storage: { supabase_bytes: number } }>('/api/admin?section=storage')]);
+      setData(dashboard);
+      setSupabaseStorageBytes(storage.storage.supabase_bytes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the overview.');
     } finally {
@@ -83,6 +86,8 @@ export default function Overview() {
           </Button>
         }
       />
+
+      {supabaseStorageBytes !== null && supabaseStorageBytes >= 800 * 1024 * 1024 ? <Card className="border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-extrabold text-amber-950 dark:text-amber-100">Storage warning: {formatBytes(supabaseStorageBytes)} used of 1 GB</p><p className="text-sm text-amber-900 dark:text-amber-200">Usage has reached 80%. Review stored files to avoid running out of space.</p></div><Link to="/admin/settings?tab=storage" className="rounded-lg bg-amber-700 px-3 py-2 text-sm font-bold text-white">Settings · Storage</Link></div></Card> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard

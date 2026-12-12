@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BadgeCheck,
-  CircleHelp,
   LogOut,
   MessageCircle,
   Menu,
@@ -10,7 +9,7 @@ import {
   ClipboardList,
   CalendarDays,
   BarChart3,
-  Settings2,
+  ChevronDown,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { apiGet } from '../lib/api';
@@ -45,7 +44,8 @@ export default function TraineeDashboard() {
   const [error, setError] = useState('');
   const [studentNavOpen, setStudentNavOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('tasks');
-  const [accountPanel, setAccountPanel] = useState<'profile' | 'settings' | null>(null);
+  const [accountPanel, setAccountPanel] = useState<'profile' | null>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const now = useNow(30000);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
 
@@ -116,33 +116,33 @@ export default function TraineeDashboard() {
   );
 
   const accountActions = (
-    <div className="mt-auto space-y-1 border-t border-slate-200 pt-3 dark:border-slate-800">
-      <div className="mb-2 flex items-center gap-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
+    <div className="relative border-t border-slate-200 pt-3 dark:border-slate-800">
+      {accountMenuOpen ? (
+        <div className="absolute bottom-full left-0 z-50 mb-2 w-full rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+          <button type="button" onClick={() => { setAccountMenuOpen(false); setStudentNavOpen(false); setAccountPanel('profile'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"><BadgeCheck className="h-5 w-5 shrink-0" />Profile Settings</button>
+          <button type="button" onClick={() => { setAccountMenuOpen(false); setStudentNavOpen(false); void logout(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"><LogOut className="h-5 w-5 shrink-0" />Sign Out</button>
+        </div>
+      ) : null}
+      <button type="button" aria-haspopup="menu" aria-expanded={accountMenuOpen} onClick={() => setAccountMenuOpen((open) => !open)} className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 p-3 text-left hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-700 dark:hover:bg-slate-800">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-rose-400 via-violet-500 to-amber-300 p-[2px]">
-          <span className="flex h-full w-full items-center justify-center rounded-full bg-sky-700 text-sm font-extrabold text-white">
-            {initials(profile?.full_name || 'Trainee')}
-          </span>
+          <span className="flex h-full w-full items-center justify-center rounded-full bg-sky-700 text-sm font-extrabold text-white">{initials(profile?.full_name || 'Trainee')}</span>
         </span>
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-bold text-slate-900 dark:text-slate-50">{profile?.full_name || 'Trainee'}</span>
           <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{profile?.real_email || `@${profile?.username || ''}`}</span>
         </span>
-      </div>
-      <button type="button" onClick={() => { setStudentNavOpen(false); setAccountPanel('profile'); }} className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800"><BadgeCheck className="h-5 w-5 shrink-0" />Profile</button>
-      <button type="button" onClick={() => { setStudentNavOpen(false); setAccountPanel('settings'); }} className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800"><Settings2 className="h-5 w-5 shrink-0" />Settings</button>
-      <a href={waHref} target="_blank" rel="noreferrer" onClick={() => setStudentNavOpen(false)} className="flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-slate-800 hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800"><CircleHelp className="h-5 w-5 shrink-0" />Help center</a>
-      <button type="button" onClick={() => { setStudentNavOpen(false); void logout(); }} className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800"><LogOut className="h-5 w-5 shrink-0" />Sign out</button>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${accountMenuOpen ? 'rotate-180' : ''}`} />
+      </button>
     </div>
   );
 
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
+        <div className="relative mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
           <button type="button" onClick={() => setStudentNavOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700 lg:hidden dark:border-slate-700 dark:text-slate-200" aria-label="Open student navigation"><Menu className="h-5 w-5" /></button>
-          <BrandMark className="h-10 w-10 shrink-0" />
-          <div className="flex-1" />
-          <NotificationBell notices={notices} />
+          <BrandMark className="absolute left-1/2 h-10 w-10 -translate-x-1/2" />
+          <div className="ml-auto"><NotificationBell notices={notices} /></div>
 
         </div>
       </header>
@@ -153,8 +153,10 @@ export default function TraineeDashboard() {
           <nav className="space-y-1" aria-label="Student sections">
             {studentNavItems.map(({ key, label, Icon }) => <button key={key} type="button" onClick={() => scrollTo(key)} className={`flex w-full items-center gap-3 rounded-full px-3.5 py-3 text-left text-sm font-semibold transition-colors ${activeSection === key ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800'}`}><Icon className="h-5 w-5 shrink-0" /><span>{label}</span></button>)}
           </nav>
-          <a href={waHref} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-3 rounded-full px-3.5 py-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/50"><MessageCircle className="h-5 w-5" />WhatsApp help</a>
-          {accountActions}
+          <div className="mt-auto">
+            <a href={waHref} target="_blank" rel="noreferrer" className="mb-2 flex items-center gap-3 rounded-full px-3.5 py-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/50"><MessageCircle className="h-5 w-5" />WhatsApp Help</a>
+            {accountActions}
+          </div>
         </aside>
         <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 space-y-6 px-4 py-6 sm:px-6">
         <InstallPrompt />
@@ -275,9 +277,11 @@ export default function TraineeDashboard() {
             </div>
             <nav className="mt-3 space-y-1" aria-label="Student sections">
               {studentNavItems.map(({ key, label, Icon }) => <button key={key} type="button" onClick={() => scrollTo(key)} className={`flex w-full items-center gap-3 rounded-full px-3.5 py-3 text-left text-sm font-semibold ${activeSection === key ? 'bg-teal-600 text-white' : 'text-slate-700 hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800'}`}><Icon className="h-5 w-5"/><span>{label}</span></button>)}
-              <a href={waHref} target="_blank" rel="noreferrer" onClick={() => setStudentNavOpen(false)} className="flex items-center gap-3 rounded-full px-3.5 py-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300"><MessageCircle className="h-5 w-5"/>WhatsApp help</a>
             </nav>
-            {accountActions}
+            <div className="mt-auto">
+              <a href={waHref} target="_blank" rel="noreferrer" onClick={() => setStudentNavOpen(false)} className="mb-2 flex items-center gap-3 rounded-full px-3.5 py-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300"><MessageCircle className="h-5 w-5"/>WhatsApp Help</a>
+              {accountActions}
+            </div>
           </div>
         </div>
       ) : null}
@@ -285,7 +289,7 @@ export default function TraineeDashboard() {
       <Modal
         open={accountPanel === 'profile'}
         onClose={() => setAccountPanel(null)}
-        title="Profile"
+        title="Profile Settings"
       >
         <dl className="space-y-4">
           <div>
@@ -297,25 +301,13 @@ export default function TraineeDashboard() {
             <dd className="mt-1 break-all font-semibold text-slate-900 dark:text-slate-50">{profile?.real_email || 'Not added'}</dd>
           </div>
         </dl>
+        <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">
+          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">Need to update your account details or password? Contact your Admin Officer and they can help.</p>
+          <a href={waHref} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-600 px-4 text-sm font-bold text-white hover:bg-teal-700">Contact Admin Officer</a>
+        </div>
       </Modal>
 
-      <Modal
-        open={accountPanel === 'settings'}
-        onClose={() => setAccountPanel(null)}
-        title="Settings"
-      >
-        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          Need to update your account details or password? Contact your Admin Officer and they can help.
-        </p>
-        <a
-          href={waHref}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-600 px-4 text-sm font-bold text-white hover:bg-teal-700"
-        >
-          Contact Admin Officer
-        </a>
-      </Modal>
+
     </div>
   );
 }

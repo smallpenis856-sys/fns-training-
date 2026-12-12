@@ -124,7 +124,7 @@ export default function TraineeDashboard() {
         </div>
       ) : null}
       <button type="button" aria-haspopup="menu" aria-expanded={accountMenuOpen} onClick={() => setAccountMenuOpen((open) => !open)} className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 p-3 text-left hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-700 dark:hover:bg-slate-800">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-rose-400 via-violet-500 to-amber-300 p-[2px]">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#015420] p-[2px]">
           <span className="flex h-full w-full items-center justify-center rounded-full bg-sky-700 text-sm font-extrabold text-white">{initials(profile?.full_name || 'Trainee')}</span>
         </span>
         <span className="min-w-0 flex-1">

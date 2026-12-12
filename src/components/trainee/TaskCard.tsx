@@ -63,7 +63,7 @@ function SubmissionRow({
     <li className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-          {formatDateTime(submission.submitted_at)}
+          Last updated {formatDateTime(submission.reviewed_at || submission.submitted_at)}
         </span>
         {submission.status === 'approved' ? (
           <StatusChip status="approved" size="sm" />
@@ -309,9 +309,10 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
                         </p>
                       </div>
                     </div>
-                    <div className="flex gap-2 sm:ml-auto">
+                    <div className="grid w-full grid-cols-3 gap-1.5 sm:ml-auto sm:flex sm:w-auto sm:gap-2">
                       <Button
                         size="sm"
+                        className="min-w-0 justify-center px-2 text-xs"
                         variant="secondary"
                         icon={<Eye className="h-4 w-4" />}
                         onClick={() => void openFile(file)}
@@ -321,6 +322,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
                       </Button>
                       <Button
                         size="sm"
+                        className="min-w-0 justify-center px-2 text-xs"
                         variant="secondary"
                         icon={<Download className="h-4 w-4" />}
                         onClick={() => void openFile(file, true)}
@@ -328,7 +330,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
                       >
                         Download
                       </Button>
-                      {fileIndex === 0 && variant !== 'history' ? <Button size="sm" icon={<Send className="h-4 w-4" />} onClick={() => setSubmitModalOpen(true)}>Submit</Button> : null}
+                      {fileIndex === 0 && variant !== 'history' ? <Button size="sm" className="min-w-0 justify-center px-2 text-xs" icon={<Send className="h-4 w-4" />} onClick={() => setSubmitModalOpen(true)}>Submit</Button> : null}
                     </div>
                   </li>
                 ))}

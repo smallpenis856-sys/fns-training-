@@ -755,6 +755,9 @@ export default function Trainees() {
               Their past submissions, grades, attendance and points stay in your reports and
               exports.
             </p>
+            <p className="mt-2 text-xs text-amber-800 dark:text-amber-300">
+              For a safety copy, <a href="/admin/settings?tab=export" className="font-bold underline">download an Excel export</a> before confirming.
+            </p>
           </>
         }
         confirmLabel="Delete trainee"

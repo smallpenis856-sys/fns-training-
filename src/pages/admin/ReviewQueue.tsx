@@ -7,6 +7,13 @@ import type { AdminSubmission } from '../../lib/types';
 import { Button, Card, EmptyState, PageHeader, Skeleton } from '../../components/ui';
 import { LateChip } from '../../components/StatusChip';
 
+function reviewWaitLabel(submittedAt: string) {
+  const hours = Math.floor((Date.now() - new Date(submittedAt).getTime()) / 3600000);
+  if (hours < 24) return null;
+  const days = Math.floor(hours / 24);
+  return `Waiting ${days ? `${days}d` : `${hours}h`}`;
+}
+
 export default function ReviewQueue() {
   const [items, setItems] = useState<AdminSubmission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,6 +76,7 @@ export default function ReviewQueue() {
                         {item.trainee?.full_name || 'Trainee'}
                       </p>
                       {item.is_late ? <LateChip size="sm" /> : null}
+                      {reviewWaitLabel(item.submitted_at) ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">{reviewWaitLabel(item.submitted_at)}</span> : null}
                     </div>
                     <p className="truncate text-sm text-slate-600 dark:text-slate-300">
                       {item.task?.title || 'Task'}

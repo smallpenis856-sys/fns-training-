@@ -101,7 +101,7 @@ function buildSheets(data: FullReport): Sheet[] {
 
 export default function Settings() {
   const toast = useToast();
-  const [tab, setTab] = useState<TabKey>(() => new URLSearchParams(window.location.search).get('tab') === 'storage' ? 'storage' : 'contact');
+  const [tab, setTab] = useState<TabKey>(() => { const requested = new URLSearchParams(window.location.search).get('tab'); return requested === 'storage' || requested === 'export' ? requested : 'contact'; });
   const [info, setInfo] = useState<SettingsResponse | null>(null);
   const [storage, setStorage] = useState<StorageResponse | null>(null);
   const [emails, setEmails] = useState<EmailLogRow[]>([]);
@@ -131,7 +131,9 @@ export default function Settings() {
       setStorage(storageRes);
       setEmails(emailRes.emails);
       setAdminEmail(settingsRes.settings.admin_email || '');
-      setWhatsapp(settingsRes.settings.admin_whatsapp || '');
+      const savedWhatsApp = settingsRes.settings.admin_whatsapp || '';
+      const localDigits = savedWhatsApp.replace(/\D/g, '').replace(/^92/, '').replace(/^0/, '');
+      setWhatsapp(localDigits);
       setProgramName(settingsRes.settings.program_name || '');
       setBatchName(settingsRes.settings.batch_name || '');
     } catch (err) {
@@ -160,7 +162,7 @@ export default function Settings() {
     try {
       await apiSend('/api/admin', 'PUT', {
         admin_email: adminEmail,
-        admin_whatsapp: whatsapp,
+        admin_whatsapp: whatsapp.replace(/\D/g, '') ? `+92${whatsapp.replace(/\D/g, '')}` : '',
         program_name: programName,
         batch_name: batchName,
       });
@@ -323,14 +325,20 @@ export default function Settings() {
           </Field>
           <Field
             label="WhatsApp number"
-            hint="Used for the contact button and the link in every email footer. Include the country code, e.g. 923001234567."
+            hint="Pakistan country code +92 is prefilled. Enter the remaining digits; trainees use this number for WhatsApp contact."
           >
-            <input
-              className={inputClass}
-              value={whatsapp}
-              onChange={(event) => setWhatsapp(event.target.value)}
-              placeholder="923001234567"
-            />
+            <div className="flex min-h-12 overflow-hidden rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950">
+              <span className="flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">+92</span>
+              <input
+                type="tel"
+                inputMode="tel"
+                className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none"
+                value={whatsapp}
+                onChange={(event) => setWhatsapp(event.target.value)}
+                placeholder="3001234567"
+                aria-label="Admin WhatsApp number after country code +92"
+              />
+            </div>
           </Field>
           <Field label="Program name">
             <input className={inputClass} value={programName} onChange={(event) => setProgramName(event.target.value)} />

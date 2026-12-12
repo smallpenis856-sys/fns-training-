@@ -121,8 +121,6 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
   const toast = useToast();
   const { profile, settings } = useAuth();
   const submitGuard = useRef(false);
-  const [undoId, setUndoId] = useState<number | null>(null);
-  const [undoUntil, setUndoUntil] = useState(0);
   const [expanded, setExpanded] = useState(variant !== 'history');
   const [preview, setPreview] = useState<PreviewFile | null>(null);
   const [files, setFiles] = useState<UploadedFile[]>([]);
@@ -137,6 +135,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
   const timer = countdown(task.deadline, now);
   const anyLate = (task.submissions || []).some((s) => s.is_late);
   const reviewed = (task.submissions || []).find((s) => s.reviewed_at);
+  const submitted = latestSubmission(task);
 
   const openFile = async (file: TaskFile, download = false) => {
     setLoadingFile(file.id);
@@ -186,12 +185,9 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
     submitGuard.current = true;
     setSubmitting(true);
     try {
-      const result = await apiSend<{ submission: { id: number } }>('/api/submissions', 'POST', { taskId: task.id, note, files });
+      await apiSend<{ submission: { id: number } }>('/api/submissions', 'POST', { taskId: task.id, note, files });
       setSubmitModalOpen(false);
-      setUndoId(result.submission.id);
-      setUndoUntil(Date.now() + 10000);
-      window.setTimeout(() => setUndoId(null), 10000);
-      toast.push('Submitted. You have 10 seconds to undo.', 'success');
+      toast.push('Assignment submitted and locked.', 'success');
       setFiles([]);
       setNote('');
       await onChanged();
@@ -209,6 +205,17 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
         ? 'border-rose-300 dark:border-rose-900/70'
         : 'border-amber-300 dark:border-amber-900/70'
       : '';
+
+  if (submitted) {
+    return (
+      <Card className={`overflow-hidden ${alertTone}`}>
+        <div className="p-5">
+          <p className="text-sm font-extrabold text-slate-900 dark:text-slate-50">Submitted Assignment</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Submitted {formatDateTime(submitted.submitted_at)}</p>
+        </div>
+      </Card>
+    );
+  }
 
   return (
     <Card className={`overflow-hidden ${alertTone}`}>
@@ -397,7 +404,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
           <Button size="lg" block icon={<Send className="h-5 w-5" />} onClick={() => void submit()} loading={submitting} disabled={files.length === 0}>Submit your file</Button>
         </div>
       </Modal>
-      {undoId ? <div role="status" className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-xl"><span>Submitted · undo available for {Math.max(0, Math.ceil((undoUntil - Date.now()) / 1000))}s</span><button type="button" disabled={Date.now() >= undoUntil} onClick={async () => { try { await apiSend('/api/submissions', 'DELETE', { id: undoId }); setUndoId(null); toast.push('Submission undone.', 'success'); await onChanged(); } catch (err) { toast.push(err instanceof Error ? err.message : 'Could not undo submission.', 'error'); } }} className="font-extrabold text-amber-300 disabled:opacity-40">Undo</button></div> : null}
+
       <FilePreview file={preview} onClose={() => setPreview(null)} />
     </Card>
   );

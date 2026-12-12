@@ -23,7 +23,7 @@ async function traineeView(actor, settings) {
         : Promise.resolve({ data: [] }),
       supabase
         .from('submissions')
-        .select('id,task_id,note,is_late,status,grade,feedback,submitted_at,reviewed_at')
+        .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at')
         .eq('trainee_id', actor.id)
         .order('submitted_at', { ascending: false }),
       supabase.from('events').select('*').order('starts_at'),
@@ -34,30 +34,26 @@ async function traineeView(actor, settings) {
   const { data: files } = taskIds.length
     ? await supabase.from('task_files').select('*').in('task_id', taskIds).order('id')
     : { data: [] };
-  const subIds = (submissions || []).map((s) => s.id);
-  const { data: subFiles } = subIds.length
-    ? await supabase
-        .from('submission_files')
-        .select('id,submission_id,file_name,uploaded_at,size_bytes')
-        .in('submission_id', subIds)
-    : { data: [] };
-
   const { data: ledger } = await supabase
     .from('points_ledger')
     .select('*')
     .eq('trainee_id', actor.id);
 
   const mySubs = submissions || [];
-  const enrichedTasks = (tasks || []).map((t) => ({
+  const enrichedTasks = (tasks || []).map((t) => {
+    const taskSubs = mySubs.filter((s) => s.task_id === t.id);
+    const locked = taskSubs.length > 0;
+    return {
     ...t,
-    files: (files || []).filter((f) => f.task_id === t.id),
-    submissions: mySubs
-      .filter((s) => s.task_id === t.id)
-      .map((s) => ({
-        ...s,
-        files: (subFiles || []).filter((f) => f.submission_id === s.id),
+    title: locked ? 'Submitted Assignment' : t.title,
+    description: locked ? null : t.description,
+    files: locked ? [] : (files || []).filter((f) => f.task_id === t.id),
+    submissions: taskSubs
+      .map(({ id, task_id, status, is_late, grade, submitted_at, reviewed_at }) => ({
+        id, task_id, status, is_late, grade, submitted_at, reviewed_at, files: [],
       })),
-  }));
+    };
+  });
 
   const approved = mySubs.filter((s) => s.status === 'approved');
   const gradeCounts = { A: 0, B: 0, C: 0 };

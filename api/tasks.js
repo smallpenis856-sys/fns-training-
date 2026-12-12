@@ -76,6 +76,8 @@ export default async function handler(req, res) {
             .eq('trainee_id', actor.id)
             .maybeSingle();
           if (!assignment) return res.status(403).json({ error: 'This task is not assigned to you.' });
+          const { data: submitted } = await supabase.from('submissions').select('id').eq('task_id', file.task_id).eq('trainee_id', actor.id).limit(1);
+          if (submitted?.length) return res.status(403).json({ error: 'Submitted assignments are locked.' });
         }
         const { data, error } = await supabase.storage
           .from(BUCKET_TASKS)
@@ -175,9 +177,12 @@ export default async function handler(req, res) {
         const tFiles = (files || []).filter((f) => f.task_id === t.id);
         const tAssignments = (assignments || []).filter((a) => a.task_id === t.id);
         const tSubs = (submissions || []).filter((s) => s.task_id === t.id);
+        const locked = !isAdmin && tSubs.some((s) => s.trainee_id === actor.id);
         return {
           ...t,
-          files: tFiles,
+          title: locked ? 'Submitted Assignment' : t.title,
+          description: locked ? null : t.description,
+          files: locked ? [] : tFiles,
           assigned_count: tAssignments.length,
           assigned_ids: isAdmin ? tAssignments.map((a) => a.trainee_id) : undefined,
           submission_count: tSubs.length,

@@ -61,23 +61,13 @@ export default async function handler(req, res) {
         const taskId = Number(req.query.taskId);
         let query = supabase
           .from('submissions')
-          .select('id,task_id,note,is_late,status,grade,feedback,submitted_at,reviewed_at')
+          .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at')
           .eq('trainee_id', actor.id)
           .order('submitted_at', { ascending: false });
         if (taskId) query = query.eq('task_id', taskId);
         const { data: subs } = await query;
-        const ids = (subs || []).map((s) => s.id);
-        const { data: files } = ids.length
-          ? await supabase
-              .from('submission_files')
-              .select('id,submission_id,file_name,uploaded_at,size_bytes')
-              .in('submission_id', ids)
-          : { data: [] };
         return res.status(200).json({
-          submissions: (subs || []).map((s) => ({
-            ...s,
-            files: (files || []).filter((f) => f.submission_id === s.id),
-          })),
+          submissions: (subs || []).map((s) => ({ ...s, files: [] })),
         });
       }
 
@@ -127,6 +117,8 @@ export default async function handler(req, res) {
         const taskId = Number(body.taskId);
         const { data: task } = await supabase.from('tasks').select('*').eq('id', taskId).maybeSingle();
         if (!task) return res.status(404).json({ error: 'Task not found.' });
+        const { data: existing } = await supabase.from('submissions').select('id').eq('task_id', taskId).eq('trainee_id', actor.id).limit(1);
+        if (existing?.length) return res.status(403).json({ error: 'This assignment has already been submitted and is locked.' });
         const { data: assignment } = await supabase
           .from('task_assignments')
           .select('id')
@@ -222,6 +214,8 @@ export default async function handler(req, res) {
 
       const { data: task } = await supabase.from('tasks').select('*').eq('id', taskId).maybeSingle();
       if (!task) return res.status(404).json({ error: 'Task not found.' });
+      const { data: existing } = await supabase.from('submissions').select('id').eq('task_id', taskId).eq('trainee_id', actor.id).limit(1);
+      if (existing?.length) return res.status(403).json({ error: 'This assignment has already been submitted and is locked.' });
       const { data: assignment } = await supabase
         .from('task_assignments')
         .select('id')
@@ -296,9 +290,9 @@ export default async function handler(req, res) {
       if (!isAdmin && sub.trainee_id !== actor.id) {
         return res.status(403).json({ error: 'You can only delete your own submission.' });
       }
-      if (!isAdmin && sub.status !== 'submitted') {
+      if (!isAdmin) {
         return res.status(400).json({
-          error: 'This submission has already been reviewed, so it can no longer be deleted.',
+          error: 'Submitted assignments are locked and cannot be deleted.',
         });
       }
 

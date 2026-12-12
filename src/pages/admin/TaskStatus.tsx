@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Search, MessageCircle } from 'lucide-react';
+import { ArrowLeft, Search } from 'lucide-react';
+import { WhatsAppIcon } from '../../components/WhatsAppIcon';
 import { apiGet } from '../../lib/api';
 import { formatDateTime, whatsappLink } from '../../lib/format';
 import type { TaskStatusRow } from '../../lib/types';
@@ -136,7 +137,7 @@ export default function TaskStatus() {
                   <tr key={row.trainee_id}>
                     <td className="px-4 py-3">
                       <p className="font-bold text-slate-800 dark:text-slate-100">{row.full_name}</p>
-                      <p className="text-xs text-slate-500">{row.username}</p>{(filter === 'pending' || filter === 'overdue') && (row.status === 'pending' || row.overdue) ? <a href={whatsappLink('', `Hi ${row.full_name}, reminder: ${title} deadline is tonight at 11:59 PM`)} target="_blank" rel="noreferrer" aria-label={`WhatsApp reminder for ${row.full_name}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"><MessageCircle className="h-3.5 w-3.5"/> WhatsApp reminder</a> : null}
+                      <p className="text-xs text-slate-500">{row.username}</p>{(filter === 'pending' || filter === 'overdue') && (row.status === 'pending' || row.overdue) ? <a href={whatsappLink('', `Hi ${row.full_name}, reminder: ${title} deadline is tonight at 11:59 PM`)} target="_blank" rel="noreferrer" aria-label={`WhatsApp reminder for ${row.full_name}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"><WhatsAppIcon className="h-4 w-4"/> WhatsApp reminder</a> : null}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-1.5">

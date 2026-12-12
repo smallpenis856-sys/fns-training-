@@ -4,7 +4,6 @@ import {
   Download,
   HardDrive,
   Mail,
-  MessageCircle,
   RefreshCw,
   Trash2,
   Cloud,
@@ -15,6 +14,7 @@ import { downloadStorageZip, downloadWorkbook, workbookToBase64 } from '../../li
 import type { Sheet } from '../../lib/export';
 import { formatBytes, formatDateTime } from '../../lib/format';
 import type { EmailLogRow } from '../../lib/types';
+import { WhatsAppIcon } from '../../components/WhatsAppIcon';
 import { useToast } from '../../contexts/ToastContext';
 import {
   Button,
@@ -725,7 +725,7 @@ export default function Settings() {
       </Modal>
 
       <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <MessageCircle className="h-4 w-4" />
+        <WhatsAppIcon className="h-5 w-5" />
         Trainees contact you on WhatsApp at {whatsapp || 'your number'}.
       </div>
     </div>

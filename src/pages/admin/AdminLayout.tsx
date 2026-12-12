@@ -118,7 +118,6 @@ export default function AdminLayout() {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <BrandMark className="h-9 w-9 shrink-0" />
           <p className="flex-1 truncate text-sm font-extrabold">Admin Officer</p>
           <Link
             to="/admin/review"

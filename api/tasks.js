@@ -215,6 +215,7 @@ export default async function handler(req, res) {
       const deadlineDate = String(body.deadlineDate || '').trim();
       const files = Array.isArray(body.files) ? body.files : [];
       if (!title) return res.status(400).json({ error: 'Task title is required.' });
+      if (!description) return res.status(400).json({ error: 'Task description is required.' });
       if (!/^\d{4}-\d{2}-\d{2}$/.test(deadlineDate)) {
         return res.status(400).json({ error: 'Please choose a deadline date.' });
       }
@@ -284,6 +285,7 @@ export default async function handler(req, res) {
       const description = String(body.description ?? existing.description ?? '').trim();
       const deadlineDate = body.deadlineDate ? String(body.deadlineDate) : pktDateString(new Date(existing.deadline));
       if (!title) return res.status(400).json({ error: 'Task title is required.' });
+      if (!description) return res.status(400).json({ error: 'Task description is required.' });
       const deadline = deadlineFromDate(deadlineDate);
       const deadlineChanged = new Date(deadline).getTime() !== new Date(existing.deadline).getTime();
 

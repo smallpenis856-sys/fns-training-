@@ -21,17 +21,31 @@ import {
 } from '../../components/ui';
 import { FileUploader } from '../../components/FileUploader';
 
+function nextTaskTitle(tasks: Task[]) {
+  const highest = tasks.reduce((number, item) => {
+    const match = item.title.match(/\bTask\s*(\d+)\b/i);
+    return match ? Math.max(number, Number(match[1])) : number;
+  }, 0);
+  return `Task ${highest + 1}`;
+}
+
+function defaultDeadlineDate() {
+  return pktDateInput(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString());
+}
+
 function TaskForm({
   open,
   onClose,
   task,
   trainees,
+  nextTitle,
   onSaved,
 }: {
   open: boolean;
   onClose: () => void;
   task: Task | null;
   trainees: AdminTrainee[];
+  nextTitle: string;
   onSaved: () => void | Promise<void>;
 }) {
   const toast = useToast();
@@ -49,9 +63,9 @@ function TaskForm({
 
   useEffect(() => {
     if (!open) return;
-    setTitle(task?.title || '');
+    setTitle(task?.title || nextTitle);
     setDescription(task?.description || '');
-    setDeadlineDate(task ? pktDateInput(task.deadline) : '');
+    setDeadlineDate(task ? pktDateInput(task.deadline) : defaultDeadlineDate());
     setExistingFiles(task?.files || []);
     setRemovedFileIds([]);
     setFiles([]);
@@ -59,11 +73,12 @@ function TaskForm({
     setSelected([]);
     setExtraTrainees([]);
     setErrors({});
-  }, [open, task]);
+  }, [open, task, nextTitle]);
 
   const save = async () => {
     const nextErrors: Record<string, string> = {};
     if (!title.trim()) nextErrors.title = 'Please enter a task title.';
+    if (!description.trim()) nextErrors.description = 'Please enter a task description.';
     if (!deadlineDate) nextErrors.deadline = 'Please choose the deadline date.';
     if (!task && files.length === 0) nextErrors.files = 'Please attach at least one file.';
     if (task && existingFiles.length - removedFileIds.length + files.length < 1) {
@@ -140,7 +155,7 @@ function TaskForm({
           />
         </Field>
 
-        <Field label="Description (optional)">
+        <Field label="Description" required error={errors.description}>
           <textarea
             className={`${inputClass} min-h-24`}
             value={description}
@@ -207,6 +222,7 @@ function TaskForm({
             onChange={setFiles}
             label={task ? 'Add files' : 'Add the PDF form and any extra files'}
             hint="The first file you add becomes the main task form."
+            compact
           />
         </Field>
 
@@ -485,6 +501,7 @@ export default function Tasks() {
         onClose={() => setFormOpen(false)}
         task={editing}
         trainees={trainees}
+        nextTitle={nextTaskTitle(tasks)}
         onSaved={load}
       />
 

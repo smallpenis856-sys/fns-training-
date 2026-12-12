@@ -20,12 +20,14 @@ export function FileUploader({
   disabled = false,
   label = 'Add files',
   hint = 'Any file type. Videos and files over 25 MB are stored in Google Drive automatically.',
+  compact = false,
 }: {
   upload: (file: File, onProgress: (fraction: number) => void) => Promise<UploadedFile>;
   onChange: (files: UploadedFile[]) => void;
   disabled?: boolean;
   label?: string;
   hint?: string;
+  compact?: boolean;
 }) {
   const [items, setItems] = useState<Item[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -93,14 +95,14 @@ export function FileUploader({
   const uploading = items.some((i) => i.status === 'uploading');
 
   return (
-    <div className="space-y-3">
+    <div className={compact ? 'space-y-2' : 'space-y-3'}>
       <div
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
           if (!disabled) void handleFiles(event.dataTransfer.files);
         }}
-        className="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-5 text-center dark:border-slate-700 dark:bg-slate-950/50"
+        className={`rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 ${compact ? 'p-3' : 'p-5'} text-center dark:border-slate-700 dark:bg-slate-950/50`}
       >
         <input
           ref={inputRef}
@@ -110,14 +112,14 @@ export function FileUploader({
           onChange={(event) => void handleFiles(event.target.files)}
           disabled={disabled}
         />
-        <div className="flex flex-col items-center gap-2">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
-            <FileUp className="h-6 w-6" />
+        <div className={`flex flex-col items-center ${compact ? 'gap-1.5' : 'gap-2'}`}>
+          <div className={`flex items-center justify-center rounded-2xl bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300 ${compact ? 'h-8 w-8 rounded-xl' : 'h-12 w-12'}`}>
+            <FileUp className={compact ? 'h-4 w-4' : 'h-6 w-6'} />
           </div>
           <Button
             type="button"
             variant="secondary"
-            size="md"
+            size={compact ? 'sm' : 'md'}
             onClick={() => inputRef.current?.click()}
             disabled={disabled}
           >

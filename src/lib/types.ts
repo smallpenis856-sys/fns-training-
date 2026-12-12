@@ -6,6 +6,9 @@ export interface Profile {
   username: string;
   full_name: string;
   real_email: string;
+  roll_number?: string | null;
+  batch?: string | null;
+  department?: string | null;
 }
 
 export interface PublicSettings {
@@ -156,6 +159,9 @@ export interface AdminTrainee {
   full_name: string;
   username: string;
   real_email: string;
+  roll_number?: string | null;
+  batch?: string | null;
+  department?: string | null;
   created_at: string;
   is_deleted: boolean;
   stats: { submitted: number; approved: number; rejected: number };

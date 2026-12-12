@@ -15,7 +15,7 @@ async function usernameTaken(username, exceptId = null) {
   return data.id !== exceptId;
 }
 
-async function createTrainee({ fullName, realEmail, username, password }) {
+async function createTrainee({ fullName, realEmail, username, password, rollNumber = '', batch = '', department = '' }) {
   const authEmail = authEmailFor(username);
   const { data: created, error } = await supabase.auth.admin.createUser({
     email: authEmail,
@@ -32,6 +32,9 @@ async function createTrainee({ fullName, realEmail, username, password }) {
     auth_email: authEmail,
     real_email: realEmail,
     full_name: fullName,
+    roll_number: rollNumber,
+    batch,
+    department,
   });
   if (profileError) {
     await supabase.auth.admin.deleteUser(created.user.id);
@@ -41,7 +44,7 @@ async function createTrainee({ fullName, realEmail, username, password }) {
     profile_id: created.user.id,
     encrypted_password: encryptSecret(password),
   });
-  return { id: created.user.id, full_name: fullName, real_email: realEmail, username };
+  return { id: created.user.id, full_name: fullName, real_email: realEmail, username, roll_number: rollNumber, batch, department };
 }
 
 export default async function handler(req, res) {
@@ -73,7 +76,7 @@ export default async function handler(req, res) {
       const q = String(req.query.q || '').trim();
       let query = supabase
         .from('profiles')
-        .select('id,full_name,username,real_email,created_at,is_deleted')
+        .select('id,full_name,username,real_email,roll_number,batch,department,created_at,is_deleted')
         .eq('role', 'trainee');
       if (req.query.include_removed !== 'true') query = query.eq('is_deleted', false);
       query = query.order('full_name', { ascending: true });
@@ -150,7 +153,7 @@ export default async function handler(req, res) {
           }
           seen.add(username);
           try {
-            const trainee = await createTrainee({ fullName, realEmail, username, password });
+            const trainee = await createTrainee({ fullName, realEmail, username, password, rollNumber: String(row.roll_number || '').trim(), batch: String(row.batch || row.section || '').trim(), department: String(row.department || '').trim() });
             created.push({ ...trainee, password });
           } catch (err) {
             errors.push({ row: label, name: fullName, reason: err.message });
@@ -184,7 +187,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: `Username "${username}" is already taken.` });
       }
 
-      const trainee = await createTrainee({ fullName, realEmail, username, password });
+      const trainee = await createTrainee({ fullName, realEmail, username, password, rollNumber: String(body.roll_number || '').trim(), batch: String(body.batch || body.section || '').trim(), department: String(body.department || '').trim() });
       await logActivity({
         actorId: admin.id,
         actorName: admin.full_name,
@@ -238,6 +241,9 @@ export default async function handler(req, res) {
         .update({
           full_name: fullName,
           real_email: realEmail,
+          roll_number: String(body.roll_number ?? existing.roll_number ?? '').trim(),
+          batch: String(body.batch ?? existing.batch ?? body.section ?? existing.section ?? '').trim(),
+          department: String(body.department ?? existing.department ?? '').trim(),
           username,
           auth_email: authEmailFor(username),
           updated_at: new Date().toISOString(),

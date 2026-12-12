@@ -245,24 +245,6 @@ export default function TraineeDashboard() {
               <LeaderboardSection rows={data.leaderboard} />
             </section>
 
-            <Card className="p-5">
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
-                Need help?
-              </h2>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                Message your Admin Officer on WhatsApp — your name and username are filled in for
-                you.
-              </p>
-              <a
-                href={waHref}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-4 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-6 text-base font-bold text-white hover:bg-emerald-700 sm:w-auto"
-              >
-                <MessageCircle className="h-5 w-5" />
-                Contact Admin Officer on WhatsApp
-              </a>
-            </Card>
           </>
         ) : null}
         </main>
@@ -291,6 +273,15 @@ export default function TraineeDashboard() {
         onClose={() => setAccountPanel(null)}
         title="Profile Settings"
       >
+        <section className="mb-5">
+          <h3 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-slate-50">Academic Details</h3>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Roll Number</dt><dd className="mt-1 font-semibold text-slate-900 dark:text-slate-50">{profile?.roll_number || 'Not provided'}</dd></div>
+            <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Batch / Section</dt><dd className="mt-1 font-semibold text-slate-900 dark:text-slate-50">{profile?.batch || 'Not provided'}</dd></div>
+            <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Department</dt><dd className="mt-1 font-semibold text-slate-900 dark:text-slate-50">{profile?.department || 'Not provided'}</dd></div>
+            <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Registered Email</dt><dd className="mt-1 break-all font-semibold text-slate-900 dark:text-slate-50">{profile?.real_email || 'Not provided'}</dd></div>
+          </dl>
+        </section>
         <dl className="space-y-4">
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Username</dt>

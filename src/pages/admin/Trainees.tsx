@@ -60,6 +60,9 @@ function TraineeForm({
   const toast = useToast();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [rollNumber, setRollNumber] = useState('');
+  const [batch, setBatch] = useState('');
+  const [department, setDepartment] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -70,6 +73,9 @@ function TraineeForm({
     if (!open) return;
     setFullName(trainee?.full_name || '');
     setEmail(trainee?.real_email || '');
+    setRollNumber(trainee?.roll_number || '');
+    setBatch(trainee?.batch || '');
+    setDepartment(trainee?.department || '');
     setUsername(trainee?.username || '');
     setPassword(trainee ? '' : randomPassword());
     setShowPassword(false);
@@ -98,6 +104,9 @@ function TraineeForm({
           id: trainee.id,
           full_name: fullName,
           real_email: email,
+          roll_number: rollNumber,
+          batch,
+          department,
           username,
           password: password.trim() || undefined,
         });
@@ -106,6 +115,9 @@ function TraineeForm({
         await apiSend('/api/trainees', 'POST', {
           full_name: fullName,
           real_email: email,
+          roll_number: rollNumber,
+          batch,
+          department,
           username,
           password,
         });
@@ -158,6 +170,15 @@ function TraineeForm({
           hint="Passwords are never emailed. Share login details on WhatsApp."
         >
           <input className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ali@example.com" />
+        </Field>
+        <Field label="Roll Number">
+          <input className={inputClass} value={rollNumber} onChange={(event) => setRollNumber(event.target.value)} placeholder="e.g. FNS-024" />
+        </Field>
+        <Field label="Batch / Section">
+          <input className={inputClass} value={batch} onChange={(event) => setBatch(event.target.value)} placeholder="e.g. Batch 2026 · Section A" />
+        </Field>
+        <Field label="Department">
+          <input className={inputClass} value={department} onChange={(event) => setDepartment(event.target.value)} placeholder="e.g. Computer Science" />
         </Field>
         <Field label="Username" required error={errors.username} hint="The trainee signs in with this username.">
           <input

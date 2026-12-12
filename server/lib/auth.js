@@ -57,5 +57,8 @@ export function publicProfile(p) {
     username: p.username,
     full_name: p.full_name,
     real_email: p.real_email || '',
+    roll_number: p.roll_number || '',
+    batch: p.batch || '',
+    department: p.department || '',
   };
 }

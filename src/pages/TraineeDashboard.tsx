@@ -37,6 +37,18 @@ function initials(name: string) {
     .toUpperCase();
 }
 
+function ProfileAvatar({ name }: { name: string }) {
+  return (
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#25D366] p-[2px]">
+      <span className="flex h-full w-full items-center justify-center rounded-full bg-white p-[2px]">
+        <span className="flex h-full w-full items-center justify-center rounded-full bg-sky-700 text-sm font-extrabold text-white">
+          {initials(name || 'Trainee')}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 export default function TraineeDashboard() {
   const { profile, settings, logout } = useAuth();
   const [data, setData] = useState<TraineeDashboardData | null>(null);
@@ -124,9 +136,7 @@ export default function TraineeDashboard() {
         </div>
       ) : null}
       <button type="button" aria-haspopup="menu" aria-expanded={accountMenuOpen} onClick={() => setAccountMenuOpen((open) => !open)} className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 p-3 text-left hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-700 dark:hover:bg-slate-800">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#015420] p-[2px]">
-          <span className="flex h-full w-full items-center justify-center rounded-full bg-sky-700 text-sm font-extrabold text-white">{initials(profile?.full_name || 'Trainee')}</span>
-        </span>
+        <ProfileAvatar name={profile?.full_name || 'Trainee'} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-bold text-slate-900 dark:text-slate-50">{profile?.full_name || 'Trainee'}</span>
           <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{profile?.roll_number ? `Student ID: ${profile.roll_number}` : 'Student ID: Not assigned'}</span>
@@ -273,12 +283,18 @@ export default function TraineeDashboard() {
         onClose={() => setAccountPanel(null)}
         title="Profile Settings"
       >
+        <div className="mb-5 flex items-center gap-3">
+          <ProfileAvatar name={profile?.full_name || 'Trainee'} />
+          <div className="min-w-0">
+            <p className="truncate font-bold text-slate-900 dark:text-slate-50">{profile?.full_name || 'Trainee'}</p>
+            <p className="truncate text-sm text-slate-500 dark:text-slate-400">@{profile?.username}</p>
+          </div>
+        </div>
         <section className="mb-5">
           <h3 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-slate-50">Academic Details</h3>
           <dl className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Roll Number</dt><dd className="mt-1 font-semibold text-slate-900 dark:text-slate-50">{profile?.roll_number || 'Not provided'}</dd></div>
             <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Batch / Section</dt><dd className="mt-1 font-semibold text-slate-900 dark:text-slate-50">{profile?.batch || 'Not provided'}</dd></div>
-            <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Department</dt><dd className="mt-1 font-semibold text-slate-900 dark:text-slate-50">{profile?.department || 'Not provided'}</dd></div>
             <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Registered Email</dt><dd className="mt-1 break-all font-semibold text-slate-900 dark:text-slate-50">{profile?.real_email || 'Not provided'}</dd></div>
           </dl>
         </section>

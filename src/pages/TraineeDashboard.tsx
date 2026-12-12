@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { apiGet } from '../lib/api';
+import { useScrollLock } from '../lib/useScrollLock';
 import { useNow } from '../lib/useNow';
 import { bucketTasks, isOverdue, taskStatus } from '../lib/taskStatus';
 import { countdown, whatsappLink } from '../lib/format';
@@ -76,6 +77,8 @@ export default function TraineeDashboard() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useScrollLock(studentNavOpen);
 
   const buckets = useMemo(
     () => (data ? bucketTasks(data.tasks, now) : { current: null, attention: [], history: [] }),
@@ -298,16 +301,6 @@ export default function TraineeDashboard() {
             <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Registered Email</dt><dd className="mt-1 break-all font-semibold text-slate-900 dark:text-slate-50">{profile?.real_email || 'Not provided'}</dd></div>
           </dl>
         </section>
-        <dl className="space-y-4">
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Username</dt>
-            <dd className="mt-1 font-semibold text-slate-900 dark:text-slate-50">@{profile?.username}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Email</dt>
-            <dd className="mt-1 break-all font-semibold text-slate-900 dark:text-slate-50">{profile?.real_email || 'Not added'}</dd>
-          </div>
-        </dl>
         <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">Need to update your account details or password? Contact your Admin Officer and they can help.</p>
           <a href={waHref} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-bold text-white hover:bg-teal-700"><WhatsAppIcon className="h-5 w-5" />Contact Admin Officer</a>

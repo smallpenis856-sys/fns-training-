@@ -5,6 +5,11 @@ import {
   CircleHelp,
   LogOut,
   MessageCircle,
+  Menu,
+  X,
+  ClipboardList,
+  CalendarDays,
+  BarChart3,
   Settings2,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -39,6 +44,8 @@ export default function TraineeDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [accountOpen, setAccountOpen] = useState(false);
+  const [studentNavOpen, setStudentNavOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('tasks');
   const [accountPanel, setAccountPanel] = useState<'profile' | 'settings' | null>(null);
   const now = useNow(30000);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -114,7 +121,14 @@ export default function TraineeDashboard() {
   const scrollTo = (key: string) => {
     const element = sectionRefs.current[key];
     if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActiveSection(key);
+    setStudentNavOpen(false);
   };
+  const studentNavItems = [
+    { key: 'tasks', label: 'Tasks', Icon: ClipboardList },
+    { key: 'events', label: 'Events', Icon: CalendarDays },
+    { key: 'progress', label: 'Progress & leaderboard', Icon: BarChart3 },
+  ];
 
   const waHref = whatsappLink(
     settings?.admin_whatsapp || data?.settings.admin_whatsapp || '',
@@ -122,9 +136,10 @@ export default function TraineeDashboard() {
   );
 
   return (
-    <div className="min-h-screen pb-28 sm:pb-16">
+    <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
+          <button type="button" onClick={() => setStudentNavOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700 lg:hidden dark:border-slate-700 dark:text-slate-200" aria-label="Open student navigation"><Menu className="h-5 w-5" /></button>
           <BrandMark className="h-10 w-10 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-base font-extrabold text-slate-900 dark:text-slate-50">
@@ -217,7 +232,15 @@ export default function TraineeDashboard() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
+      <div className="lg:flex">
+        <aside className="sticky top-[65px] hidden h-[calc(100dvh-65px)] w-64 shrink-0 flex-col border-r border-slate-200 bg-slate-100/80 p-3 dark:border-slate-800 dark:bg-slate-900/80 lg:flex">
+          <p className="px-3 py-3 text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Student Portal</p>
+          <nav className="space-y-1" aria-label="Student sections">
+            {studentNavItems.map(({ key, label, Icon }) => <button key={key} type="button" onClick={() => scrollTo(key)} className={`flex w-full items-center gap-3 rounded-full px-3.5 py-3 text-left text-sm font-semibold transition-colors ${activeSection === key ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800'}`}><Icon className="h-5 w-5 shrink-0" /><span>{label}</span></button>)}
+          </nav>
+          <a href={waHref} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-3 rounded-full px-3.5 py-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/50"><MessageCircle className="h-5 w-5" />WhatsApp help</a>
+        </aside>
+        <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 space-y-6 px-4 py-6 sm:px-6">
         <InstallPrompt />
 
         {loading ? (
@@ -324,34 +347,10 @@ export default function TraineeDashboard() {
             </Card>
           </>
         ) : null}
-      </main>
+        </main>
+      </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur-md sm:hidden dark:border-slate-800 dark:bg-slate-900/95">
-        <div className="grid grid-cols-4 gap-1">
-          {[
-            { key: 'tasks', label: 'Tasks' },
-            { key: 'events', label: 'Events' },
-            { key: 'progress', label: 'Progress' },
-          ].map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => scrollTo(item.key)}
-              className="rounded-xl py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              {item.label}
-            </button>
-          ))}
-          <a
-            href={waHref}
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-xl py-2 text-center text-xs font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400"
-          >
-            WhatsApp
-          </a>
-        </div>
-      </nav>
+      {studentNavOpen ? <div className="fixed inset-0 z-50 flex bg-slate-950/60 lg:hidden" onClick={() => setStudentNavOpen(false)}><div className="flex h-full w-72 max-w-[85vw] flex-col bg-slate-100 p-3 dark:bg-slate-900" onClick={(event) => event.stopPropagation()}><div className="flex items-center justify-between border-b border-slate-200 px-2 pb-3 dark:border-slate-800"><div className="flex items-center gap-2"><BrandMark className="h-9 w-9"/><span className="text-sm font-extrabold">Student Portal</span></div><button type="button" onClick={() => setStudentNavOpen(false)} aria-label="Close navigation" className="rounded-lg p-2 text-slate-500"><X className="h-5 w-5"/></button></div><nav className="mt-3 space-y-1" aria-label="Student sections">{studentNavItems.map(({ key, label, Icon }) => <button key={key} type="button" onClick={() => scrollTo(key)} className={`flex w-full items-center gap-3 rounded-full px-3.5 py-3 text-left text-sm font-semibold ${activeSection === key ? 'bg-teal-600 text-white' : 'text-slate-700 hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800'}`}><Icon className="h-5 w-5"/><span>{label}</span></button>)}<a href={waHref} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-full px-3.5 py-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300"><MessageCircle className="h-5 w-5"/>WhatsApp help</a></nav></div></div> : null}
 
       <Modal
         open={accountPanel === 'profile'}

@@ -1,4 +1,4 @@
-import { Crown, Trophy } from 'lucide-react';
+import { Crown, Gift, Trophy } from 'lucide-react';
 import type { LeaderboardRow } from '../lib/types';
 
 function initials(name: string) {
@@ -28,6 +28,11 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Team standings · ranked by points</p>
           </div>
         </header>
+
+        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs font-medium text-amber-950 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
+          <Gift className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+          <p><span className="font-bold">Top Performer Reward:</span> The best performer will receive a special gift from the company!</p>
+        </div>
 
         {rows.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-10 text-center dark:border-white/10 dark:bg-white/[0.03]">

@@ -3,13 +3,14 @@
 // twice (dedupe_key). When SMTP is not configured the email stays in the outbox
 // as "queued" so nothing is lost and the Admin Officer can inspect it.
 import nodemailer from 'nodemailer';
-import { fileURLToPath } from 'node:url';
 import supabase from '../../api/db-client.js';
 import { getSettings } from './settings.js';
 import { formatPkt, formatPktDate } from './util.js';
 
-const FNS_LOGO_PATH = fileURLToPath(new URL('../../public/brand-logo.png', import.meta.url));
-const logoAttachment = () => [{ filename: 'logo.png', path: FNS_LOGO_PATH, cid: 'fns-logo' }];
+function emailLogoUrl() {
+  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app').replace(/\/$/, '');
+  return `${baseUrl}/email-logo.png`;
+}
 
 let transporter = null;
 
@@ -90,13 +91,13 @@ function wrap(subject, content) {
   const body = template.body || '';
   const cta = template.ctaUrl ? `<p class="cta-wrap"><a class="cta" href="${escapeHtml(template.ctaUrl)}" style="display:inline-block;border-radius:9999px;background:#146C38;color:#fff;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:600">${escapeHtml(template.ctaLabel || 'Open the app')}</a></p>` : '';
   if (template.minimalTask) {
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(subject)}</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0!important;padding:0!important;background:#fff!important;color:#202124!important;font-family:Arial,Helvetica,sans-serif}.email-shell{box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:32px 24px;background:#fff;color:#202124}.brand{display:block;width:auto;height:52px;margin:0 0 24px;border:0}.copy{margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563}.cta-wrap{margin:24px 0 0}.cta{display:inline-block;border-radius:9999px;background:#146C38;color:#fff!important;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:700}.divider{border:0;border-top:1px solid #E5E7EB;margin:32px 0 18px}.footer{margin:0;font-size:12px;line-height:1.6;color:#6b7280}.footer a{color:#4b5563;text-decoration:underline}@media(prefers-color-scheme:dark){body,.email-shell{background:#141414!important;color:#f5f5f5!important}.copy{color:#d1d5db!important}.divider{border-top-color:#2E2E2E!important}.footer,.footer a{color:#a3a3a3!important}}</style></head><body bgcolor="#FFFFFF" style="margin:0;padding:0;background:#FFFFFF;color:#202124;font-family:Arial,Helvetica,sans-serif"><div class="email-shell" style="max-width:560px;margin:0 auto;padding:32px 24px;background:#FFFFFF;color:#202124"><img class="brand" src="cid:fns-logo" alt="First Noble Step" height="52" style="display:block;height:52px;width:auto;margin:0 0 24px;border:0" /><p class="copy" style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">Hello ${escapeHtml(template.greeting)},</p><div class="copy" style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${template.body}</div>${cta}<hr class="divider" style="border:0;border-top:1px solid #E5E7EB;margin:32px 0 18px" /><p class="footer" style="margin:0;font-size:12px;line-height:1.6;color:#6b7280">First Noble Step Private Limited<br />129 CCA-3, Block-X, DHA Phase 7, Lahore, Pakistan<br /><a href="mailto:support@firstnoblestep.com" style="color:#4b5563">support@firstnoblestep.com</a> &middot; <a href="https://firstnoblestep.com" style="color:#4b5563">firstnoblestep.com</a></p></div></body></html>`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(subject)}</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0!important;padding:0!important;background:#fff!important;color:#202124!important;font-family:Arial,Helvetica,sans-serif}.email-shell{box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:32px 24px;background:#fff;color:#202124}.brand{display:block;width:auto;height:52px;margin:0 0 24px;border:0}.copy{margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563}.cta-wrap{margin:24px 0 0}.cta{display:inline-block;border-radius:9999px;background:#146C38;color:#fff!important;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:700}.divider{border:0;border-top:1px solid #E5E7EB;margin:32px 0 18px}.footer{margin:0;font-size:12px;line-height:1.6;color:#6b7280}.footer a{color:#4b5563;text-decoration:underline}@media(prefers-color-scheme:dark){body,.email-shell{background:#141414!important;color:#f5f5f5!important}.copy{color:#d1d5db!important}.divider{border-top-color:#2E2E2E!important}.footer,.footer a{color:#a3a3a3!important}}</style></head><body bgcolor="#FFFFFF" style="margin:0;padding:0;background:#FFFFFF;color:#202124;font-family:Arial,Helvetica,sans-serif"><div class="email-shell" style="max-width:560px;margin:0 auto;padding:32px 24px;background:#FFFFFF;color:#202124"><img class="brand" src="${escapeHtml(emailLogoUrl())}" alt="First Noble Step" height="52" style="display:block;height:52px;width:auto;margin:0 0 24px;border:0" /><p class="copy" style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">Hello ${escapeHtml(template.greeting)},</p><div class="copy" style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${template.body}</div>${cta}<hr class="divider" style="border:0;border-top:1px solid #E5E7EB;margin:32px 0 18px" /><p class="footer" style="margin:0;font-size:12px;line-height:1.6;color:#6b7280">First Noble Step Private Limited<br />129 CCA-3, Block-X, DHA Phase 7, Lahore, Pakistan<br /><a href="mailto:support@firstnoblestep.com" style="color:#4b5563">support@firstnoblestep.com</a> &middot; <a href="https://firstnoblestep.com" style="color:#4b5563">firstnoblestep.com</a></p></div></body></html>`;
   }
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(subject)}</title><style>
     :root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0!important;padding:0!important;background:#fff!important;color:#202124!important;font-family:Arial,Helvetica,sans-serif}.email-shell{box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:32px 24px;background:#fff;color:#202124}.lead{margin:0 0 18px;font-size:15px;line-height:1.45;font-weight:700;color:#202124}.brand{display:block;width:auto;height:52px;margin:0 0 22px}.hero{margin:0 0 24px;font-size:34px;line-height:1.15;letter-spacing:-1.1px;font-weight:700;color:#171717}.copy{margin:0 0 14px;font-size:15px;line-height:1.55;color:#4b5563}.greeting{font-size:16px;margin:0 0 14px}.copy-body p{margin:0 0 6px;font-size:15px;line-height:1.55}.cta-wrap{margin:26px 0 36px}.cta{display:inline-block;border-radius:9999px;background:#146C38;color:#fff!important;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:600}.divider{border:0;border-top:1px solid #E5E7EB;margin:0 0 18px}.footer{margin:0;font-size:12px;line-height:1.6;color:#6b7280}.footer a{color:#4b5563;text-decoration:underline}@media(prefers-color-scheme:dark){body{background:#141414!important;color:#f5f5f5!important}.email-shell{background:#141414!important;color:#f5f5f5!important}.lead,.hero{color:#f5f5f5!important}.copy{color:#d1d5db!important}.divider{border-top-color:#2E2E2E!important}.footer,.footer a{color:#a3a3a3!important}}
     </style></head><body bgcolor="#FFFFFF" style="margin:0;padding:0;background:#FFFFFF;color:#202124;font-family:Arial,Helvetica,sans-serif"><div class="email-shell" style="max-width:560px;margin:0 auto;padding:32px 24px;background:#FFFFFF;color:#202124">
     <p class="lead" style="margin:0 0 18px;font-size:15px;line-height:1.45;font-weight:700">${lead}</p>
-    <img class="brand" src="cid:fns-logo" alt="First Noble Step" height="52" style="display:block;height:52px;width:auto;margin:0 0 22px;border:0" />
+    <img class="brand" src="${escapeHtml(emailLogoUrl())}" alt="First Noble Step" height="52" style="display:block;height:52px;width:auto;margin:0 0 22px;border:0" />
     <h1 class="hero" style="margin:0 0 24px;font-size:34px;line-height:1.15;letter-spacing:-1.1px;font-weight:700;color:#171717">${headline}</h1>
     ${greeting}<div class="copy copy-body" style="margin:0;font-size:15px;line-height:1.55;color:#4b5563">${body}</div>${cta}
     <hr class="divider" style="border:0;border-top:1px solid #E5E7EB;margin:0 0 18px" />
@@ -154,7 +155,6 @@ export async function sendEmail({
       to,
       subject,
       html: body,
-      attachments: logoAttachment(),
     });
     await supabase
       .from('email_log')
@@ -202,7 +202,7 @@ export async function sendQueuedEmails({ id = null } = {}) {
     if (!claimed) continue;
     try {
       const { from, user } = smtpConfig();
-      await sendWithRetry(t, { from: from || user, to: row.recipient, subject: row.subject, html: withCidLogo(row.body_html), attachments: logoAttachment() });
+      await sendWithRetry(t, { from: from || user, to: row.recipient, subject: row.subject, html: withPublicLogo(row.body_html) });
       const { error } = await supabase.from('email_log').update({ status: 'sent', sent_at: new Date().toISOString(), error: null }).eq('id', row.id);
       if (error) throw error;
       sent += 1;
@@ -240,10 +240,10 @@ export async function notifyAdmin({ subject, html, dedupeKey, category = 'admin'
 
 // ---------------------------------------------------------------- templates
 
-function withCidLogo(html) {
+function withPublicLogo(html) {
   return String(html || '').replace(/<img\b[^>]*>/gi, (image) =>
     /alt=(['"])First Noble Step\1/i.test(image)
-      ? '<img src="cid:fns-logo" alt="First Noble Step" height="52" style="display:block;height:52px;width:auto;border:0" />'
+      ? `<img src="${escapeHtml(emailLogoUrl())}" alt="First Noble Step" height="52" style="display:block;height:52px;width:auto;border:0" />`
       : image
   );
 }

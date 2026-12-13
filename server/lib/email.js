@@ -9,23 +9,61 @@ import { formatPkt } from './util.js';
 
 let transporter = null;
 
+function cleanSmtpValue(value) {
+  if (value == null) return '';
+  const trimmed = String(value).trim();
+  const quote = trimmed[0];
+  return (quote === '"' || quote === "'") && trimmed.at(-1) === quote
+    ? trimmed.slice(1, -1).trim()
+    : trimmed;
+}
+
+function smtpConfig() {
+  return {
+    host: cleanSmtpValue(process.env.SMTP_HOST),
+    port: Number(cleanSmtpValue(process.env.SMTP_PORT) || 465),
+    user: cleanSmtpValue(process.env.SMTP_USER),
+    pass: cleanSmtpValue(process.env.SMTP_PASS),
+    from: cleanSmtpValue(process.env.SMTP_FROM),
+  };
+}
+
 export function smtpConfigured() {
-  const port = Number(process.env.SMTP_PORT || 465);
-  return Boolean(process.env.SMTP_HOST?.trim() && process.env.SMTP_USER?.trim() && process.env.SMTP_PASS && Number.isInteger(port) && port > 0 && port < 65536);
+  const { host, port, user, pass } = smtpConfig();
+  return Boolean(host && user && pass && Number.isInteger(port) && port > 0 && port < 65536);
 }
 
 function getTransporter() {
   if (transporter) return transporter;
   if (!smtpConfigured()) return null;
-  const port = Number(process.env.SMTP_PORT || 465);
+  const { host, port, user, pass } = smtpConfig();
   transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
+    pool: true,
+    maxConnections: 1,
+    host,
     port,
     secure: port === 465,
     requireTLS: port === 587,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    family: 4,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    auth: { user, pass },
   });
   return transporter;
+}
+
+async function sendWithRetry(transport, message) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await transport.sendMail(message);
+    } catch (error) {
+      const code = String(error?.code || '').toUpperCase();
+      const messageText = String(error?.message || '').toUpperCase();
+      const transient = code === 'EBUSY' || code === 'ETIMEDOUT' || /\b(EBUSY|ETIMEDOUT)\b/.test(messageText);
+      if (!transient || attempt >= 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 500 : 1000));
+    }
+  }
 }
 
 function waLink(settings) {
@@ -94,8 +132,9 @@ export async function sendEmail({
     return { queued: true };
   }
   try {
-    await t.sendMail({
-      from: process.env.SMTP_FROM?.trim() || process.env.SMTP_USER,
+    const { from, user } = smtpConfig();
+    await sendWithRetry(t, {
+      from: from || user,
       to,
       subject,
       html: body,
@@ -145,7 +184,8 @@ export async function sendQueuedEmails({ id = null } = {}) {
     if (claimError) throw claimError;
     if (!claimed) continue;
     try {
-      await t.sendMail({ from: process.env.SMTP_FROM?.trim() || process.env.SMTP_USER, to: row.recipient, subject: row.subject, html: row.body_html });
+      const { from, user } = smtpConfig();
+      await sendWithRetry(t, { from: from || user, to: row.recipient, subject: row.subject, html: row.body_html });
       const { error } = await supabase.from('email_log').update({ status: 'sent', sent_at: new Date().toISOString(), error: null }).eq('id', row.id);
       if (error) throw error;
       sent += 1;

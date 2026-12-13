@@ -71,6 +71,7 @@ export type EventType =
   | 'learning_session'
   | 'public_speaking_talk'
   | 'professional_visit'
+  | 'workshop_other'
   | 'announcement';
 
 export interface EventItem {
@@ -78,7 +79,11 @@ export interface EventItem {
   type: EventType;
   title: string;
   starts_at: string;
+  created_at: string;
   message: string | null;
+  image_url?: string | null;
+  location?: string | null;
+  recipient_ids?: string[] | null;
   my_attendance?: 'present' | 'absent' | null;
   attendance?: AttendanceRow[];
 }

@@ -539,7 +539,6 @@ export default function Trainees() {
     <div className="space-y-5">
       <PageHeader
         title="Trainee Management"
-        subtitle="Manage trainee accounts, login details and learning progress."
         action={
           <div className="flex flex-wrap gap-2">
             <Button

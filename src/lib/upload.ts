@@ -143,6 +143,16 @@ export async function uploadSubmissionFile(
   };
 }
 
+export async function uploadEventImage(file: File, onProgress: (fraction: number) => void) {
+  const target = await apiSend<UploadTarget & { publicUrl: string }>(
+    '/api/events?action=image-upload-target', 'POST',
+    { fileName: file.name, mimeType: file.type, size: file.size }
+  );
+  await uploadToSupabase(target, file, onProgress);
+  const view = await apiSend<{ url: string }>('/api/events?action=image-view-url', 'POST', { publicUrl: target.publicUrl });
+  return { path: target.path, publicUrl: target.publicUrl, viewUrl: view.url };
+}
+
 export async function uploadTaskFile(
   taskId: number | null,
   file: File,

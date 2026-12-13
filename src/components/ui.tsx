@@ -184,16 +184,17 @@ export function Modal({
     size === 'xl' ? 'max-w-4xl' : size === 'lg' ? 'max-w-2xl' : 'max-w-lg';
   return (
     <div
-      className="fixed inset-0 z-[100] flex h-dvh w-full items-end justify-center overscroll-contain bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex h-dvh w-full items-end justify-center overscroll-contain bg-black/40 p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className={`flex max-h-[calc(100dvh-env(safe-area-inset-top))] w-full ${width} flex-col overflow-hidden overscroll-contain rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl dark:bg-slate-900 sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl sm:pb-0`}
+        className={`mb-[calc(12px+env(safe-area-inset-bottom))] flex max-h-[calc(100dvh-env(safe-area-inset-top)-24px)] w-[calc(100%-24px)] ${width} flex-col overflow-hidden overscroll-contain rounded-[30px] border border-black/5 bg-white shadow-[0_12px_32px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.08)] dark:border-white/10 dark:bg-slate-900 sm:mb-0 sm:max-h-[calc(100dvh-2rem)] sm:w-full sm:rounded-2xl sm:pb-0`}
         onClick={(event) => event.stopPropagation()}
       >
+        <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-slate-300/80 sm:hidden dark:bg-slate-600/80" aria-hidden="true" />
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
           <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">{title}</h2>
           <button

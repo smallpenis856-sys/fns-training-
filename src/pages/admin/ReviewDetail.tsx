@@ -252,9 +252,6 @@ export default function ReviewDetail() {
         <h2 className="mb-1 text-base font-extrabold text-slate-900 dark:text-slate-50">
           {alreadyReviewed ? 'Change your decision' : 'Your decision'}
         </h2>
-        <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
-          A grade is only given when you approve. The trainee is emailed your decision and feedback.
-        </p>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <button
@@ -320,7 +317,6 @@ export default function ReviewDetail() {
             label="Feedback"
             required={decision === 'rejected'}
             error={formError}
-            hint="Shown on the trainee dashboard and sent by email."
           >
             <textarea
               className={`${inputClass} min-h-28`}

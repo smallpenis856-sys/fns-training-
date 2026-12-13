@@ -4,6 +4,7 @@ import { applyCors, handleOptions, pktDateString } from '../server/lib/util.js';
 import { getActor } from '../server/lib/auth.js';
 import { getSettings, publicSettings } from '../server/lib/settings.js';
 import { getLeaderboard } from '../server/lib/points.js';
+import { getEventImageViewUrl } from '../server/lib/upload.js';
 
 function isSamePktDay(iso, iso2) {
   return pktDateString(new Date(iso)) === pktDateString(new Date(iso2));
@@ -26,7 +27,7 @@ async function traineeView(actor, settings) {
         .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at')
         .eq('trainee_id', actor.id)
         .order('submitted_at', { ascending: false }),
-      supabase.from('events').select('*').order('starts_at'),
+      supabase.from('events').select('*').order('created_at', { ascending: false }),
       supabase.from('attendance').select('event_id,status').eq('trainee_id', actor.id),
       getLeaderboard(),
     ]);
@@ -61,6 +62,11 @@ async function traineeView(actor, settings) {
     if (gradeCounts[s.grade] !== undefined) gradeCounts[s.grade] += 1;
   });
   const approvedTaskIds = new Set(approved.map((s) => s.task_id));
+  const studentEvents = await Promise.all((events || []).filter((e) => !e.recipient_ids || e.recipient_ids.includes(actor.id)).map(async (event) => ({
+    ...event,
+    image_url: event.image_url ? await getEventImageViewUrl(event.image_url) : null,
+    my_attendance: (attendance || []).find((a) => a.event_id === event.id)?.status || null,
+  })));
 
   const progress = {
     approved_tasks: approvedTaskIds.size,
@@ -82,10 +88,7 @@ async function traineeView(actor, settings) {
     settings: publicSettings(settings),
     serverNow: new Date().toISOString(),
     tasks: enrichedTasks,
-    events: (events || []).map((e) => ({
-      ...e,
-      my_attendance: (attendance || []).find((a) => a.event_id === e.id)?.status || null,
-    })),
+    events: studentEvents,
     progress,
     leaderboard: leaderboard.map((row) => ({
       rank: row.rank,

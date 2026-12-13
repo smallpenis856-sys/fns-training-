@@ -75,6 +75,25 @@ export async function createSubmissionUploadTarget({
   };
 }
 
+export async function getEventImageViewUrl(publicUrl) {
+  const marker = '/storage/v1/object/public/task-files/';
+  if (!String(publicUrl || '').includes(marker)) return publicUrl;
+  const path = decodeURIComponent(String(publicUrl).split(marker)[1].split('?')[0]);
+  const { data, error } = await supabase.storage.from(BUCKET_TASKS).createSignedUrl(path, 3600);
+  if (error) throw new Error(error.message);
+  return data.signedUrl;
+}
+
+export async function createEventImageUploadTarget({ fileName, mimeType, size }) {
+  const cleanName = safeFileName(fileName);
+  if (!String(mimeType || '').startsWith('image/')) throw new Error('Event picture must be an image.');
+  if (Number(size || 0) > 10 * 1024 * 1024) throw new Error('Event image must be 10 MB or smaller.');
+  const path = `event-images/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${cleanName}`;
+  const signedUrl = await signedUploadUrl(BUCKET_TASKS, path);
+  const { data } = supabase.storage.from(BUCKET_TASKS).getPublicUrl(path);
+  return { provider: 'supabase', signedUrl, path, publicUrl: data.publicUrl, fileName: cleanName, mimeType, size: Number(size || 0) };
+}
+
 export async function createTaskUploadTarget({ taskId, fileName, mimeType, size }) {
   const cleanName = safeFileName(fileName);
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

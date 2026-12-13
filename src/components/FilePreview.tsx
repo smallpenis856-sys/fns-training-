@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { Download, ExternalLink, FileText, Loader2, X } from 'lucide-react';
 import { formatBytes, isAudio, isImage, isPdf, isVideo } from '../lib/format';
 import { Button } from './ui';
+import { useScrollLock } from '../lib/useScrollLock';
 
 export interface PreviewFile {
   name: string;
@@ -62,6 +63,7 @@ export function FilePreview({
   file: PreviewFile | null;
   onClose: () => void;
 }) {
+  useScrollLock(file !== null);
   if (!file) return null;
 
   const isDrive = file.provider === 'drive' && file.driveFileId;
@@ -136,15 +138,16 @@ export function FilePreview({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex h-dvh items-end justify-center overscroll-contain bg-black/40 p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-slate-900 sm:rounded-2xl"
+        className="mb-[calc(12px+env(safe-area-inset-bottom))] flex max-h-[calc(100dvh-env(safe-area-inset-top)-24px)] w-[calc(100%-24px)] max-w-5xl flex-col overflow-hidden overscroll-contain rounded-[30px] border border-black/5 bg-white shadow-[0_12px_32px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.08)] dark:border-white/10 dark:bg-slate-900 sm:mb-0 sm:max-h-[calc(100dvh-2rem)] sm:w-full sm:rounded-2xl"
         onClick={(event) => event.stopPropagation()}
       >
+        <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-slate-300/80 sm:hidden dark:bg-slate-600/80" aria-hidden="true" />
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800 sm:px-5">
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-50 sm:text-base">

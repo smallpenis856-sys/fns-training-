@@ -9,6 +9,7 @@ import {
   pktInputToIso,
 } from '../../lib/format';
 import type { AttendanceRow, EventItem, EventType } from '../../lib/types';
+import { uploadEventImage } from '../../lib/upload';
 import { useToast } from '../../contexts/ToastContext';
 import {
   Button,
@@ -32,6 +33,7 @@ const TYPES: { value: EventType; label: string }[] = [
   { value: 'learning_session', label: 'Learning Session (~30 min)' },
   { value: 'public_speaking_talk', label: 'Public Speaking Talk (30-60 min)' },
   { value: 'professional_visit', label: 'Professional Visit' },
+  { value: 'workshop_other', label: 'Workshop / Other Session' },
   { value: 'announcement', label: 'Announcement (no attendance)' },
 ];
 
@@ -163,6 +165,11 @@ export default function Events() {
   const [title, setTitle] = useState('');
   const [when, setWhen] = useState('');
   const [message, setMessage] = useState('');
+  const [location, setLocation] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [imagePreviewUrl, setImagePreviewUrl] = useState('');
+  const [recipientIds, setRecipientIds] = useState<string[]>([]);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
@@ -185,6 +192,8 @@ export default function Events() {
     const next: Record<string, string> = {};
     if (!title.trim()) next.title = 'Please enter a title.';
     if (!when) next.when = 'Please choose the date and time.';
+    if (!message.trim()) next.message = 'Please enter a description.';
+    if (type === 'professional_visit' && !imageUrl) next.image = 'Please upload an event picture.';
     if (Object.keys(next).length > 0) {
       setErrors(next);
       return;
@@ -196,12 +205,19 @@ export default function Events() {
         title,
         startsAt: pktInputToIso(when),
         message,
+        imageUrl,
+        location,
+        recipientIds,
       });
-      toast.push('Event created and all trainees emailed.', 'success');
+      toast.push('Post created and recipients emailed.', 'success');
       setCreateOpen(false);
       setTitle('');
       setWhen('');
       setMessage('');
+      setLocation('');
+      setImageUrl('');
+      setImagePreviewUrl('');
+      setRecipientIds([]);
       setErrors({});
       await load();
     } catch (err) {
@@ -230,7 +246,6 @@ export default function Events() {
     <div className="space-y-5">
       <PageHeader
         title="Events & attendance"
-        subtitle="Sessions, talks, visits and announcements. Every trainee is emailed when you post one."
         action={
           <Button icon={<Plus className="h-5 w-5" />} onClick={() => setCreateOpen(true)}>
             New event
@@ -309,32 +324,22 @@ export default function Events() {
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="New event"
+        title={type === 'professional_visit' ? 'New Event' : type === 'announcement' ? 'New Announcement' : 'New Session'}
         footer={
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" onClick={() => setCreateOpen(false)} disabled={busy}>
               Cancel
             </Button>
-            <Button onClick={create} loading={busy}>
+            <Button onClick={create} loading={busy} disabled={uploadingImage}>
               Create & email trainees
             </Button>
           </div>
         }
       >
         <div className="space-y-4">
-          <Field label="Type" required>
-            <select
-              className={inputClass}
-              value={type}
-              onChange={(event) => setType(event.target.value as EventType)}
-            >
-              {TYPES.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {TYPES.map((item) => <button key={item.value} type="button" onClick={() => setType(item.value)} className={`rounded-xl border px-3 py-2 text-sm font-semibold ${type === item.value ? 'border-teal-600 bg-teal-50 text-teal-800 dark:bg-teal-950/40 dark:text-teal-200' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}>{item.value === 'professional_visit' ? 'New Event' : item.value === 'announcement' ? 'New Announcement' : item.value === 'learning_session' ? 'New Session' : item.label}</button>)}
+          </div>
           <Field label="Title" required error={errors.title}>
             <input
               className={inputClass}
@@ -343,21 +348,45 @@ export default function Events() {
               placeholder="e.g. How to present your work"
             />
           </Field>
-          <Field label="Date and time (Asia/Karachi)" required error={errors.when}>
-            <input
-              type="datetime-local"
-              className={inputClass}
-              value={when}
-              onChange={(event) => setWhen(event.target.value)}
-            />
+          <Field label="Event Date" required error={errors.when}>
+            <input type="date" className={inputClass} value={when.split('T')[0] || ''} onChange={(event) => setWhen(`${event.target.value}T${when.split('T')[1] || '09:00'}`)} />
           </Field>
-          <Field label="Message (optional)">
+          <Field label="Event Time" required>
+            <input type="time" className={inputClass} value={when.split('T')[1] || ''} onChange={(event) => setWhen(`${when.split('T')[0] || ''}T${event.target.value}`)} />
+          </Field>
+          <Field label={type === 'professional_visit' ? 'Event Picture / Image' : 'Cover Image (optional)'} required={type === 'professional_visit'} error={errors.image}>
+            <input type="file" accept="image/*" className={inputClass} disabled={uploadingImage} onChange={async (event) => {
+              const file = event.target.files?.[0]; if (!file) return;
+              if (!file.type.startsWith('image/')) { setErrors((prev) => ({ ...prev, image: 'Choose a valid image.' })); return; }
+              setUploadingImage(true);
+              try { const uploaded = await uploadEventImage(file, () => {}); setImageUrl(uploaded.publicUrl); setImagePreviewUrl(uploaded.viewUrl); setErrors((prev) => ({ ...prev, image: '' })); }
+              catch (err) { setErrors((prev) => ({ ...prev, image: err instanceof Error ? err.message : 'Image upload failed.' })); }
+              finally { setUploadingImage(false); }
+            }} />
+            {imagePreviewUrl ? <img src={imagePreviewUrl} alt="Event preview" className="mt-2 max-h-40 rounded-xl object-cover" /> : null}
+          </Field>
+          {type !== 'announcement' ? <Field label={type === 'professional_visit' ? 'Link / Location' : 'Link / Location'}>
+            <input className={inputClass} value={location} onChange={(event) => setLocation(event.target.value)} />
+          </Field> : null}
+          <Field label="Description / Message" required error={errors.message}>
             <textarea
               className={`${inputClass} min-h-24`}
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               placeholder="Link, location or anything trainees should know"
             />
+          </Field>
+          <Field label="Send To">
+            <div className="max-h-40 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+              {trainees.map((trainee) => {
+                const selected = recipientIds.length === 0 || recipientIds.includes(trainee.id);
+                return <label key={trainee.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected} onChange={(event) => {
+                  const current = recipientIds.length === 0 ? trainees.map((item) => item.id) : recipientIds;
+                  const next = event.target.checked ? [...current, trainee.id] : current.filter((id) => id !== trainee.id);
+                  setRecipientIds(next.length === trainees.length ? [] : next);
+                }} />{trainee.full_name}</label>;
+              })}
+            </div>
           </Field>
         </div>
       </Modal>

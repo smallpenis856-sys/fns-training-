@@ -107,6 +107,8 @@ export function eventTypeLabel(type: string): string {
       return 'Public Speaking Talk';
     case 'professional_visit':
       return 'Professional Visit';
+    case 'workshop_other':
+      return 'Workshop / Other Session';
     case 'announcement':
       return 'Announcement';
     default:
@@ -122,6 +124,8 @@ export function eventTypeEmoji(type: string): string {
       return '🎤';
     case 'professional_visit':
       return '🏢';
+    case 'workshop_other':
+      return '🧑‍🏫';
     default:
       return '📣';
   }

@@ -4,6 +4,9 @@ import { ToastProvider } from './contexts/ToastContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import Login from './pages/Login';
 import TraineeDashboard from './pages/TraineeDashboard';
+import TraineeTasksPage from './pages/trainee/TasksPage';
+import TraineeEventsPage from './pages/trainee/EventsPage';
+import TraineeProgressPage from './pages/trainee/ProgressPage';
 import AdminLayout from './pages/admin/AdminLayout';
 import Overview from './pages/admin/Overview';
 import Tasks from './pages/admin/Tasks';
@@ -47,7 +50,12 @@ export default function App() {
                   <TraineeDashboard />
                 </ProtectedRoute>
               }
-            />
+            >
+              <Route index element={<Navigate to="tasks" replace />} />
+              <Route path="tasks" element={<TraineeTasksPage />} />
+              <Route path="events" element={<TraineeEventsPage />} />
+              <Route path="progress" element={<TraineeProgressPage />} />
+            </Route>
             <Route
               path="/admin"
               element={

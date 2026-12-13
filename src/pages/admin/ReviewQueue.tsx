@@ -41,7 +41,6 @@ export default function ReviewQueue() {
     <div className="space-y-5">
       <PageHeader
         title="Pending review"
-        subtitle="Every submission waiting for your decision, newest first. New submissions on already-approved tasks appear here too."
         action={
           <Button variant="secondary" size="sm" icon={<RefreshCw className="h-4 w-4" />} onClick={() => void load()}>
             Refresh

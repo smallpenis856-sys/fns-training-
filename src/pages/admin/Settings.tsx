@@ -14,7 +14,6 @@ import { downloadStorageZip, downloadWorkbook, workbookToBase64 } from '../../li
 import type { Sheet } from '../../lib/export';
 import { formatBytes, formatDateTime } from '../../lib/format';
 import type { EmailLogRow } from '../../lib/types';
-import { WhatsAppIcon } from '../../components/WhatsAppIcon';
 import { useToast } from '../../contexts/ToastContext';
 import {
   Button,
@@ -291,7 +290,7 @@ export default function Settings() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Settings" subtitle="Contact details, exports, storage and batch reset." />
+      <PageHeader title="Settings" />
 
       <div className="flex flex-wrap gap-2">
         {TABS.map((item) => (
@@ -312,10 +311,7 @@ export default function Settings() {
 
       {tab === 'contact' ? (
         <Card className="max-w-2xl space-y-4 p-5">
-          <Field
-            label="Admin Officer email"
-            hint="New submissions and post-deadline summaries are sent here."
-          >
+          <Field label="Admin Officer email">
             <input
               className={inputClass}
               value={adminEmail}
@@ -323,10 +319,7 @@ export default function Settings() {
               placeholder="admin@example.com"
             />
           </Field>
-          <Field
-            label="WhatsApp number"
-            hint="Pakistan country code +92 is prefilled. Enter the remaining digits; trainees use this number for WhatsApp contact."
-          >
+          <Field label="WhatsApp number">
             <div className="flex min-h-12 overflow-hidden rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950">
               <span className="flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">+92</span>
               <input
@@ -356,10 +349,6 @@ export default function Settings() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="space-y-3 p-5">
             <h2 className="text-base font-extrabold">Export all data</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              One Excel file with trainees, tasks, submissions, grades, attendance, points,
-              summary and leaderboard.
-            </p>
             <Button icon={<Download className="h-5 w-5" />} onClick={() => void exportAll()} loading={busy}>
               Download Excel export
             </Button>
@@ -367,9 +356,6 @@ export default function Settings() {
 
           <Card className="space-y-3 p-5">
             <h2 className="text-base font-extrabold">Files ZIP</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              Every file stored in Supabase Storage, zipped. Google Drive files stay in Drive.
-            </p>
             <Button
               variant="secondary"
               icon={<HardDrive className="h-5 w-5" />}
@@ -390,10 +376,6 @@ export default function Settings() {
 
           <Card className="space-y-3 p-5 lg:col-span-2">
             <h2 className="text-base font-extrabold">Google Sheets / Drive</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              Uploads the same export as a Google Sheet through the connected Google account.
-              Exports are manual — nothing is backed up automatically.
-            </p>
             {info?.drive.connected ? (
               <Button
                 variant="secondary"
@@ -405,7 +387,7 @@ export default function Settings() {
               </Button>
             ) : (
               <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-                Connect Google Drive first (see the Google Drive tab).
+                Google Drive is not connected.
               </p>
             )}
           </Card>
@@ -577,9 +559,7 @@ export default function Settings() {
             </p>
           ) : (
             <p className="mb-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-              SMTP is not configured yet, so emails are queued here instead of being delivered.
-              Add the Hostinger SMTP values to your environment variables (see the README) and
-              every queued email can be sent.
+              SMTP is not configured. Emails are queued instead of being delivered.
             </p>
           )}
           <div className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
@@ -622,10 +602,6 @@ export default function Settings() {
       {tab === 'drive' ? (
         <Card className="max-w-2xl space-y-3 p-5">
           <h2 className="text-base font-extrabold">Google Drive connection</h2>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            Videos and files larger than 25 MB are uploaded to the Admin Officer’s personal Google
-            Drive, in folders named after the task and the trainee.
-          </p>
           {info?.drive.connected ? (
             <div className="space-y-3">
               <p className="rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
@@ -652,15 +628,9 @@ export default function Settings() {
             </Button>
           ) : (
             <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-              Google OAuth client credentials are not set. Add GOOGLE_DRIVE_CLIENT_ID and
-              GOOGLE_DRIVE_CLIENT_SECRET to your environment variables, then reload this page.
-              Until then, videos and large files are stored in Supabase Storage (up to 50 MB).
+              Google Drive is unavailable. Large files are stored in Supabase Storage (up to 50 MB).
             </p>
           )}
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            To move to a Google Workspace Shared Drive later, set GOOGLE_DRIVE_SHARED_DRIVE_ID —
-            no code change is needed.
-          </p>
         </Card>
       ) : null}
 
@@ -724,10 +694,6 @@ export default function Settings() {
         ) : null}
       </Modal>
 
-      <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <WhatsAppIcon className="h-5 w-5" />
-        Trainees contact you on WhatsApp at {whatsapp || 'your number'}.
-      </div>
     </div>
   );
 }

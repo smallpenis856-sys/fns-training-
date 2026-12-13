@@ -1,14 +1,16 @@
 // Events, announcements and attendance marking (Admin Officer marks attendance).
 import supabase from './db-client.js';
-import { applyCors, formatPkt, handleOptions } from '../server/lib/util.js';
+import { applyCors, formatPkt, handleOptions, BUCKET_TASKS } from '../server/lib/util.js';
 import { getActor, logActivity, requireAdmin } from '../server/lib/auth.js';
 import { recomputeEventPoints } from '../server/lib/points.js';
 import { eventEmailHtml, sendEmail } from '../server/lib/email.js';
+import { createEventImageUploadTarget, getEventImageViewUrl } from '../server/lib/upload.js';
 
 export const EVENT_TYPES = [
   'learning_session',
   'public_speaking_talk',
   'professional_visit',
+  'workshop_other',
   'announcement',
 ];
 
@@ -36,7 +38,7 @@ export default async function handler(req, res) {
               .in('event_id', ids)
           : { data: [] };
         return res.status(200).json({
-          events: (events || []).map((e) => ({
+          events: (events || []).filter((e) => !e.recipient_ids || e.recipient_ids.includes(actor.id)).map((e) => ({
             ...e,
             my_attendance: (mine || []).find((m) => m.event_id === e.id)?.status || null,
           })),
@@ -66,6 +68,17 @@ export default async function handler(req, res) {
       const admin = await requireAdmin(req, res);
       if (!admin) return;
       const body = req.body || {};
+
+      if (req.query.action === 'image-upload-target') {
+        const target = await createEventImageUploadTarget(body);
+        return res.status(200).json(target);
+      }
+      if (req.query.action === 'image-view-url') {
+        const url = String(body.publicUrl || '');
+        const marker = '/storage/v1/object/public/task-files/event-images/';
+        if (!url.startsWith(process.env.NEXT_PUBLIC_SUPABASE_URL || '') || !url.includes(marker)) return res.status(400).json({ error: 'Invalid event image.' });
+        return res.status(200).json({ url: await getEventImageViewUrl(url) });
+      }
 
       if (req.query.action === 'attendance') {
         const eventId = Number(body.eventId);
@@ -113,12 +126,21 @@ export default async function handler(req, res) {
       const title = String(body.title || '').trim();
       const message = String(body.message || '').trim();
       const startsAt = body.startsAt ? new Date(body.startsAt).toISOString() : null;
+      const imageUrl = String(body.imageUrl || '').trim();
       if (!title) return res.status(400).json({ error: 'Please give the event a title.' });
       if (!startsAt) return res.status(400).json({ error: 'Please choose the date and time.' });
+      if (type === 'professional_visit' && !imageUrl) return res.status(400).json({ error: 'An event picture is required.' });
+      if (imageUrl) {
+        const marker = '/storage/v1/object/public/task-files/event-images/';
+        if (!imageUrl.startsWith(process.env.NEXT_PUBLIC_SUPABASE_URL || '') || !imageUrl.includes(marker)) return res.status(400).json({ error: 'Please upload a valid event image.' });
+        const imagePath = decodeURIComponent(imageUrl.split(marker)[1].split('?')[0]);
+        const { data: image, error: imageError } = await supabase.storage.from(BUCKET_TASKS).download(`event-images/${imagePath}`);
+        if (imageError || !image || !image.type?.startsWith('image/')) return res.status(400).json({ error: 'Event picture upload is missing or invalid.' });
+      }
 
       const { data: event, error } = await supabase
         .from('events')
-        .insert({ type, title, starts_at: startsAt, message })
+        .insert({ type, title, starts_at: startsAt, message, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: Array.isArray(body.recipientIds) && body.recipientIds.length ? body.recipientIds : null })
         .select()
         .single();
       if (error) throw error;
@@ -128,7 +150,10 @@ export default async function handler(req, res) {
         .select('id,full_name,real_email')
         .eq('role', 'trainee')
         .eq('is_deleted', false);
-      for (const t of trainees || []) {
+      const recipients = Array.isArray(event.recipient_ids) && event.recipient_ids.length
+        ? (trainees || []).filter((trainee) => event.recipient_ids.includes(trainee.id))
+        : trainees || [];
+      for (const t of recipients) {
         if (!t.real_email) continue;
         await sendEmail({
           to: t.real_email,

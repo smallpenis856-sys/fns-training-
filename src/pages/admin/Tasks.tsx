@@ -168,8 +168,7 @@ function TaskForm({
           label="Deadline date"
           required
           error={errors.deadline}
-          hint="The deadline is automatically set to 11:59 PM Asia/Karachi on this date."
-        >
+          >
           <input
             type="date"
             className={inputClass}
@@ -221,7 +220,6 @@ function TaskForm({
             upload={(file, onProgress) => uploadTaskFile(task?.id || null, file, onProgress)}
             onChange={setFiles}
             label={task ? 'Add files' : 'Add the PDF form and any extra files'}
-            hint="The first file you add becomes the main task form."
             compact
           />
         </Field>
@@ -382,7 +380,6 @@ export default function Tasks() {
     <div className="space-y-5">
       <PageHeader
         title="Tasks"
-        subtitle="One practical task per week. Trainees only see the tasks assigned to them."
         action={
           <Button
             icon={<Plus className="h-5 w-5" />}

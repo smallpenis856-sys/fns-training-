@@ -384,10 +384,6 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
                     />
                   ))}
                 </ul>
-                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                  File names and upload times are shown here. Uploaded files stay with your Admin
-                  Officer for review.
-                </p>
               </div>
             ) : null}
 
@@ -398,7 +394,6 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
 
       <Modal open={submitModalOpen} onClose={() => setSubmitModalOpen(false)} title="Submit your file">
         <div className="space-y-4">
-          <p className="text-sm text-slate-600 dark:text-slate-300">Choose your assignment file(s) and submit for review.</p>
           <FileUploader upload={uploadNamed} onChange={setFiles} label="Select file to upload" />
           <textarea className={`${inputClass} min-h-24`} placeholder="Optional note for your Admin Officer" value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} />
           <Button size="lg" block icon={<Send className="h-5 w-5" />} onClick={() => void submit()} loading={submitting} disabled={files.length === 0}>Submit your file</Button>

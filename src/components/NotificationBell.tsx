@@ -29,14 +29,14 @@ export function NotificationBell({ notices }: { notices: Notice[] }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+        className="relative flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-800 transition hover:bg-gray-200 active:scale-95 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
         aria-label="Notifications"
+        aria-haspopup="true"
+        aria-expanded={open}
       >
-        <Bell className="h-5 w-5" />
+        <Bell className="h-5 w-5 fill-current" strokeWidth={1.8} />
         {notices.length > 0 ? (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white">
-            {notices.length}
-          </span>
+          <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full border-2 border-gray-100 bg-rose-500 dark:border-slate-800" aria-label={`${notices.length} unread notifications`} />
         ) : null}
       </button>
 

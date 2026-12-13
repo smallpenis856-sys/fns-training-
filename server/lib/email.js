@@ -66,24 +66,36 @@ async function sendWithRetry(transport, message) {
   }
 }
 
-function waLink(settings) {
-  const digits = String(settings.admin_whatsapp || '').replace(/[^\d]/g, '');
-  return digits ? `https://wa.me/${digits}` : '';
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 }
 
-function wrap(subject, inner, settings) {
-  const link = waLink(settings);
-  return `<!doctype html><html><body style="margin:0;padding:24px;background:#f4f6f8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1f2937">
-  <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px;border:1px solid #e5e7eb">
-    <div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#0d9488;font-weight:700;margin-bottom:10px">${settings.program_name}</div>
-    <h1 style="font-size:20px;margin:0 0 16px">${subject}</h1>
-    <div style="font-size:15px;line-height:1.6">${inner}</div>
-    <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0 16px" />
-    <p style="font-size:13px;color:#6b7280;line-height:1.6;margin:0">
-      Please do not reply to this email. For any question, message your Admin Officer on WhatsApp${
-        link ? `: <a href="${link}" style="color:#0d9488">${link}</a>` : '.'
-      }
-    </p>
+function wrap(subject, content, settings) {
+  const structured = content && typeof content === 'object' && !Array.isArray(content);
+  const template = structured ? content : {
+    lead: subject,
+    headline: subject,
+    greeting: '',
+    body: String(content || ''),
+    ctaUrl: '',
+    ctaLabel: '',
+  };
+  const appBase = String(process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'https://fns-training.vercel.app').replace(/\/+$/, '');
+  const logoUrl = `${appBase}/brand-logo.png`;
+  const lead = escapeHtml(template.lead || subject);
+  const headline = escapeHtml(template.headline || subject).replace(/\\n/g, '<br />');
+  const greeting = template.greeting ? `<p class="copy greeting">Hello ${escapeHtml(template.greeting)},</p>` : '';
+  const body = template.body || '';
+  const cta = template.ctaUrl ? `<p class="cta-wrap"><a class="cta" href="${escapeHtml(template.ctaUrl)}" style="display:inline-block;border-radius:9999px;background:#146C38;color:#fff;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:600">${escapeHtml(template.ctaLabel || 'Open the app')}</a></p>` : '';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(subject)}</title><style>
+    :root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0!important;padding:0!important;background:#fff!important;color:#202124!important;font-family:Arial,Helvetica,sans-serif}.email-shell{box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:32px 24px;background:#fff;color:#202124}.lead{margin:0 0 20px;font-size:15px;line-height:1.45;font-weight:700;color:#202124}.brand{display:block;width:auto;height:56px;margin:0 0 28px}.hero{margin:0 0 28px;font-size:34px;line-height:1.15;letter-spacing:-1.1px;font-weight:700;color:#171717}.copy{margin:0 0 16px;font-size:15px;line-height:1.6;color:#4b5563}.greeting{font-size:16px;margin-bottom:14px}.cta-wrap{margin:28px 0 40px}.cta{display:inline-block;border-radius:9999px;background:#146C38;color:#fff!important;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:600}.divider{border:0;border-top:1px solid #E5E7EB;margin:0 0 18px}.footer{margin:0;font-size:12px;line-height:1.6;color:#6b7280}.footer a{color:#4b5563;text-decoration:underline}@media(prefers-color-scheme:dark){body{background:#141414!important;color:#f5f5f5!important}.email-shell{background:#141414!important;color:#f5f5f5!important}.lead,.hero{color:#f5f5f5!important}.copy{color:#d1d5db!important}.divider{border-top-color:#2E2E2E!important}.footer,.footer a{color:#a3a3a3!important}}
+    </style></head><body bgcolor="#FFFFFF" style="margin:0;padding:0;background:#FFFFFF;color:#202124;font-family:Arial,Helvetica,sans-serif"><div class="email-shell" style="max-width:560px;margin:0 auto;padding:32px 24px;background:#FFFFFF;color:#202124">
+    <p class="lead" style="margin:0 0 20px;font-size:15px;line-height:1.45;font-weight:700">${lead}</p>
+    <img class="brand" src="${escapeHtml(logoUrl)}" alt="First Noble Step" height="56" style="display:block;width:auto;height:56px;margin:0 0 28px;border:0" />
+    <h1 class="hero" style="margin:0 0 28px;font-size:34px;line-height:1.15;letter-spacing:-1.1px;font-weight:700;color:#171717">${headline}</h1>
+    ${greeting}<div class="copy" style="font-size:15px;line-height:1.6;color:#4b5563">${body}</div>${cta}
+    <hr class="divider" style="border:0;border-top:1px solid #E5E7EB;margin:0 0 18px" />
+    <p class="footer" style="margin:0;font-size:12px;line-height:1.6;color:#6b7280">First Noble Step Private Limited<br />129 CCA-3, Block-X, DHA Phase 7, Lahore, Pakistan<br /><a href="mailto:support@firstnoblestep.com" style="color:#4b5563">support@firstnoblestep.com</a> &middot; <a href="https://firstnoblestep.com" style="color:#4b5563">firstnoblestep.com</a></p>
   </div></body></html>`;
 }
 
@@ -224,36 +236,44 @@ export async function notifyAdmin({ subject, html, dedupeKey, category = 'admin'
 // ---------------------------------------------------------------- templates
 
 export function taskEmailHtml({ traineeName, task, kind, appUrl }) {
-  const deadline = formatPkt(task.deadline);
-  const open = `<p><a href="${appUrl}" style="background:#0d9488;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;display:inline-block;font-weight:600">Open the app</a></p>`;
-  if (kind === 'new') {
-    return `<p>Hi ${traineeName},</p><p>Your new task for this week is ready: <strong>${task.title}</strong>.</p><p>Deadline: <strong>${deadline}</strong> (Asia/Karachi).</p>${open}`;
-  }
-  if (kind === 'deadline_changed') {
-    return `<p>Hi ${traineeName},</p><p>The deadline for <strong>${task.title}</strong> has changed.</p><p>New deadline: <strong>${deadline}</strong> (Asia/Karachi).</p>${open}`;
-  }
-  if (kind === 'reminder_before') {
-    return `<p>Hi ${traineeName},</p><p>Friendly reminder: <strong>${task.title}</strong> is due tomorrow at 11:59 PM.</p><p>Deadline: <strong>${deadline}</strong>.</p>${open}`;
-  }
-  if (kind === 'reminder_day') {
-    return `<p>Hi ${traineeName},</p><p>Today is the last day to submit <strong>${task.title}</strong>.</p><p>Deadline: <strong>${deadline}</strong> (11:59 PM, Asia/Karachi).</p>${open}`;
-  }
-  return `<p>Hi ${traineeName},</p><p><strong>${task.title}</strong> is now overdue and we have not received your work yet.</p><p>Please submit it as soon as you can — late submissions are still accepted.</p>${open}`;
+  const title = escapeHtml(task.title);
+  const deadline = escapeHtml(formatPkt(task.deadline));
+  const common = { greeting: traineeName, ctaUrl: appUrl, ctaLabel: 'View Task' };
+  if (kind === 'new') return { ...common, lead: `New task: ${task.title}.`, headline: 'Your new task\\nis ready.', body: `<p>Your new task for this week is ready: <strong>${title}</strong>.</p><p>Deadline: <strong>${deadline}</strong> (Asia/Karachi).</p>` };
+  if (kind === 'deadline_changed') return { ...common, lead: 'Task deadline updated.', headline: 'Your task deadline\\nhas changed.', body: `<p>The deadline for <strong>${title}</strong> has changed.</p><p>New deadline: <strong>${deadline}</strong> (Asia/Karachi).</p>` };
+  if (kind === 'reminder_before') return { ...common, lead: 'Task reminder.', headline: 'Your task is due\\ntomorrow.', body: `<p>Friendly reminder: <strong>${title}</strong> is due tomorrow at 11:59 PM.</p><p>Deadline: <strong>${deadline}</strong> (Asia/Karachi).</p>` };
+  if (kind === 'reminder_day') return { ...common, lead: 'Task reminder.', headline: 'Your task is due\\ntoday.', body: `<p>Today is the last day to submit <strong>${title}</strong>.</p><p>Deadline: <strong>${deadline}</strong> (11:59 PM, Asia/Karachi).</p>` };
+  return { ...common, lead: 'Task reminder.', headline: 'Your task is\\noverdue.', body: `<p><strong>${title}</strong> is now overdue and we have not received your work yet.</p><p>Please submit it as soon as you can — late submissions are still accepted.</p><p>Deadline: <strong>${deadline}</strong>.</p>` };
 }
 
 export function decisionEmailHtml({ traineeName, task, decision, grade, feedback, appUrl }) {
-  const open = `<p><a href="${appUrl}" style="background:#0d9488;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;display:inline-block;font-weight:600">See your feedback</a></p>`;
-  const fb = feedback
-    ? `<p style="background:#f9fafb;border-left:4px solid #0d9488;padding:12px 14px;border-radius:8px">${feedback}</p>`
-    : '';
-  if (decision === 'approved') {
-    return `<p>Hi ${traineeName},</p><p>Great work! Your submission for <strong>${task.title}</strong> has been approved with grade <strong>${grade}</strong>.</p>${fb}${open}`;
-  }
-  return `<p>Hi ${traineeName},</p><p>Your submission for <strong>${task.title}</strong> was not approved this time. Please read the feedback and submit again — you can submit as many times as you need.</p>${fb}${open}`;
+  const approved = decision === 'approved';
+  const gradeCopy = approved && grade ? ` with grade <strong>${escapeHtml(grade)}</strong>` : '';
+  const feedbackCopy = feedback ? `<p>${escapeHtml(feedback).replace(/\\n/g, '<br />')}</p>` : '';
+  return {
+    lead: 'Assignment reviewed.',
+    headline: 'Your submission\\nhas been reviewed.',
+    greeting: traineeName,
+    body: approved
+      ? `<p>Great work! Your submission for <strong>${escapeHtml(task.title)}</strong> has been approved${gradeCopy}.</p>${feedbackCopy}`
+      : `<p>Your submission for <strong>${escapeHtml(task.title)}</strong> was not approved this time. Please review the feedback and submit again.</p>${feedbackCopy}`,
+    ctaUrl: appUrl,
+    ctaLabel: 'View feedback',
+  };
 }
 
-export function eventEmailHtml({ traineeName, event }) {
-  const when = formatPkt(event.starts_at);
-  const msg = event.message ? `<p style="background:#f9fafb;padding:12px 14px;border-radius:8px">${event.message}</p>` : '';
-  return `<p>Hi ${traineeName},</p><p>${event.type === 'announcement' ? 'New announcement' : 'Upcoming event'}: <strong>${event.title}</strong>.</p><p>When: <strong>${when}</strong> (Asia/Karachi).</p>${msg}`;
+export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_URL || '' }) {
+  const title = escapeHtml(event.title);
+  const when = escapeHtml(formatPkt(event.starts_at));
+  const description = event.message ? `<p>${escapeHtml(event.message).replace(/\\n/g, '<br />')}</p>` : '';
+  const isAnnouncement = event.type === 'announcement';
+  const isSpeech = event.type === 'public_speaking_talk';
+  const isSession = ['learning_session', 'workshop_other'].includes(event.type);
+  const lead = isAnnouncement ? 'New announcement.' : isSpeech ? 'New public speaking talk.' : isSession ? 'New learning session.' : 'New event scheduled.';
+  const headline = isAnnouncement ? 'New portal\\nannouncement.' : isSpeech ? 'A new speech\\nis scheduled.' : isSession ? 'A new session\\nis scheduled.' : `You're invited to\\na new event.`;
+  const locationLabel = isSession ? 'Meeting link / location' : 'Link / venue';
+  const locationValue = event.location ? (/^https?:\/\//i.test(event.location) ? `<a href="${escapeHtml(event.location)}">${escapeHtml(event.location)}</a>` : escapeHtml(event.location)) : '';
+  const body = `${isAnnouncement ? '' : `<p>When: <strong>${when}</strong> (Asia/Karachi).</p>`}<p><strong>${title}</strong></p>${locationValue ? `<p>${locationLabel}: ${locationValue}</p>` : ''}${description}`;
+  const joinUrl = (isSession || isSpeech) && /^https?:\/\//i.test(event.location || '') ? event.location : appUrl;
+  return { lead, headline, greeting: traineeName, body, ctaUrl: joinUrl, ctaLabel: isSession || isSpeech ? 'Join Session' : 'Open the app' };
 }

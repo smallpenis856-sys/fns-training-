@@ -83,6 +83,8 @@ export interface EventItem {
   message: string | null;
   image_url?: string | null;
   location?: string | null;
+  venue?: string | null;
+  meeting_link?: string | null;
   recipient_ids?: string[] | null;
   my_attendance?: 'present' | 'absent' | null;
   attendance?: AttendanceRow[];

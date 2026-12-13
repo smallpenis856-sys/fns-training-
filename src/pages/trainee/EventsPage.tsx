@@ -19,7 +19,8 @@ export default function EventsPage() {
     if (navState.filter) setFilter(navState.filter);
   }, [navState.filter]);
 
-  const events = data ? data.events.filter((event) => filter === 'upcoming' ? new Date(event.starts_at).getTime() >= now : new Date(event.starts_at).getTime() < now)
+  const eventItems = data?.events.filter((event) => event.type === 'professional_visit' || event.type === 'announcement') || [];
+  const events = data ? eventItems.filter((event) => filter === 'upcoming' ? new Date(event.starts_at).getTime() >= now : new Date(event.starts_at).getTime() < now)
     .sort((a, b) => filter === 'upcoming' ? new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime() : new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime()) : [];
 
   useEffect(() => {

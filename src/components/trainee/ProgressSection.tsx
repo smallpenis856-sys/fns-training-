@@ -1,4 +1,4 @@
-import { Award, CheckCircle2, Clock3, Trophy, UserCheck, Zap } from 'lucide-react';
+import { Award, CheckCircle2, Clock3, Presentation, Zap } from 'lucide-react';
 import type { EventItem, ProgressSummary, Task } from '../../lib/types';
 import { taskStatus } from '../../lib/taskStatus';
 import { Card } from '../ui';
@@ -7,20 +7,18 @@ export function ProgressSection({ progress, tasks, events }: { progress: Progres
   const pending = tasks.filter((task) => taskStatus(task) === 'pending' || taskStatus(task) === 'rejected').length;
   const onTime = tasks.flatMap((task) => task.submissions).filter((submission) => !submission.is_late).length;
   const submissions = tasks.flatMap((task) => task.submissions).length;
-  const present = events.filter((event) => event.my_attendance === 'present').length;
-  const attendanceRecorded = events.filter((event) => event.my_attendance !== null && event.my_attendance !== undefined).length;
+  const sessions = events.filter((event) => ['learning_session', 'public_speaking_talk', 'workshop_other'].includes(event.type)).length;
   const percent = tasks.length ? Math.round((progress.approved_tasks / tasks.length) * 100) : 0;
   const circumference = 2 * Math.PI * 17;
   const stats = [
     { label: 'Assignments', value: `${progress.approved_tasks} / ${tasks.length}`, detail: 'completed', Icon: CheckCircle2 },
     { label: 'Pending', value: pending, detail: 'tasks left', Icon: Clock3 },
     { label: 'On-Time', value: `${onTime} / ${submissions}`, detail: 'submissions', Icon: Zap },
-    { label: 'Attendance', value: `${present} / ${attendanceRecorded}`, detail: 'recorded', Icon: UserCheck },
+    { label: 'Sessions', value: sessions, detail: 'available', Icon: Presentation },
   ];
   const points = [
     { label: 'Total Points', value: progress.total_points, featured: true },
     { label: 'Task Points', value: progress.task_points, featured: false },
-    { label: 'Attendance Points', value: progress.attendance_points, featured: false },
   ];
 
   return <Card className="p-4 sm:p-5">
@@ -29,14 +27,14 @@ export function ProgressSection({ progress, tasks, events }: { progress: Progres
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"><Award className="h-5 w-5" /></span>
         <div className="min-w-0"><h2 className="truncate text-lg font-extrabold text-slate-900 dark:text-slate-50">Your progress</h2><p className="text-xs font-medium text-slate-500 dark:text-slate-400">Overall completion</p></div>
       </div>
-      <div className="relative h-12 w-12 shrink-0" role="img" aria-label={`Course completion ${percent}%`}>
+      <div className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center" role="img" aria-label={`Course completion ${percent}%`}>
         <svg viewBox="0 0 44 44" className="h-full w-full -rotate-90"><circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" strokeWidth="4" className="text-slate-100 dark:text-slate-800" /><circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - percent / 100)} className="text-green-700 dark:text-green-400" /></svg>
-        <span className="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold tabular-nums text-green-800 dark:text-green-300">{percent}%</span>
+        <span className="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold leading-none tabular-nums text-green-800 dark:text-green-300">{percent}%</span>
       </div>
     </div>
     <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" aria-hidden="true"><div className="h-full rounded-full bg-green-700 transition-[width] dark:bg-green-400" style={{ width: `${percent}%` }} /></div>
 
-    <div className="mt-4 grid grid-cols-3 gap-2">
+    <div className="mt-4 grid grid-cols-2 gap-2.5">
       {points.map(({ label, value, featured }) => <div key={label} className={`min-w-0 rounded-2xl border p-2.5 ${featured ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-900/70 dark:bg-emerald-950/40' : 'border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60'}`}>
         <p className={`truncate text-[10px] font-bold uppercase tracking-wide ${featured ? 'text-emerald-800 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'}`}>{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-50">{value}</p>
       </div>)}

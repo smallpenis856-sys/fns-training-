@@ -25,7 +25,8 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
           {event.my_attendance === 'present' ? <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">Present</span> : event.my_attendance === 'absent' ? <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-900 dark:bg-rose-950 dark:text-rose-200">Absent</span> : null}</div>
         <h3 className="mt-2 text-base font-bold text-slate-900 dark:text-slate-50">{event.title}</h3>
         <a href={whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with event: ${event.title}`)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:text-emerald-300"><WhatsAppIcon /> Ask about this on WhatsApp</a>
-        <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400"><MapPin className="h-4 w-4" />{event.location ? `${event.location} · ` : ''}{formatDateTime(event.starts_at)}</p>
+        <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400"><MapPin className="h-4 w-4" />{event.location || event.venue ? `${event.location || event.venue} · ` : ''}{formatDateTime(event.starts_at)}</p>
+        {event.meeting_link ? <a href={event.meeting_link} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-10 items-center rounded-xl bg-teal-600 px-3 text-sm font-semibold text-white hover:bg-teal-700">Join session</a> : null}
         {event.message ? <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300 break-anywhere">{event.message}</p> : null}
       </div>
     </Card>

@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import TraineeDashboard from './pages/TraineeDashboard';
 import TraineeTasksPage from './pages/trainee/TasksPage';
 import TraineeEventsPage from './pages/trainee/EventsPage';
+import TraineeSessionsPage from './pages/trainee/SessionsPage';
 import TraineeProgressPage from './pages/trainee/ProgressPage';
 import AdminLayout from './pages/admin/AdminLayout';
 import Overview from './pages/admin/Overview';
@@ -54,6 +55,7 @@ export default function App() {
               <Route index element={<Navigate to="tasks" replace />} />
               <Route path="tasks" element={<TraineeTasksPage />} />
               <Route path="events" element={<TraineeEventsPage />} />
+              <Route path="sessions" element={<TraineeSessionsPage />} />
               <Route path="progress" element={<TraineeProgressPage />} />
             </Route>
             <Route

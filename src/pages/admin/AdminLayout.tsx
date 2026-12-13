@@ -88,8 +88,8 @@ export default function AdminLayout() {
   );
 
   return (
-    <div className="min-h-screen lg:flex">
-      <aside className="hidden h-dvh min-h-0 w-64 shrink-0 flex-col border-r border-slate-200 bg-slate-100/90 lg:flex dark:border-slate-800 dark:bg-slate-900">
+    <div className="min-h-screen lg:flex lg:h-dvh lg:overflow-hidden">
+      <aside className="sticky top-0 hidden h-dvh min-h-0 w-64 shrink-0 flex-col justify-between border-r border-slate-200 bg-slate-100/90 lg:flex dark:border-slate-800 dark:bg-slate-900">
         <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800">
           <BrandMark className="h-10 w-10" />
           <div className="min-w-0">
@@ -101,8 +101,8 @@ export default function AdminLayout() {
             </p>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">{navList}</div>
-        <div className="shrink-0 border-t border-slate-200 p-3 dark:border-slate-800">
+        <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">{navList}</div>
+        <div className="mt-auto shrink-0 border-t border-slate-200 p-3 dark:border-slate-800">
           <button
             type="button"
             onClick={() => void logout()}
@@ -114,7 +114,7 @@ export default function AdminLayout() {
         </div>
       </aside>
 
-      <div className="flex-1">
+      <div className="min-w-0 flex-1 lg:h-dvh lg:overflow-y-auto">
         <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur-md lg:hidden dark:border-slate-800 dark:bg-slate-900/90">
           <button
             type="button"

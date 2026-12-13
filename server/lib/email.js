@@ -5,7 +5,7 @@
 import nodemailer from 'nodemailer';
 import supabase from '../../api/db-client.js';
 import { getSettings } from './settings.js';
-import { formatPkt, formatPktDate } from './util.js';
+import { formatPktDate } from './util.js';
 
 function emailLogoUrl() {
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app').replace(/\/$/, '');
@@ -91,7 +91,7 @@ function wrap(subject, content) {
   const body = template.body || '';
   const cta = template.ctaUrl ? `<p class="cta-wrap"><a class="cta" href="${escapeHtml(template.ctaUrl)}" style="display:inline-block;border-radius:9999px;background:#146C38;color:#fff;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:600">${escapeHtml(template.ctaLabel || 'Open the app')}</a></p>` : '';
   if (template.minimalTask) {
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(subject)}</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0!important;padding:0!important;background:#fff!important;color:#202124!important;font-family:Arial,Helvetica,sans-serif}.email-shell{box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:32px 24px;background:#fff;color:#202124}.brand{display:block;width:auto;height:52px;margin:0 0 24px;border:0}.copy{margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563}.cta-wrap{margin:24px 0 0}.cta{display:inline-block;border-radius:9999px;background:#146C38;color:#fff!important;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:700}.divider{border:0;border-top:1px solid #E5E7EB;margin:32px 0 18px}.footer{margin:0;font-size:12px;line-height:1.6;color:#6b7280}.footer a{color:#4b5563;text-decoration:underline}@media(prefers-color-scheme:dark){body,.email-shell{background:#141414!important;color:#f5f5f5!important}.copy{color:#d1d5db!important}.divider{border-top-color:#2E2E2E!important}.footer,.footer a{color:#a3a3a3!important}}</style></head><body bgcolor="#FFFFFF" style="margin:0;padding:0;background:#FFFFFF;color:#202124;font-family:Arial,Helvetica,sans-serif"><div class="email-shell" style="max-width:560px;margin:0 auto;padding:32px 24px;background:#FFFFFF;color:#202124"><img class="brand" src="${escapeHtml(emailLogoUrl())}" alt="First Noble Step" height="52" style="display:block;height:52px;width:auto;margin:0 0 24px;border:0" /><p class="copy" style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">Hello ${escapeHtml(template.greeting)},</p><div class="copy" style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${template.body}</div>${cta}<hr class="divider" style="border:0;border-top:1px solid #E5E7EB;margin:32px 0 18px" /><p class="footer" style="margin:0;font-size:12px;line-height:1.6;color:#6b7280">First Noble Step Private Limited<br />129 CCA-3, Block-X, DHA Phase 7, Lahore, Pakistan<br /><a href="mailto:support@firstnoblestep.com" style="color:#4b5563">support@firstnoblestep.com</a> &middot; <a href="https://firstnoblestep.com" style="color:#4b5563">firstnoblestep.com</a></p></div></body></html>`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(subject)}</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0!important;padding:0!important;background:#fff!important;color:#202124!important;font-family:Arial,Helvetica,sans-serif}.email-shell{box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:32px 24px;background:#fff;color:#202124}.brand{display:block;width:auto;height:52px;margin:0 0 24px;border:0}.copy{margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563}.cta-wrap{margin:24px 0 0}.cta{display:inline-block;border-radius:9999px;background:#146C38;color:#fff!important;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:700}.divider{border:0;border-top:1px solid #E5E7EB;margin:32px 0 18px}.footer{margin:0;font-size:12px;line-height:1.6;color:#6b7280}.footer a{color:#4b5563;text-decoration:underline}@media(prefers-color-scheme:dark){body,.email-shell{background:#141414!important;color:#f5f5f5!important}.copy{color:#d1d5db!important}.divider{border-top-color:#2E2E2E!important}.footer,.footer a{color:#a3a3a3!important}}</style></head><body bgcolor="#FFFFFF" style="margin:0;padding:0;background:#FFFFFF;color:#202124;font-family:Arial,Helvetica,sans-serif"><div class="email-shell" style="max-width:560px;margin:0 auto;padding:32px 24px;background:#FFFFFF;color:#202124"><img class="brand" src="${escapeHtml(emailLogoUrl())}" alt="First Noble Step" height="52" style="display:block;height:52px;width:auto;margin:0 0 24px;border:0" /><p class="copy" style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">Hello ${escapeHtml(template.greeting)},</p><div class="copy" style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${template.body}</div>${cta}${template.secondaryHtml || ''}<hr class="divider" style="border:0;border-top:1px solid #E5E7EB;margin:32px 0 18px" /><p class="footer" style="margin:0;font-size:12px;line-height:1.6;color:#6b7280">First Noble Step Private Limited<br />129 CCA-3, Block-X, DHA Phase 7, Lahore, Pakistan<br /><a href="mailto:support@firstnoblestep.com" style="color:#4b5563">support@firstnoblestep.com</a> &middot; <a href="https://firstnoblestep.com" style="color:#4b5563">firstnoblestep.com</a></p></div></body></html>`;
   }
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(subject)}</title><style>
     :root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0!important;padding:0!important;background:#fff!important;color:#202124!important;font-family:Arial,Helvetica,sans-serif}.email-shell{box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:32px 24px;background:#fff;color:#202124}.lead{margin:0 0 18px;font-size:15px;line-height:1.45;font-weight:700;color:#202124}.brand{display:block;width:auto;height:52px;margin:0 0 22px}.hero{margin:0 0 24px;font-size:34px;line-height:1.15;letter-spacing:-1.1px;font-weight:700;color:#171717}.copy{margin:0 0 14px;font-size:15px;line-height:1.55;color:#4b5563}.greeting{font-size:16px;margin:0 0 14px}.copy-body p{margin:0 0 6px;font-size:15px;line-height:1.55}.cta-wrap{margin:26px 0 36px}.cta{display:inline-block;border-radius:9999px;background:#146C38;color:#fff!important;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:600}.divider{border:0;border-top:1px solid #E5E7EB;margin:0 0 18px}.footer{margin:0;font-size:12px;line-height:1.6;color:#6b7280}.footer a{color:#4b5563;text-decoration:underline}@media(prefers-color-scheme:dark){body{background:#141414!important;color:#f5f5f5!important}.email-shell{background:#141414!important;color:#f5f5f5!important}.lead,.hero{color:#f5f5f5!important}.copy{color:#d1d5db!important}.divider{border-top-color:#2E2E2E!important}.footer,.footer a{color:#a3a3a3!important}}
@@ -291,36 +291,62 @@ export function decisionEmailHtml({ traineeName, task, decision, grade, feedback
   };
 }
 
-export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_URL || '' }) {
+function formatPktTime(iso) {
+  if (!iso) return '';
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Karachi',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).format(new Date(iso));
+}
+
+export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app' }) {
   const title = escapeHtml(event.title);
-  const when = escapeHtml(formatPkt(event.starts_at));
-  const description = event.message ? emailLine('Details', escapeHtml(event.message).replace(/\\n/g, '<br />')) : '';
   const isAnnouncement = event.type === 'announcement';
   const isSpeech = event.type === 'public_speaking_talk';
   const isSession = ['learning_session', 'workshop_other'].includes(event.type);
-  const itemType = isAnnouncement ? 'Announcement' : isSpeech ? 'Speech / Talk' : isSession ? 'Session' : 'Event';
-  const lead = isAnnouncement ? 'New announcement.' : isSpeech ? 'New public speaking talk.' : isSession ? 'New learning session.' : 'New event scheduled.';
-  const headline = isAnnouncement ? 'New portal\\nannouncement.' : isSpeech ? 'A new speech\\nis scheduled.' : isSession ? 'A new session\\nis scheduled.' : `You're invited to\\na new event.`;
+  const isEvent = !isAnnouncement && !isSpeech && !isSession;
+  const itemLabel = isAnnouncement ? 'Announcement' : isSpeech ? 'Speech' : isSession ? 'Session' : 'Event';
   const intro = isAnnouncement
-    ? 'A new announcement has been posted on First Noble Step. Please review the details below:'
+    ? 'A new announcement has been posted:'
     : isSpeech
-      ? 'A public speaking talk has been scheduled on First Noble Step. Please check the details below and join on time:'
+      ? 'A new public speaking talk has been scheduled for you!'
       : isSession
-        ? 'A new session has been scheduled on First Noble Step. Please check the details below and join on time:'
-        : 'A new event has been scheduled on First Noble Step. Please check the details below and join on time:';
+        ? 'A new session has been scheduled for you!'
+        : 'A new event has been scheduled for you!';
   const rawLocation = event.meeting_link || event.location || event.venue || '';
-  const locationValue = rawLocation && /^https?:\/\//i.test(rawLocation)
-    ? `<a href="${escapeHtml(rawLocation)}" style="color:#146C38">${escapeHtml(rawLocation)}</a>`
+  const isUrl = /^https?:\/\//i.test(rawLocation);
+  const locationValue = isUrl
+    ? `<a href="${escapeHtml(rawLocation)}" style="color:#146C38;text-decoration:underline">${escapeHtml(rawLocation)}</a>`
     : escapeHtml(rawLocation);
-  const placeLabel = event.type === 'professional_visit' ? 'Location' : 'Link';
-  const detailRows = `${emailLine(itemType, title)}${!isAnnouncement ? emailLine('Date & Time', when) : ''}${emailLine(placeLabel, locationValue)}${description}`;
-  const joinUrl = (isSession || isSpeech) && /^https?:\/\//i.test(rawLocation) ? rawLocation : appUrl;
+  const date = escapeHtml(formatPktDate(event.starts_at));
+  const time = escapeHtml(formatPktTime(event.starts_at));
+  const details = event.message
+    ? `<p style="margin:0 0 6px;font-size:15px;line-height:1.55;color:#4b5563"><strong>Details:</strong><br /><span style="white-space:pre-line">${escapeHtml(event.message)}</span></p>`
+    : '';
+  const rows = isAnnouncement
+    ? `${emailLine('Announcement', title)}${details}`
+    : `${emailLine(itemLabel, title)}${emailLine('Date', date)}${emailLine('Time', time)}${emailLine(isEvent ? 'Location' : 'Meeting Link', locationValue)}${isAnnouncement ? '' : details}`;
+  const baseUrl = String(appUrl || process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app').replace(/\/$/, '');
+  const pagePath = isAnnouncement ? '/trainee' : isEvent ? '/trainee/events' : '/trainee/sessions';
+  const filter = new Date(event.starts_at).getTime() >= Date.now() ? 'upcoming' : 'past';
+  const portalUrl = isAnnouncement
+    ? `${baseUrl}${pagePath}`
+    : `${baseUrl}${pagePath}?targetType=event&targetId=${encodeURIComponent(event.id)}&filter=${filter}`;
+  const meetingUrl = !isEvent && !isAnnouncement && isUrl;
+  const ctaUrl = meetingUrl ? rawLocation : portalUrl;
+  const ctaLabel = isAnnouncement ? 'Open Portal' : isEvent ? 'Open Event' : meetingUrl ? 'Join Meeting' : 'Open Session';
+  const secondaryHtml = meetingUrl
+    ? `<p style="margin:10px 0 0;font-size:13px;line-height:1.5;color:#6b7280"><a href="${escapeHtml(portalUrl)}" style="color:#146C38;text-decoration:underline">Open in the trainee portal</a></p>`
+    : '';
+
   return {
-    lead,
-    headline,
     greeting: traineeName,
-    body: `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${intro}</p><div>${detailRows}</div>`,
-    ctaUrl: joinUrl,
-    ctaLabel: isSession || isSpeech ? 'Open the app' : 'Open the app',
+    body: `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${intro}</p><div>${rows}</div>`,
+    ctaUrl,
+    ctaLabel,
+    secondaryHtml,
+    minimalTask: true,
   };
 }

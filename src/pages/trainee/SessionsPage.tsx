@@ -15,20 +15,27 @@ export default function SessionsPage() {
   const navigate = useNavigate();
   const handledTarget = useRef<number | null>(null);
   const navState = (location.state || {}) as NavigationState;
+  const queryParams = new URLSearchParams(location.search);
+  const queryTargetId = Number(queryParams.get('targetId'));
+  const queryTargetType = queryParams.get('targetType');
+  const queryFilter = queryParams.get('filter');
 
-  useEffect(() => { if (navState.filter) setFilter(navState.filter); }, [navState.filter]);
+  useEffect(() => {
+    const nextFilter = navState.filter || (queryFilter === 'past' || queryFilter === 'upcoming' ? queryFilter : null);
+    if (nextFilter) setFilter(nextFilter);
+  }, [navState.filter, queryFilter]);
   const sessions = data ? data.events.filter((event) => SESSION_TYPES.includes(event.type) && (filter === 'upcoming' ? new Date(event.starts_at).getTime() >= now : new Date(event.starts_at).getTime() < now))
     .sort((a, b) => filter === 'upcoming' ? new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime() : new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime()) : [];
 
   useEffect(() => {
-    const targetId = navState.targetType === 'event' ? Number(navState.targetId) : null;
+    const targetId = navState.targetType === 'event' ? Number(navState.targetId) : queryTargetType === 'event' ? queryTargetId : null;
     if (!data || !targetId || handledTarget.current === targetId || !sessions.some((session) => session.id === targetId)) return;
     handledTarget.current = targetId;
     setHighlightedId(targetId);
     window.setTimeout(() => document.getElementById(`event-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
     window.setTimeout(() => setHighlightedId(null), 3500);
     navigate(location.pathname, { replace: true, state: null });
-  }, [data, location.pathname, navigate, navState.targetId, navState.targetType, sessions]);
+  }, [data, location.pathname, location.search, navigate, navState.targetId, navState.targetType, queryTargetId, queryTargetType, sessions]);
 
   if (loading) return <Skeleton className="h-64" />;
   if (error) return <Card className="p-6"><p className="font-bold text-rose-700 dark:text-rose-300">We could not load sessions</p><p className="mt-1 text-sm">{error}</p><Button className="mt-4" size="sm" onClick={() => void load()}>Try again</Button></Card>;

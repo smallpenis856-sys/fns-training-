@@ -14,24 +14,29 @@ export default function EventsPage() {
   const navigate = useNavigate();
   const handledTarget = useRef<number | null>(null);
   const navState = (location.state || {}) as NavigationState;
+  const queryParams = new URLSearchParams(location.search);
+  const queryTargetId = Number(queryParams.get('targetId'));
+  const queryTargetType = queryParams.get('targetType');
+  const queryFilter = queryParams.get('filter');
 
   useEffect(() => {
-    if (navState.filter) setFilter(navState.filter);
-  }, [navState.filter]);
+    const nextFilter = navState.filter || (queryFilter === 'past' || queryFilter === 'upcoming' ? queryFilter : null);
+    if (nextFilter) setFilter(nextFilter);
+  }, [navState.filter, queryFilter]);
 
   const eventItems = data?.events.filter((event) => event.type === 'professional_visit' || event.type === 'announcement') || [];
   const events = data ? eventItems.filter((event) => filter === 'upcoming' ? new Date(event.starts_at).getTime() >= now : new Date(event.starts_at).getTime() < now)
     .sort((a, b) => filter === 'upcoming' ? new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime() : new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime()) : [];
 
   useEffect(() => {
-    const targetId = navState.targetType === 'event' ? Number(navState.targetId) : null;
+    const targetId = navState.targetType === 'event' ? Number(navState.targetId) : queryTargetType === 'event' ? queryTargetId : null;
     if (!data || !targetId || handledTarget.current === targetId || !events.some((event) => event.id === targetId)) return;
     handledTarget.current = targetId;
     setHighlightedId(targetId);
     window.setTimeout(() => document.getElementById(`event-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
     window.setTimeout(() => setHighlightedId(null), 3500);
     navigate(location.pathname, { replace: true, state: null });
-  }, [data, events, location.pathname, navigate, navState.targetId, navState.targetType]);
+  }, [data, events, location.pathname, location.search, navigate, navState.targetId, navState.targetType, queryTargetId, queryTargetType]);
 
   if (loading) return <Skeleton className="h-64" />;
   if (error) return <Card className="p-6"><p className="font-bold text-rose-700 dark:text-rose-300">We could not load events</p><p className="mt-1 text-sm">{error}</p><Button className="mt-4" size="sm" onClick={() => void load()}>Try again</Button></Card>;

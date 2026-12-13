@@ -8,7 +8,6 @@ import {
   Mic2,
   Megaphone,
   FileCheck2,
-  History,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -33,7 +32,6 @@ const NAV = [
   { to: '/admin/trainees', label: 'Trainee Management', icon: Users },
   { to: '/admin/progress', label: 'Progress & reports', icon: BarChart3 },
   { to: '/admin/leaderboard', label: 'Leaderboard', icon: Trophy },
-  { to: '/admin/activity', label: 'Activity log', icon: History },
   { to: '/admin/settings', label: 'Settings', icon: SettingsIcon },
 ];
 

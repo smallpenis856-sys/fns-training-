@@ -1,4 +1,4 @@
-// Admin Officer tools: settings, activity log, storage, email outbox and reset.
+// Admin Officer tools: settings, storage, email outbox and reset.
 import supabase from './db-client.js';
 import {
   BUCKET_SUBMISSIONS,
@@ -54,15 +54,6 @@ export default async function handler(req, res) {
         });
       }
 
-      if (section === 'activity') {
-        const { data } = await supabase
-          .from('activity_log')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(300);
-        return res.status(200).json({ activity: data || [] });
-      }
-
       if (section === 'emails') {
         const { data } = await supabase
           .from('email_log')
@@ -112,7 +103,6 @@ export default async function handler(req, res) {
           'attendance',
           'points_ledger',
           'email_log',
-          'activity_log',
           'login_attempts',
         ]) {
           const { count } = await supabase.from(table).select('id', { count: 'exact', head: true });
@@ -267,7 +257,6 @@ export default async function handler(req, res) {
         await supabase.from('task_files').delete().neq('id', 0);
         await supabase.from('tasks').delete().neq('id', 0);
         await supabase.from('email_log').delete().neq('id', 0);
-        await supabase.from('activity_log').delete().neq('id', 0);
         await supabase.from('login_attempts').delete().neq('id', 0);
         await logActivity({
           actorId: admin.id,

@@ -18,7 +18,6 @@ import ReviewDetail from './pages/admin/ReviewDetail';
 import Events from './pages/admin/Events';
 import Progress from './pages/admin/Progress';
 import Leaderboard from './pages/admin/Leaderboard';
-import Activity from './pages/admin/Activity';
 import Settings from './pages/admin/Settings';
 import { useAuth } from './contexts/AuthContext';
 import { Spinner } from './components/ui';
@@ -78,7 +77,7 @@ export default function App() {
               <Route path="announcements" element={<Events pageType="announcement" />} />
               <Route path="progress" element={<Progress />} />
               <Route path="leaderboard" element={<Leaderboard />} />
-              <Route path="activity" element={<Activity />} />
+              <Route path="activity" element={<Navigate to="/admin" replace />} />
               <Route path="settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

@@ -505,6 +505,8 @@ export default function Trainees() {
   const lastVisible = Math.min(currentPage * pageSize, filteredTrainees.length);
   const pageStart = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
   const pageNumbers = Array.from({ length: Math.min(5, pageCount) }, (_, index) => pageStart + index);
+  const needingFollowUp = useMemo(() => trainees.filter((trainee) => !trainee.is_deleted && trainee.stats.approved + trainee.stats.submitted + trainee.stats.rejected === 0), [trainees]);
+
   const summary = useMemo(() => {
     const active = trainees.filter((trainee) => !trainee.is_deleted);
     const inactive = active.filter(
@@ -589,6 +591,11 @@ export default function Trainees() {
           ))
         )}
       </div>
+
+      <Card className="p-5">
+        <h2 className="mb-3 text-base font-extrabold">Trainees Needing Follow-Up</h2>
+        {needingFollowUp.length ? <ul className="space-y-2">{needingFollowUp.map((trainee) => <li key={trainee.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950/30"><span><span className="font-semibold">{trainee.full_name} <span className="text-slate-500">@{trainee.username}</span></span><span className="ml-2 text-amber-800 dark:text-amber-300">No learning activity recorded</span></span><Button size="sm" variant="secondary" onClick={() => { setEditing(trainee); setFormOpen(true); }}>Review trainee</Button></li>)}</ul> : <p className="text-sm text-slate-500">No trainees currently need follow-up.</p>}
+      </Card>
 
       <Card className="overflow-hidden">
         <div className="space-y-3 border-b border-slate-200 p-4 dark:border-slate-800">

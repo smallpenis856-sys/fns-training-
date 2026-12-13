@@ -140,7 +140,6 @@ export interface AdminDashboardData {
     pending_reviews: number;
     overdue: number;
   };
-  at_risk?: { full_name: string; username: string; reason: string }[];
   today: {
     deadlines: { id: number; title: string; deadline: string }[];
     pending: {

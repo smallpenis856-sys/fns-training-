@@ -9,7 +9,7 @@ import {
 import { logActivity, requireAdmin } from '../server/lib/auth.js';
 import { getSettings, setSetting } from '../server/lib/settings.js';
 import { runReminderSweep } from '../server/lib/reminders.js';
-import { smtpConfigured } from '../server/lib/email.js';
+import { retryEmail, sendQueuedEmails, smtpConfigured } from '../server/lib/email.js';
 import { driveStatus } from '../server/lib/drive.js';
 
 const ROW_BYTES_ESTIMATE = 600;
@@ -183,6 +183,16 @@ export default async function handler(req, res) {
         return res.status(200).json({
           urls: (data || []).filter((u) => u.signedUrl),
         });
+      }
+
+      if (action === 'email-send-queued') {
+        const result = await sendQueuedEmails();
+        return res.status(200).json(result);
+      }
+
+      if (action === 'email-retry') {
+        const result = await retryEmail(body.id);
+        return res.status(200).json(result);
       }
 
       if (action === 'email-sweep') {

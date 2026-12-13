@@ -10,7 +10,8 @@ import { formatPkt } from './util.js';
 let transporter = null;
 
 export function smtpConfigured() {
-  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  const port = Number(process.env.SMTP_PORT || 465);
+  return Boolean(process.env.SMTP_HOST?.trim() && process.env.SMTP_USER?.trim() && process.env.SMTP_PASS && Number.isInteger(port) && port > 0 && port < 65536);
 }
 
 function getTransporter() {
@@ -21,8 +22,8 @@ function getTransporter() {
     host: process.env.SMTP_HOST,
     port,
     secure: port === 465,
+    requireTLS: port === 587,
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-    tls: { rejectUnauthorized: false },
   });
   return transporter;
 }
@@ -94,7 +95,7 @@ export async function sendEmail({
   }
   try {
     await t.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      from: process.env.SMTP_FROM?.trim() || process.env.SMTP_USER,
       to,
       subject,
       html: body,
@@ -128,6 +129,40 @@ export async function markSkipped({ dedupeKey, recipient, category, subject }) {
     category,
     status: 'skipped',
   });
+}
+
+export async function sendQueuedEmails({ id = null } = {}) {
+  const t = getTransporter();
+  if (!t) return { sent: 0, failed: 0, reason: 'SMTP is not configured.' };
+  let query = supabase.from('email_log').select('id,recipient,subject,body_html').eq('status', 'queued').order('created_at', { ascending: true }).limit(id ? 1 : 500);
+  if (id !== null) query = query.eq('id', Number(id));
+  const { data: rows, error: listError } = await query;
+  if (listError) throw listError;
+  let sent = 0;
+  let failed = 0;
+  for (const row of rows || []) {
+    const { data: claimed, error: claimError } = await supabase.from('email_log').update({ status: 'sending', error: null }).eq('id', row.id).eq('status', 'queued').select('id').maybeSingle();
+    if (claimError) throw claimError;
+    if (!claimed) continue;
+    try {
+      await t.sendMail({ from: process.env.SMTP_FROM?.trim() || process.env.SMTP_USER, to: row.recipient, subject: row.subject, html: row.body_html });
+      const { error } = await supabase.from('email_log').update({ status: 'sent', sent_at: new Date().toISOString(), error: null }).eq('id', row.id);
+      if (error) throw error;
+      sent += 1;
+    } catch (err) {
+      const message = String(err?.message || err).slice(0, 400);
+      await supabase.from('email_log').update({ status: 'failed', error: message }).eq('id', row.id);
+      failed += 1;
+    }
+  }
+  return { sent, failed };
+}
+
+export async function retryEmail(id) {
+  const { data, error } = await supabase.from('email_log').update({ status: 'queued', error: null }).eq('id', Number(id)).in('status', ['queued', 'failed']).select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) return { sent: 0, failed: 0, reason: 'Email is not retryable.' };
+  return sendQueuedEmails({ id: data.id });
 }
 
 export async function hasLog(dedupeKey) {

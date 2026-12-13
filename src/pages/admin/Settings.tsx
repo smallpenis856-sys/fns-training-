@@ -527,6 +527,18 @@ export default function Settings() {
               Reminders send at {info?.reminderHour ?? 9}:00 Asia/Karachi
             </span>
             <Button
+              size="sm"
+              variant="secondary"
+              icon={<Mail className="h-4 w-4" />}
+              onClick={async () => {
+                try {
+                  const res = await apiSend<{ sent: number; failed: number; reason?: string }>('/api/admin?action=email-send-queued', 'POST', {});
+                  toast.push(res.reason || `Queued emails: ${res.sent} sent${res.failed ? `, ${res.failed} failed` : ''}.`, res.failed ? 'error' : 'success');
+                  await load();
+                } catch (err) { toast.push(err instanceof Error ? err.message : 'Could not send queued emails.', 'error'); }
+              }}
+            >Send Queued Emails</Button>
+            <Button
               className="ml-auto"
               size="sm"
               variant="secondary"
@@ -555,7 +567,7 @@ export default function Settings() {
           </div>
           {info?.smtpConfigured ? (
             <p className="mb-3 text-xs text-emerald-700 dark:text-emerald-400">
-              Hostinger SMTP is configured — emails are delivered.
+              SMTP is configured — emails are delivered.
             </p>
           ) : (
             <p className="mb-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -587,6 +599,13 @@ export default function Settings() {
                 >
                   {email.status}
                 </span>
+                {(email.status === 'queued' || email.status === 'failed') ? <Button size="sm" variant="secondary" onClick={async () => {
+                  try {
+                    const res = await apiSend<{ sent: number; failed: number; reason?: string }>('/api/admin?action=email-retry', 'POST', { id: email.id });
+                    toast.push(res.reason || (res.sent ? 'Email sent.' : 'Email delivery failed; see SMTP error below.'), res.failed ? 'error' : 'success');
+                    await load();
+                  } catch (err) { toast.push(err instanceof Error ? err.message : 'Retry failed.', 'error'); }
+                }}>Retry</Button> : null}
                 <Button size="sm" variant="ghost" onClick={() => setPreviewEmail(email)}>
                   View
                 </Button>

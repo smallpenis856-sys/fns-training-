@@ -8,7 +8,7 @@
 // stop permanently after an approval, and resume (only the ones not sent yet)
 // after a rejection.
 import supabase from '../../api/db-client.js';
-import { sendEmail, notifyAdmin, hasLog, markSkipped, taskEmailHtml } from './email.js';
+import { sendEmail, notifyAdmin, hasLog, markSkipped, sendQueuedEmails, taskEmailHtml } from './email.js';
 import {
   TZ,
   addDays,
@@ -69,10 +69,11 @@ export async function skipPastReminders(taskId, deadlineIso) {
 }
 
 export async function runReminderSweep({ force = false } = {}) {
+  const queued = await sendQueuedEmails();
   const hour = reminderHour();
   const now = new Date();
   if (!force && pktHour(now) < hour) {
-    return { ran: false, reason: `Reminders send at ${hour}:00 Asia/Karachi`, sent: 0 };
+    return { ran: false, reason: `Reminders send at ${hour}:00 Asia/Karachi`, sent: queued.sent, queuedFailed: queued.failed };
   }
 
   const { data: tasks } = await supabase.from('tasks').select('*').order('deadline');
@@ -93,8 +94,8 @@ export async function runReminderSweep({ force = false } = {}) {
     subsByKey.get(key).push(s);
   });
 
-  let sent = 0;
-  let skipped = 0;
+  let sent = queued.sent;
+  let skipped = queued.failed;
   const url = appUrl();
 
   for (const task of tasks || []) {

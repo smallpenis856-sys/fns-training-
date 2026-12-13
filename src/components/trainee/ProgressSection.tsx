@@ -1,4 +1,4 @@
-import { Award } from 'lucide-react';
+import { Award, CheckCircle2, Clock3, Trophy, UserCheck, Zap } from 'lucide-react';
 import type { EventItem, ProgressSummary, Task } from '../../lib/types';
 import { taskStatus } from '../../lib/taskStatus';
 import { Card } from '../ui';
@@ -10,19 +10,49 @@ export function ProgressSection({ progress, tasks, events }: { progress: Progres
   const present = events.filter((event) => event.my_attendance === 'present').length;
   const attendanceRecorded = events.filter((event) => event.my_attendance !== null && event.my_attendance !== undefined).length;
   const percent = tasks.length ? Math.round((progress.approved_tasks / tasks.length) * 100) : 0;
-  const metrics = [
-    ['Course completion', `${percent}%`], ['Assignments', `${progress.approved_tasks} completed / ${tasks.length} total`],
-    ['Pending assignments', pending], ['On-time submissions', `${onTime} of ${submissions}`],
-    ['Attendance', `${present} present / ${attendanceRecorded} recorded`], ['Total points', progress.total_points],
-    ['Task points', progress.task_points], ['Attendance points', progress.attendance_points],
-    ['Late submissions', progress.late_count],
+  const circumference = 2 * Math.PI * 17;
+  const stats = [
+    { label: 'Assignments', value: `${progress.approved_tasks} / ${tasks.length}`, detail: 'completed', Icon: CheckCircle2 },
+    { label: 'Pending', value: pending, detail: 'tasks left', Icon: Clock3 },
+    { label: 'On-Time', value: `${onTime} / ${submissions}`, detail: 'submissions', Icon: Zap },
+    { label: 'Attendance', value: `${present} / ${attendanceRecorded}`, detail: 'recorded', Icon: UserCheck },
   ];
-  return (
-    <Card className="p-5">
-      <div className="mb-4 flex items-center gap-2"><Award className="h-5 w-5 text-teal-600" /><h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">Your progress</h2></div>
-      <div className="mb-4 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-teal-600" style={{ width: `${percent}%` }} /></div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{metrics.map(([label, value]) => <div key={label} className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p><p className="mt-1 text-lg font-extrabold text-slate-900 dark:text-slate-50">{value}</p></div>)}</div>
-      <div className="mt-4 grid grid-cols-3 gap-3">{(['A', 'B', 'C'] as const).map((grade) => <div key={grade} className="flex items-center gap-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-800"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-sm font-extrabold text-white">{grade}</span><div><p className="text-lg font-extrabold text-slate-900 dark:text-slate-50">{progress.grade_counts[grade]}</p><p className="text-xs text-slate-500 dark:text-slate-400">Grade {grade}</p></div></div>)}</div>
-    </Card>
-  );
+  const points = [
+    { label: 'Total Points', value: progress.total_points, featured: true },
+    { label: 'Task Points', value: progress.task_points, featured: false },
+    { label: 'Attendance Points', value: progress.attendance_points, featured: false },
+  ];
+
+  return <Card className="p-4 sm:p-5">
+    <div className="flex items-center justify-between gap-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"><Award className="h-5 w-5" /></span>
+        <div className="min-w-0"><h2 className="truncate text-lg font-extrabold text-slate-900 dark:text-slate-50">Your progress</h2><p className="text-xs font-medium text-slate-500 dark:text-slate-400">Overall completion</p></div>
+      </div>
+      <div className="relative h-12 w-12 shrink-0" role="img" aria-label={`Course completion ${percent}%`}>
+        <svg viewBox="0 0 44 44" className="h-full w-full -rotate-90"><circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" strokeWidth="4" className="text-slate-100 dark:text-slate-800" /><circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - percent / 100)} className="text-green-700 dark:text-green-400" /></svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold tabular-nums text-green-800 dark:text-green-300">{percent}%</span>
+      </div>
+    </div>
+    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" aria-hidden="true"><div className="h-full rounded-full bg-green-700 transition-[width] dark:bg-green-400" style={{ width: `${percent}%` }} /></div>
+
+    <div className="mt-4 grid grid-cols-3 gap-2">
+      {points.map(({ label, value, featured }) => <div key={label} className={`min-w-0 rounded-2xl border p-2.5 ${featured ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-900/70 dark:bg-emerald-950/40' : 'border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60'}`}>
+        <p className={`truncate text-[10px] font-bold uppercase tracking-wide ${featured ? 'text-emerald-800 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'}`}>{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-50">{value}</p>
+      </div>)}
+    </div>
+
+    <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+      {stats.map(({ label, value, detail, Icon }) => <div key={label} className="rounded-2xl border border-slate-200/80 p-3 dark:border-slate-800">
+        <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"><Icon className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" /><span className="text-[10px] font-bold uppercase tracking-wide">{label}</span></div>
+        <p className="mt-1 text-lg font-bold leading-tight tabular-nums text-slate-900 dark:text-slate-50">{value}</p><p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">{detail}</p>
+      </div>)}
+    </div>
+
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-3 dark:border-slate-800">
+      <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Grades</span>
+      {(['A', 'B', 'C'] as const).map((grade) => <span key={grade} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200"><span className="flex h-5 w-5 items-center justify-center rounded-md bg-slate-100 text-[10px] font-extrabold dark:bg-slate-800">{grade}</span>{progress.grade_counts[grade]}</span>)}
+      <span className="ml-auto text-[10px] font-medium text-slate-500 dark:text-slate-400">Late: {progress.late_count}</span>
+    </div>
+  </Card>;
 }

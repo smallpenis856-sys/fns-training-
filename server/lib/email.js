@@ -308,7 +308,8 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
   const locationValue = rawLocation && /^https?:\/\//i.test(rawLocation)
     ? `<a href="${escapeHtml(rawLocation)}" style="color:#146C38">${escapeHtml(rawLocation)}</a>`
     : escapeHtml(rawLocation);
-  const detailRows = `${emailLine(itemType, title)}${!isAnnouncement ? emailLine('Date & Time', when) : ''}${emailLine('Venue / Link', locationValue)}${description}`;
+  const placeLabel = event.type === 'professional_visit' ? 'Location' : 'Link';
+  const detailRows = `${emailLine(itemType, title)}${!isAnnouncement ? emailLine('Date & Time', when) : ''}${emailLine(placeLabel, locationValue)}${description}`;
   const joinUrl = (isSession || isSpeech) && /^https?:\/\//i.test(rawLocation) ? rawLocation : appUrl;
   return {
     lead,

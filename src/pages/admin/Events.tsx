@@ -34,7 +34,7 @@ type EventPageType = 'event' | 'session' | 'speech' | 'announcement';
 const PAGE_CONFIG: Record<EventPageType, { type: EventType; title: string; newLabel: string; titleLabel: string }> = {
   event: { type: 'professional_visit', title: 'Events', newLabel: 'New Event', titleLabel: 'Event Title' },
   session: { type: 'learning_session', title: 'Learning Sessions', newLabel: 'New Session', titleLabel: 'Session Title' },
-  speech: { type: 'public_speaking_talk', title: 'Speeches / Public Speaking', newLabel: 'New Speech / Talk', titleLabel: 'Speech / Talk Title' },
+  speech: { type: 'public_speaking_talk', title: 'Speeches / Public Speaking', newLabel: 'New Speech / Talk', titleLabel: 'Speech Title' },
   announcement: { type: 'announcement', title: 'Announcements', newLabel: 'New Announcement', titleLabel: 'Announcement Title' },
 };
 const PAGE_TYPES: Record<EventPageType, EventType[]> = {
@@ -169,7 +169,6 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
   const [busy, setBusy] = useState(false);
 
   const { type, title: pageTitle, newLabel, titleLabel } = PAGE_CONFIG[pageType];
-  const [topicSpeaker, setTopicSpeaker] = useState('');
   const [title, setTitle] = useState('');
   const [when, setWhen] = useState('');
   const [message, setMessage] = useState('');
@@ -201,7 +200,6 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     if (!title.trim()) next.title = 'Please enter a title.';
     if (pageType !== 'announcement' && !when) next.when = 'Please choose the date and time.';
     if (!message.trim()) next.message = 'Please enter a description.';
-    if (pageType === 'speech' && !topicSpeaker.trim()) next.topicSpeaker = 'Please enter the topic or speaker.';
     if (type === 'professional_visit' && !imageUrl) next.image = 'Please upload an event picture.';
     if (Object.keys(next).length > 0) {
       setErrors(next);
@@ -213,7 +211,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         type,
         title,
         startsAt: when ? pktInputToIso(when) : new Date().toISOString(),
-        message: pageType === 'speech' ? `Topic / Speaker: ${topicSpeaker.trim()}\n\n${message}` : message,
+        message,
         imageUrl,
         location,
         recipientIds,
@@ -223,7 +221,6 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
       setTitle('');
       setWhen('');
       setMessage('');
-      setTopicSpeaker('');
       setLocation('');
       setImageUrl('');
       setImagePreviewUrl('');
@@ -372,7 +369,21 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
               <input type="time" className={inputClass} value={when.split('T')[1] || ''} onChange={(event) => setWhen(`${when.split('T')[0] || ''}T${event.target.value}`)} />
             </Field>
           </> : null}
-          {pageType !== 'speech' ? <Field label={pageType === 'event' ? 'Event Picture' : 'Optional Image / Attachment'} required={pageType === 'event'} error={errors.image}>
+          {pageType !== 'announcement' ? <Field label={pageType === 'event' ? 'Location' : 'Link'} required={false}>
+            <div className="relative">
+              {pageType === 'event' ? <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /> : <Video className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />}
+              <input className={`${inputClass} pl-10`} value={location} onChange={(event) => setLocation(event.target.value)} placeholder={pageType === 'event' ? 'Enter event location / venue' : 'Enter meeting link'} />
+            </div>
+          </Field> : null}
+          <Field label={pageType === 'announcement' ? 'Message / Description' : 'Description'} required error={errors.message}>
+            <textarea
+              className={`${inputClass} min-h-24`}
+              value={message}
+              onChange={(event) => setMessage(event.target.value)}
+              placeholder={pageType === 'announcement' ? 'Write your announcement' : 'Add details for trainees'}
+            />
+          </Field>
+          <Field label={pageType === 'event' ? 'Event Picture' : 'Optional Attachment / Image'} required={pageType === 'event'} error={errors.image}>
             <input type="file" accept="image/*" className={inputClass} disabled={uploadingImage} onChange={async (event) => {
               const file = event.target.files?.[0]; if (!file) return;
               if (!file.type.startsWith('image/')) { setErrors((prev) => ({ ...prev, image: 'Choose a valid image.' })); return; }
@@ -381,21 +392,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
               catch (err) { setErrors((prev) => ({ ...prev, image: err instanceof Error ? err.message : 'Image upload failed.' })); }
               finally { setUploadingImage(false); }
             }} />
-            {imagePreviewUrl ? <img src={imagePreviewUrl} alt="Event preview" className="mt-2 max-h-40 rounded-xl object-cover" /> : null}
-          </Field> : null}
-          {pageType === 'speech' ? <Field label="Topic / Speaker" required error={errors.topicSpeaker}>
-            <input className={inputClass} value={topicSpeaker} onChange={(event) => setTopicSpeaker(event.target.value)} />
-          </Field> : null}
-          {pageType !== 'announcement' ? <Field label={pageType === 'session' ? 'Meeting Link / Location' : pageType === 'speech' ? 'Link / Venue' : 'Link / Venue'}>
-            <input className={inputClass} value={location} onChange={(event) => setLocation(event.target.value)} />
-          </Field> : null}
-          <Field label={pageType === 'announcement' ? 'Message / Description' : 'Description'} required error={errors.message}>
-            <textarea
-              className={`${inputClass} min-h-24`}
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              placeholder="Link, location or anything trainees should know"
-            />
+            {imagePreviewUrl ? <img src={imagePreviewUrl} alt="Attachment preview" className="mt-2 max-h-40 rounded-xl object-cover" /> : null}
           </Field>
           <Field label="Send To">
             <div className="max-h-40 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3 dark:border-slate-700">

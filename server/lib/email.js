@@ -3,9 +3,13 @@
 // twice (dedupe_key). When SMTP is not configured the email stays in the outbox
 // as "queued" so nothing is lost and the Admin Officer can inspect it.
 import nodemailer from 'nodemailer';
+import { fileURLToPath } from 'node:url';
 import supabase from '../../api/db-client.js';
 import { getSettings } from './settings.js';
-import { formatPkt } from './util.js';
+import { formatPkt, formatPktDate } from './util.js';
+
+const FNS_LOGO_PATH = fileURLToPath(new URL('../../public/brand-logo.png', import.meta.url));
+const logoAttachment = () => [{ filename: 'logo.png', path: FNS_LOGO_PATH, cid: 'fns-logo' }];
 
 let transporter = null;
 
@@ -70,7 +74,7 @@ function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 }
 
-function wrap(subject, content, settings) {
+function wrap(subject, content) {
   const structured = content && typeof content === 'object' && !Array.isArray(content);
   const template = structured ? content : {
     lead: subject,
@@ -80,20 +84,18 @@ function wrap(subject, content, settings) {
     ctaUrl: '',
     ctaLabel: '',
   };
-  const appBase = String(process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'https://fns-training.vercel.app').replace(/\/+$/, '');
-  const logoUrl = `${appBase}/brand-logo.png`;
   const lead = escapeHtml(template.lead || subject);
   const headline = escapeHtml(template.headline || subject).replace(/\\n/g, '<br />');
   const greeting = template.greeting ? `<p class="copy greeting">Hello ${escapeHtml(template.greeting)},</p>` : '';
   const body = template.body || '';
   const cta = template.ctaUrl ? `<p class="cta-wrap"><a class="cta" href="${escapeHtml(template.ctaUrl)}" style="display:inline-block;border-radius:9999px;background:#146C38;color:#fff;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:600">${escapeHtml(template.ctaLabel || 'Open the app')}</a></p>` : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(subject)}</title><style>
-    :root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0!important;padding:0!important;background:#fff!important;color:#202124!important;font-family:Arial,Helvetica,sans-serif}.email-shell{box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:32px 24px;background:#fff;color:#202124}.lead{margin:0 0 20px;font-size:15px;line-height:1.45;font-weight:700;color:#202124}.brand{display:block;width:auto;height:56px;margin:0 0 28px}.hero{margin:0 0 28px;font-size:34px;line-height:1.15;letter-spacing:-1.1px;font-weight:700;color:#171717}.copy{margin:0 0 16px;font-size:15px;line-height:1.6;color:#4b5563}.greeting{font-size:16px;margin-bottom:14px}.cta-wrap{margin:28px 0 40px}.cta{display:inline-block;border-radius:9999px;background:#146C38;color:#fff!important;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:600}.divider{border:0;border-top:1px solid #E5E7EB;margin:0 0 18px}.footer{margin:0;font-size:12px;line-height:1.6;color:#6b7280}.footer a{color:#4b5563;text-decoration:underline}@media(prefers-color-scheme:dark){body{background:#141414!important;color:#f5f5f5!important}.email-shell{background:#141414!important;color:#f5f5f5!important}.lead,.hero{color:#f5f5f5!important}.copy{color:#d1d5db!important}.divider{border-top-color:#2E2E2E!important}.footer,.footer a{color:#a3a3a3!important}}
+    :root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0!important;padding:0!important;background:#fff!important;color:#202124!important;font-family:Arial,Helvetica,sans-serif}.email-shell{box-sizing:border-box;width:100%;max-width:560px;margin:0 auto;padding:32px 24px;background:#fff;color:#202124}.lead{margin:0 0 18px;font-size:15px;line-height:1.45;font-weight:700;color:#202124}.brand{display:block;width:auto;height:52px;margin:0 0 22px}.hero{margin:0 0 24px;font-size:34px;line-height:1.15;letter-spacing:-1.1px;font-weight:700;color:#171717}.copy{margin:0 0 14px;font-size:15px;line-height:1.55;color:#4b5563}.greeting{font-size:16px;margin:0 0 14px}.copy-body p{margin:0 0 6px;font-size:15px;line-height:1.55}.cta-wrap{margin:26px 0 36px}.cta{display:inline-block;border-radius:9999px;background:#146C38;color:#fff!important;text-decoration:none;padding:14px 32px;font-size:15px;line-height:1.2;font-weight:600}.divider{border:0;border-top:1px solid #E5E7EB;margin:0 0 18px}.footer{margin:0;font-size:12px;line-height:1.6;color:#6b7280}.footer a{color:#4b5563;text-decoration:underline}@media(prefers-color-scheme:dark){body{background:#141414!important;color:#f5f5f5!important}.email-shell{background:#141414!important;color:#f5f5f5!important}.lead,.hero{color:#f5f5f5!important}.copy{color:#d1d5db!important}.divider{border-top-color:#2E2E2E!important}.footer,.footer a{color:#a3a3a3!important}}
     </style></head><body bgcolor="#FFFFFF" style="margin:0;padding:0;background:#FFFFFF;color:#202124;font-family:Arial,Helvetica,sans-serif"><div class="email-shell" style="max-width:560px;margin:0 auto;padding:32px 24px;background:#FFFFFF;color:#202124">
-    <p class="lead" style="margin:0 0 20px;font-size:15px;line-height:1.45;font-weight:700">${lead}</p>
-    <img class="brand" src="${escapeHtml(logoUrl)}" alt="First Noble Step" height="56" style="display:block;width:auto;height:56px;margin:0 0 28px;border:0" />
-    <h1 class="hero" style="margin:0 0 28px;font-size:34px;line-height:1.15;letter-spacing:-1.1px;font-weight:700;color:#171717">${headline}</h1>
-    ${greeting}<div class="copy" style="font-size:15px;line-height:1.6;color:#4b5563">${body}</div>${cta}
+    <p class="lead" style="margin:0 0 18px;font-size:15px;line-height:1.45;font-weight:700">${lead}</p>
+    <img class="brand" src="cid:fns-logo" alt="First Noble Step" height="52" style="display:block;height:52px;width:auto;margin:0 0 22px;border:0" />
+    <h1 class="hero" style="margin:0 0 24px;font-size:34px;line-height:1.15;letter-spacing:-1.1px;font-weight:700;color:#171717">${headline}</h1>
+    ${greeting}<div class="copy copy-body" style="margin:0;font-size:15px;line-height:1.55;color:#4b5563">${body}</div>${cta}
     <hr class="divider" style="border:0;border-top:1px solid #E5E7EB;margin:0 0 18px" />
     <p class="footer" style="margin:0;font-size:12px;line-height:1.6;color:#6b7280">First Noble Step Private Limited<br />129 CCA-3, Block-X, DHA Phase 7, Lahore, Pakistan<br /><a href="mailto:support@firstnoblestep.com" style="color:#4b5563">support@firstnoblestep.com</a> &middot; <a href="https://firstnoblestep.com" style="color:#4b5563">firstnoblestep.com</a></p>
   </div></body></html>`;
@@ -116,8 +118,7 @@ export async function sendEmail({
       .maybeSingle();
     if (existing) return { skipped: true, reason: 'already sent' };
   }
-  const settings = await getSettings();
-  const body = wrap(subject, html, settings);
+  const body = wrap(subject, html);
   const { data: row, error } = await supabase
     .from('email_log')
     .insert({
@@ -150,6 +151,7 @@ export async function sendEmail({
       to,
       subject,
       html: body,
+      attachments: logoAttachment(),
     });
     await supabase
       .from('email_log')
@@ -197,7 +199,7 @@ export async function sendQueuedEmails({ id = null } = {}) {
     if (!claimed) continue;
     try {
       const { from, user } = smtpConfig();
-      await sendWithRetry(t, { from: from || user, to: row.recipient, subject: row.subject, html: row.body_html });
+      await sendWithRetry(t, { from: from || user, to: row.recipient, subject: row.subject, html: withCidLogo(row.body_html), attachments: logoAttachment() });
       const { error } = await supabase.from('email_log').update({ status: 'sent', sent_at: new Date().toISOString(), error: null }).eq('id', row.id);
       if (error) throw error;
       sent += 1;
@@ -235,45 +237,85 @@ export async function notifyAdmin({ subject, html, dedupeKey, category = 'admin'
 
 // ---------------------------------------------------------------- templates
 
+function withCidLogo(html) {
+  return String(html || '').replace(/<img\b[^>]*>/gi, (image) =>
+    /alt=(['"])First Noble Step\1/i.test(image)
+      ? '<img src="cid:fns-logo" alt="First Noble Step" height="52" style="display:block;height:52px;width:auto;border:0" />'
+      : image
+  );
+}
+
+function emailLine(label, value) {
+  if (!value) return '';
+  return `<p style="margin:0 0 6px;font-size:15px;line-height:1.55;color:#4b5563"><strong>${label}:</strong> ${value}</p>`;
+}
+
 export function taskEmailHtml({ traineeName, task, kind, appUrl }) {
   const title = escapeHtml(task.title);
-  const deadline = escapeHtml(formatPkt(task.deadline));
-  const common = { greeting: traineeName, ctaUrl: appUrl, ctaLabel: 'View Task' };
-  if (kind === 'new') return { ...common, lead: `New task: ${task.title}.`, headline: 'Your new task\\nis ready.', body: `<p>Your new task for this week is ready: <strong>${title}</strong>.</p><p>Deadline: <strong>${deadline}</strong> (Asia/Karachi).</p>` };
-  if (kind === 'deadline_changed') return { ...common, lead: 'Task deadline updated.', headline: 'Your task deadline\\nhas changed.', body: `<p>The deadline for <strong>${title}</strong> has changed.</p><p>New deadline: <strong>${deadline}</strong> (Asia/Karachi).</p>` };
-  if (kind === 'reminder_before') return { ...common, lead: 'Task reminder.', headline: 'Your task is due\\ntomorrow.', body: `<p>Friendly reminder: <strong>${title}</strong> is due tomorrow at 11:59 PM.</p><p>Deadline: <strong>${deadline}</strong> (Asia/Karachi).</p>` };
-  if (kind === 'reminder_day') return { ...common, lead: 'Task reminder.', headline: 'Your task is due\\ntoday.', body: `<p>Today is the last day to submit <strong>${title}</strong>.</p><p>Deadline: <strong>${deadline}</strong> (11:59 PM, Asia/Karachi).</p>` };
-  return { ...common, lead: 'Task reminder.', headline: 'Your task is\\noverdue.', body: `<p><strong>${title}</strong> is now overdue and we have not received your work yet.</p><p>Please submit it as soon as you can — late submissions are still accepted.</p><p>Deadline: <strong>${deadline}</strong>.</p>` };
+  const deadline = escapeHtml(formatPktDate(task.deadline));
+  const description = task.description ? emailLine('Details', escapeHtml(task.description).replace(/\\n/g, '<br />')) : '';
+  const intro = kind === 'new'
+    ? 'A new task has been assigned on First Noble Step. Please review the details below and submit your work by the deadline:'
+    : kind === 'deadline_changed'
+      ? 'The deadline for your task has been updated. Please note the new date below:'
+      : kind === 'reminder_before'
+        ? 'This is a friendly reminder that your task is due tomorrow. Please review the details below:'
+        : kind === 'reminder_day'
+          ? 'Your task is due today. Please submit your work by the deadline below:'
+          : 'Your task deadline has passed. Late submissions are still accepted, so please submit your work as soon as possible:';
+  return {
+    greeting: traineeName,
+    lead: kind === 'new' ? `New task assigned: ${task.title}.` : kind === 'deadline_changed' ? 'Task deadline updated.' : 'Task reminder.',
+    headline: kind === 'new' ? 'Your new task\\nis ready.' : kind === 'deadline_changed' ? 'Your task deadline\\nhas changed.' : kind === 'reminder_before' ? 'Your task is due\\ntomorrow.' : kind === 'reminder_day' ? 'Your task is due\\ntoday.' : 'Your task is\\noverdue.',
+    body: `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${intro}</p><div>${emailLine('Task', title)}${emailLine('Date', deadline)}${description}</div>`,
+    ctaUrl: appUrl,
+    ctaLabel: 'Open the app',
+  };
 }
 
 export function decisionEmailHtml({ traineeName, task, decision, grade, feedback, appUrl }) {
   const approved = decision === 'approved';
-  const gradeCopy = approved && grade ? ` with grade <strong>${escapeHtml(grade)}</strong>` : '';
-  const feedbackCopy = feedback ? `<p>${escapeHtml(feedback).replace(/\\n/g, '<br />')}</p>` : '';
+  const result = approved ? `Approved${grade ? ` · Grade ${escapeHtml(grade)}` : ''}` : 'Returned for revision';
+  const feedbackLine = feedback ? emailLine('Feedback', escapeHtml(feedback).replace(/\\n/g, '<br />')) : '';
   return {
     lead: 'Assignment reviewed.',
     headline: 'Your submission\\nhas been reviewed.',
     greeting: traineeName,
-    body: approved
-      ? `<p>Great work! Your submission for <strong>${escapeHtml(task.title)}</strong> has been approved${gradeCopy}.</p>${feedbackCopy}`
-      : `<p>Your submission for <strong>${escapeHtml(task.title)}</strong> was not approved this time. Please review the feedback and submit again.</p>${feedbackCopy}`,
+    body: `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${approved ? 'Your work has been reviewed. Well done!' : 'Your submission has been reviewed. Please read the feedback and update your work.'}</p><div>${emailLine('Assignment', escapeHtml(task.title))}${emailLine('Result', result)}${feedbackLine}</div>`,
     ctaUrl: appUrl,
-    ctaLabel: 'View feedback',
+    ctaLabel: 'Open the app',
   };
 }
 
 export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_URL || '' }) {
   const title = escapeHtml(event.title);
   const when = escapeHtml(formatPkt(event.starts_at));
-  const description = event.message ? `<p>${escapeHtml(event.message).replace(/\\n/g, '<br />')}</p>` : '';
+  const description = event.message ? emailLine('Details', escapeHtml(event.message).replace(/\\n/g, '<br />')) : '';
   const isAnnouncement = event.type === 'announcement';
   const isSpeech = event.type === 'public_speaking_talk';
   const isSession = ['learning_session', 'workshop_other'].includes(event.type);
+  const itemType = isAnnouncement ? 'Announcement' : isSpeech ? 'Speech / Talk' : isSession ? 'Session' : 'Event';
   const lead = isAnnouncement ? 'New announcement.' : isSpeech ? 'New public speaking talk.' : isSession ? 'New learning session.' : 'New event scheduled.';
   const headline = isAnnouncement ? 'New portal\\nannouncement.' : isSpeech ? 'A new speech\\nis scheduled.' : isSession ? 'A new session\\nis scheduled.' : `You're invited to\\na new event.`;
-  const locationLabel = isSession ? 'Meeting link / location' : 'Link / venue';
-  const locationValue = event.location ? (/^https?:\/\//i.test(event.location) ? `<a href="${escapeHtml(event.location)}">${escapeHtml(event.location)}</a>` : escapeHtml(event.location)) : '';
-  const body = `${isAnnouncement ? '' : `<p>When: <strong>${when}</strong> (Asia/Karachi).</p>`}<p><strong>${title}</strong></p>${locationValue ? `<p>${locationLabel}: ${locationValue}</p>` : ''}${description}`;
-  const joinUrl = (isSession || isSpeech) && /^https?:\/\//i.test(event.location || '') ? event.location : appUrl;
-  return { lead, headline, greeting: traineeName, body, ctaUrl: joinUrl, ctaLabel: isSession || isSpeech ? 'Join Session' : 'Open the app' };
+  const intro = isAnnouncement
+    ? 'A new announcement has been posted on First Noble Step. Please review the details below:'
+    : isSpeech
+      ? 'A public speaking talk has been scheduled on First Noble Step. Please check the details below and join on time:'
+      : isSession
+        ? 'A new session has been scheduled on First Noble Step. Please check the details below and join on time:'
+        : 'A new event has been scheduled on First Noble Step. Please check the details below and join on time:';
+  const rawLocation = event.meeting_link || event.location || event.venue || '';
+  const locationValue = rawLocation && /^https?:\/\//i.test(rawLocation)
+    ? `<a href="${escapeHtml(rawLocation)}" style="color:#146C38">${escapeHtml(rawLocation)}</a>`
+    : escapeHtml(rawLocation);
+  const detailRows = `${emailLine(itemType, title)}${!isAnnouncement ? emailLine('Date & Time', when) : ''}${emailLine('Venue / Link', locationValue)}${description}`;
+  const joinUrl = (isSession || isSpeech) && /^https?:\/\//i.test(rawLocation) ? rawLocation : appUrl;
+  return {
+    lead,
+    headline,
+    greeting: traineeName,
+    body: `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${intro}</p><div>${detailRows}</div>`,
+    ctaUrl: joinUrl,
+    ctaLabel: isSession || isSpeech ? 'Open the app' : 'Open the app',
+  };
 }

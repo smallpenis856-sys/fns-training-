@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Plus, Trash2, Users } from 'lucide-react';
+import { CalendarDays, Clock3, MapPin, Plus, Trash2, Users, Video } from 'lucide-react';
 import { apiGet, apiSend } from '../../lib/api';
 import {
   eventTypeEmoji,
   eventTypeLabel,
-  formatDateTime,
+  formatEventDate,
+  formatEventTime,
   pktDateTimeInput,
   pktInputToIso,
 } from '../../lib/format';
@@ -278,6 +279,8 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         <div className="space-y-3">
           {pageEvents.map((event) => {
             const present = (event.attendance || []).filter((a) => a.status === 'present').length;
+            const venueOrLink = event.meeting_link || event.location || event.venue || '';
+            const venueIsUrl = /^https?:\/\//i.test(venueOrLink);
             return (
               <Card key={event.id} className="p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
@@ -291,9 +294,14 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                     <h2 className="mt-1 text-base font-bold text-slate-900 dark:text-slate-50">
                       {event.title}
                     </h2>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">
-                      {formatDateTime(event.starts_at)}
-                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><CalendarDays className="h-3.5 w-3.5" />{formatEventDate(event.starts_at)}</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><Clock3 className="h-3.5 w-3.5" />{formatEventTime(event.starts_at)}</span>
+                      {venueOrLink ? venueIsUrl
+                        ? <a href={venueOrLink} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full break-all items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#11592E]"><Video className="h-3.5 w-3.5" />{venueOrLink}</a>
+                        : <span className="inline-flex items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs"><MapPin className="h-3.5 w-3.5" />{venueOrLink}</span>
+                        : null}
+                    </div>
                     {event.message ? (
                       <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 break-anywhere">
                         {event.message}

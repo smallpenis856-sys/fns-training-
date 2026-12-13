@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { MapPin, X } from 'lucide-react';
+import { CalendarDays, Clock3, MapPin, Video, X } from 'lucide-react';
 import type { EventItem } from '../../lib/types';
-import { eventTypeEmoji, eventTypeLabel, formatDateTime, whatsappLink } from '../../lib/format';
+import { eventTypeEmoji, eventTypeLabel, formatEventDate, formatEventTime, whatsappLink } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
 import { WhatsAppIcon } from '../WhatsAppIcon';
 import { Card } from '../ui';
@@ -11,6 +11,8 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
   const { profile, settings } = useAuth();
   const [lightboxOpen, setLightboxOpen] = useState(false);
   useScrollLock(lightboxOpen);
+  const venueOrLink = event.meeting_link || event.location || event.venue || '';
+  const venueIsUrl = /^https?:\/\//i.test(venueOrLink);
   useEffect(() => {
     if (!lightboxOpen) return;
     const onKeyDown = (key: KeyboardEvent) => { if (key.key === 'Escape') setLightboxOpen(false); };
@@ -25,8 +27,14 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
           {event.my_attendance === 'present' ? <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">Present</span> : event.my_attendance === 'absent' ? <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-900 dark:bg-rose-950 dark:text-rose-200">Absent</span> : null}</div>
         <h3 className="mt-2 text-base font-bold text-slate-900 dark:text-slate-50">{event.title}</h3>
         <a href={whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with event: ${event.title}`)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:text-emerald-300"><WhatsAppIcon /> Ask about this on WhatsApp</a>
-        <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400"><MapPin className="h-4 w-4" />{event.location || event.venue ? `${event.location || event.venue} · ` : ''}{formatDateTime(event.starts_at)}</p>
-        {event.meeting_link ? <a href={event.meeting_link} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-10 items-center rounded-xl bg-teal-600 px-3 text-sm font-semibold text-white hover:bg-teal-700">Join session</a> : null}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><CalendarDays className="h-3.5 w-3.5" />{formatEventDate(event.starts_at)}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><Clock3 className="h-3.5 w-3.5" />{formatEventTime(event.starts_at)}</span>
+          {venueOrLink ? venueIsUrl
+            ? <a href={venueOrLink} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full break-all items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#11592E]"><Video className="h-3.5 w-3.5" />{venueOrLink}</a>
+            : <span className="inline-flex items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs"><MapPin className="h-3.5 w-3.5" />{venueOrLink}</span>
+            : null}
+        </div>
         {event.message ? <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300 break-anywhere">{event.message}</p> : null}
       </div>
     </Card>

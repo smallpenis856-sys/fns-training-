@@ -34,6 +34,27 @@ export function formatTime(iso?: string | null): string {
   }).format(new Date(iso));
 }
 
+export function formatEventDate(iso?: string | null): string {
+  if (!iso) return '—';
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: TZ,
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(iso));
+}
+
+export function formatEventTime(iso?: string | null): string {
+  if (!iso) return '';
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: TZ,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).format(new Date(iso));
+}
+
 /** YYYY-MM-DD in Asia/Karachi (for date inputs). */
 export function pktDateInput(iso: string): string {
   return new Intl.DateTimeFormat('en-CA', {

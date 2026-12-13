@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, BadgeCheck, LogOut, Menu, X, ClipboardList, CalendarDays, BarChart3, ChevronDown } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { apiGet } from '../lib/api';
+import { apiGet, apiSend } from '../lib/api';
 import { useScrollLock } from '../lib/useScrollLock';
 import { useNow } from '../lib/useNow';
 import { isOverdue, taskStatus } from '../lib/taskStatus';
@@ -62,22 +62,44 @@ export default function TraineeDashboard() {
 
   const notices: Notice[] = useMemo(() => {
     if (!data) return [];
+    const readIds = new Set(data.notification_reads || []);
     const list: Notice[] = [];
     data.tasks.forEach((task) => {
       const status = taskStatus(task);
       if (status === 'approved' || status === 'submitted') return;
+      const notificationId = `task:${task.id}`;
+      if (readIds.has(notificationId)) return;
       if (isOverdue(task, now)) {
-        list.push({ id: `overdue-${task.id}`, title: task.title, kind: 'overdue', detail: 'Overdue — submit as soon as you can' });
+        list.push({ id: notificationId, notificationId, targetType: 'task', targetId: task.id, title: task.title, kind: 'overdue', detail: 'Overdue — submit as soon as you can' });
         return;
       }
       const timer = countdown(task.deadline, now);
-      if (timer.ms < 48 * 3600000) list.push({ id: `due-${task.id}`, title: task.title, kind: 'due', detail: timer.text });
+      if (timer.ms < 48 * 3600000) list.push({ id: notificationId, notificationId, targetType: 'task', targetId: task.id, title: task.title, kind: 'due', detail: timer.text });
+    });
+    data.events.forEach((event) => {
+      const startsAt = new Date(event.starts_at).getTime();
+      const notificationId = `event:${event.id}`;
+      if (readIds.has(notificationId) || startsAt < now - 7 * 86400000 || startsAt > now + 48 * 3600000) return;
+      list.push({ id: notificationId, notificationId, targetType: 'event', targetId: event.id, title: event.title, kind: startsAt < now ? 'overdue' : 'due', detail: startsAt < now ? 'Event has passed' : `Upcoming · ${new Date(event.starts_at).toLocaleString()}` });
     });
     return list;
   }, [data, now]);
 
   const waHref = whatsappLink(settings?.admin_whatsapp || data?.settings.admin_whatsapp || '', `Hi, I am ${profile?.full_name || ''} (username: ${profile?.username || ''}). I need help with: `);
   const go = (path: string) => { navigate(path); setStudentNavOpen(false); setAccountMenuOpen(false); };
+  const openNotice = async (notice: Notice) => {
+    try {
+      await apiSend('/api/dashboard?part=notification-read', 'POST', { notificationId: notice.notificationId });
+      setData((current) => current ? { ...current, notification_reads: [...new Set([...(current.notification_reads || []), notice.notificationId])] } : current);
+    } catch { /* Navigation remains useful if marking read is temporarily unavailable. */ }
+    if (notice.targetType === 'task') {
+      navigate('/trainee/tasks', { state: { targetType: 'task', targetId: notice.targetId } });
+    } else {
+      const event = data?.events.find((item) => item.id === notice.targetId);
+      const filter = event && new Date(event.starts_at).getTime() < now ? 'past' : 'upcoming';
+      navigate('/trainee/events', { state: { targetType: 'event', targetId: notice.targetId, filter } });
+    }
+  };
   const accountActions = <div className="relative border-t border-slate-200 pt-3 dark:border-slate-800">
     {accountMenuOpen ? <div className="absolute bottom-full left-0 z-50 mb-2 w-full rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
       <button type="button" onClick={() => { setAccountMenuOpen(false); setStudentNavOpen(false); setAccountPanel(true); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"><BadgeCheck className="h-5 w-5 shrink-0" />Profile Settings</button>
@@ -92,7 +114,7 @@ export default function TraineeDashboard() {
   return <div className="min-h-screen">
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90"><div className="relative mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
       <button type="button" onClick={() => setStudentNavOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-800 transition hover:bg-gray-200 active:scale-95 lg:hidden dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700" aria-label="Open student navigation"><Menu className="h-5 w-5" strokeWidth={2.25} /></button>
-      <BrandMark className="absolute left-1/2 h-10 w-10 -translate-x-1/2" /><div className="ml-auto"><NotificationBell notices={notices} /></div>
+      <BrandMark className="absolute left-1/2 h-10 w-10 -translate-x-1/2" /><div className="ml-auto"><NotificationBell notices={notices.map((notice) => ({ ...notice, onClick: () => void openNotice(notice) }))} /></div>
     </div></header>
     <div className="lg:flex">
       <aside className="sticky top-[65px] hidden h-[calc(100dvh-65px)] w-64 shrink-0 flex-col border-r border-slate-200 bg-slate-100/80 p-3 dark:border-slate-800 dark:bg-slate-900/80 lg:flex">

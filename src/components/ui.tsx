@@ -70,13 +70,16 @@ export function Card({
   children,
   className = '',
   as: Tag = 'div',
+  id,
 }: {
   children: ReactNode;
   className?: string;
   as?: 'div' | 'section' | 'article';
+  id?: string;
 }) {
   return (
     <Tag
+      id={id}
       className={`rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${className}`}
     >
       {children}

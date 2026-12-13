@@ -17,7 +17,7 @@ async function traineeView(actor, settings) {
     .eq('trainee_id', actor.id);
   const taskIds = (assignments || []).map((a) => a.task_id);
 
-  const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, leaderboard] =
+  const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, { data: notificationReads }, leaderboard] =
     await Promise.all([
       taskIds.length
         ? supabase.from('tasks').select('*').in('id', taskIds).order('deadline')
@@ -29,6 +29,7 @@ async function traineeView(actor, settings) {
         .order('submitted_at', { ascending: false }),
       supabase.from('events').select('*').order('created_at', { ascending: false }),
       supabase.from('attendance').select('event_id,status').eq('trainee_id', actor.id),
+      supabase.from('notification_reads').select('notification_id').eq('trainee_id', actor.id),
       getLeaderboard(),
     ]);
 
@@ -89,6 +90,7 @@ async function traineeView(actor, settings) {
     serverNow: new Date().toISOString(),
     tasks: enrichedTasks,
     events: studentEvents,
+    notification_reads: (notificationReads || []).map((row) => row.notification_id),
     progress,
     leaderboard: leaderboard.map((row) => ({
       rank: row.rank,
@@ -180,9 +182,20 @@ export default async function handler(req, res) {
   if (handleOptions(req, res)) return;
 
   try {
-    if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
     const actor = await getActor(req);
     if (!actor) return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
+    if (req.method === 'POST' && req.query.part === 'notification-read') {
+      if (actor.role !== 'trainee') return res.status(403).json({ error: 'Trainee access required.' });
+      const notificationId = String(req.body?.notificationId || '').trim();
+      if (!/^(task|event):\d+$/.test(notificationId)) return res.status(400).json({ error: 'Invalid notification.' });
+      const { error } = await supabase.from('notification_reads').upsert(
+        { trainee_id: actor.id, notification_id: notificationId },
+        { onConflict: 'trainee_id,notification_id', ignoreDuplicates: true }
+      );
+      if (error) throw error;
+      return res.status(200).json({ ok: true });
+    }
+    if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
     if (req.query.part === 'pending-count') {
       if (actor.role !== 'admin') return res.status(403).json({ error: 'Admin access required.' });

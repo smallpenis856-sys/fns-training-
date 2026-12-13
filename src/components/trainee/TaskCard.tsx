@@ -32,6 +32,7 @@ interface Props {
   now: number;
   variant: 'current' | 'attention' | 'history';
   onChanged: () => void | Promise<void>;
+  highlighted?: boolean;
 }
 
 function SubmissionRow({
@@ -117,7 +118,7 @@ function SubmissionRow({
   );
 }
 
-export function TaskCard({ task, now, variant, onChanged }: Props) {
+export function TaskCard({ task, now, variant, onChanged, highlighted = false }: Props) {
   const toast = useToast();
   const { profile, settings } = useAuth();
   const submitGuard = useRef(false);
@@ -208,7 +209,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
 
   if (submitted) {
     return (
-      <Card className={`overflow-hidden ${alertTone}`}>
+      <Card id={`task-${task.id}`} className={`overflow-hidden ${alertTone} ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
         <div className="p-5">
           <p className="text-sm font-extrabold text-slate-900 dark:text-slate-50">Submitted Assignment</p>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Submitted {formatDateTime(submitted.submitted_at)}</p>
@@ -218,7 +219,7 @@ export function TaskCard({ task, now, variant, onChanged }: Props) {
   }
 
   return (
-    <Card className={`overflow-hidden ${alertTone}`}>
+    <Card id={`task-${task.id}`} className={`overflow-hidden ${alertTone} ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
       <div className="p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
           <div className="min-w-0 flex-1">

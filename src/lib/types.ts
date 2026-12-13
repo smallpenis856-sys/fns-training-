@@ -118,6 +118,7 @@ export interface TraineeDashboardData {
   serverNow: string;
   tasks: Task[];
   events: EventItem[];
+  notification_reads?: string[];
   progress: ProgressSummary;
   leaderboard: LeaderboardRow[];
 }

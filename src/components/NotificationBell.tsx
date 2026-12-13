@@ -6,6 +6,9 @@ export interface Notice {
   title: string;
   kind: 'due' | 'overdue';
   detail: string;
+  targetType: 'task' | 'event';
+  targetId: number;
+  notificationId: string;
   onClick?: () => void;
 }
 

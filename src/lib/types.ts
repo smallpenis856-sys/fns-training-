@@ -9,6 +9,7 @@ export interface Profile {
   roll_number?: string | null;
   batch?: string | null;
   department?: string | null;
+  enrollment_status?: 'active' | 'left' | 'removed';
 }
 
 export interface PublicSettings {
@@ -100,6 +101,7 @@ export interface AttendanceRow {
 export interface LeaderboardRow {
   rank: number;
   full_name: string;
+  enrollment_status?: 'active' | 'left' | 'removed';
   points: number;
   is_me?: boolean;
 }
@@ -169,6 +171,7 @@ export interface AdminTrainee {
   roll_number?: string | null;
   batch?: string | null;
   department?: string | null;
+  enrollment_status?: 'active' | 'left' | 'removed';
   created_at: string;
   is_deleted: boolean;
   stats: { submitted: number; approved: number; rejected: number };

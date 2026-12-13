@@ -129,9 +129,8 @@ export async function recomputeTrainee(traineeId) {
 export async function getLeaderboard() {
   const { data: profiles } = await supabase
     .from('profiles')
-    .select('id,full_name')
-    .eq('role', 'trainee')
-    .eq('is_deleted', false);
+    .select('id,full_name,enrollment_status,is_deleted')
+    .eq('role', 'trainee');
   const { data: ledger } = await supabase.from('points_ledger').select('trainee_id,points');
   const totals = new Map();
   (profiles || []).forEach((p) => totals.set(p.id, 0));
@@ -143,6 +142,7 @@ export async function getLeaderboard() {
   const rows = (profiles || []).map((p) => ({
     trainee_id: p.id,
     full_name: p.full_name,
+    enrollment_status: p.is_deleted ? 'removed' : p.enrollment_status || 'active',
     points: totals.get(p.id) || 0,
   }));
   rows.sort((a, b) => b.points - a.points || a.full_name.localeCompare(b.full_name));

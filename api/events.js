@@ -54,6 +54,7 @@ export default async function handler(req, res) {
         .select('id,full_name,username')
         .eq('role', 'trainee')
         .eq('is_deleted', false)
+        .eq('enrollment_status', 'active')
         .order('full_name');
       return res.status(200).json({
         events: (events || []).map((e) => ({
@@ -130,7 +131,7 @@ export default async function handler(req, res) {
       const recipientIds = Array.isArray(body.recipientIds) ? [...new Set(body.recipientIds.filter((id) => typeof id === 'string' && id))] : [];
       if (recipientIds.length > 1) return res.status(400).json({ error: 'Choose All Trainees or one individual trainee.' });
       if (recipientIds.length) {
-        const { data: recipient } = await supabase.from('profiles').select('id').eq('id', recipientIds[0]).eq('role', 'trainee').eq('is_deleted', false).maybeSingle();
+        const { data: recipient } = await supabase.from('profiles').select('id').eq('id', recipientIds[0]).eq('role', 'trainee').eq('is_deleted', false).eq('enrollment_status', 'active').maybeSingle();
         if (!recipient) return res.status(400).json({ error: 'The selected trainee is unavailable.' });
       }
       if (!title) return res.status(400).json({ error: 'Please give the event a title.' });
@@ -144,21 +145,21 @@ export default async function handler(req, res) {
         if (imageError || !image || !image.type?.startsWith('image/')) return res.status(400).json({ error: 'Event picture upload is missing or invalid.' });
       }
 
+      const { data: activeRecipients } = await supabase
+        .from('profiles')
+        .select('id,full_name,real_email')
+        .eq('role', 'trainee')
+        .eq('is_deleted', false)
+        .eq('enrollment_status', 'active');
+      const targetIds = recipientIds.length ? recipientIds : (activeRecipients || []).map((trainee) => trainee.id);
       const { data: event, error } = await supabase
         .from('events')
-        .insert({ type, title, starts_at: startsAt, message, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: recipientIds.length ? recipientIds : null })
+        .insert({ type, title, starts_at: startsAt, message, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds })
         .select()
         .single();
       if (error) throw error;
 
-      const { data: trainees } = await supabase
-        .from('profiles')
-        .select('id,full_name,real_email')
-        .eq('role', 'trainee')
-        .eq('is_deleted', false);
-      const recipients = Array.isArray(event.recipient_ids) && event.recipient_ids.length
-        ? (trainees || []).filter((trainee) => event.recipient_ids.includes(trainee.id))
-        : trainees || [];
+      const recipients = (activeRecipients || []).filter((trainee) => event.recipient_ids?.includes(trainee.id));
       for (const t of recipients) {
         if (!t.real_email) continue;
         await sendEmail({

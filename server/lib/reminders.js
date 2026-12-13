@@ -84,7 +84,9 @@ export async function runReminderSweep({ force = false } = {}) {
   const { data: profiles } = await supabase
     .from('profiles')
     .select('id,full_name,real_email,is_deleted,role')
-    .eq('role', 'trainee');
+    .eq('role', 'trainee')
+    .eq('is_deleted', false)
+    .eq('enrollment_status', 'active');
 
   const profileById = new Map((profiles || []).map((p) => [p.id, p]));
   const subsByKey = new Map();

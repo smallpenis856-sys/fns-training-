@@ -76,7 +76,7 @@ export default async function handler(req, res) {
       const q = String(req.query.q || '').trim();
       let query = supabase
         .from('profiles')
-        .select('id,full_name,username,real_email,roll_number,batch,department,created_at,is_deleted')
+        .select('id,full_name,username,real_email,roll_number,batch,department,enrollment_status,created_at,is_deleted')
         .eq('role', 'trainee');
       if (req.query.include_removed !== 'true') query = query.eq('is_deleted', false);
       query = query.order('full_name', { ascending: true });
@@ -201,6 +201,14 @@ export default async function handler(req, res) {
       const body = req.body || {};
       const id = body.id;
       if (!id) return res.status(400).json({ error: 'Missing trainee id.' });
+      if (body.enrollment_status !== undefined) {
+        if (!['active', 'left', 'removed'].includes(body.enrollment_status)) return res.status(400).json({ error: 'Invalid trainee status.' });
+        const { data: profile } = await supabase.from('profiles').select('id,role').eq('id', id).maybeSingle();
+        if (!profile || profile.role !== 'trainee') return res.status(404).json({ error: 'Trainee not found.' });
+        const { error } = await supabase.from('profiles').update({ enrollment_status: body.enrollment_status, updated_at: new Date().toISOString() }).eq('id', id);
+        if (error) throw error;
+        return res.status(200).json({ ok: true });
+      }
       const { data: existing } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle();
       if (!existing || existing.role !== 'trainee' || existing.is_deleted) {
         return res.status(404).json({ error: 'Trainee not found.' });

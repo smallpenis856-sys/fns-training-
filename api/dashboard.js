@@ -95,6 +95,7 @@ async function traineeView(actor, settings) {
     leaderboard: leaderboard.map((row) => ({
       rank: row.rank,
       full_name: row.full_name,
+      enrollment_status: row.enrollment_status,
       points: row.points,
       is_me: row.trainee_id === actor.id,
     })),

@@ -349,7 +349,7 @@ export default function Tasks() {
         apiGet<AdminTrainee[]>('/api/trainees'),
       ]);
       setTasks(taskRes.tasks);
-      setTrainees(traineeRes);
+      setTrainees(traineeRes.filter((trainee) => (trainee.enrollment_status || 'active') === 'active' && !trainee.is_deleted));
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not load tasks.', 'error');
     } finally {

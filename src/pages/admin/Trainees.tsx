@@ -505,7 +505,7 @@ export default function Trainees() {
   const lastVisible = Math.min(currentPage * pageSize, filteredTrainees.length);
   const pageStart = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
   const pageNumbers = Array.from({ length: Math.min(5, pageCount) }, (_, index) => pageStart + index);
-  const needingFollowUp = useMemo(() => trainees.filter((trainee) => !trainee.is_deleted && trainee.stats.approved + trainee.stats.submitted + trainee.stats.rejected === 0), [trainees]);
+  const needingFollowUp = useMemo(() => trainees.filter((trainee) => !trainee.is_deleted && (trainee.enrollment_status || 'active') === 'active' && trainee.stats.approved + trainee.stats.submitted + trainee.stats.rejected === 0), [trainees]);
 
   const summary = useMemo(() => {
     const active = trainees.filter((trainee) => !trainee.is_deleted);
@@ -521,6 +521,16 @@ export default function Trainees() {
       removed: trainees.length - active.length,
     };
   }, [trainees]);
+
+  const changeStatus = async (trainee: AdminTrainee, enrollment_status: 'active' | 'left' | 'removed') => {
+    try {
+      await apiSend('/api/trainees', 'PUT', { id: trainee.id, enrollment_status });
+      toast.push(`${trainee.full_name} marked ${enrollment_status}.`, 'success');
+      await load();
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not update trainee status.', 'error');
+    }
+  };
 
   const remove = async () => {
     if (!deleting) return;
@@ -677,13 +687,9 @@ export default function Trainees() {
                         <p className="text-xs text-slate-500">{trainee.stats.submitted} awaiting · {trainee.stats.rejected} returned</p>
                       </td>
                       <td className="px-4 py-3">
-                        {trainee.is_deleted ? (
-                          <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">Removed</span>
-                        ) : trainee.stats.approved + trainee.stats.submitted + trainee.stats.rejected === 0 ? (
-                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 dark:bg-amber-950 dark:text-amber-300">Inactive</span>
-                        ) : (
-                          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Active</span>
-                        )}
+                        <select aria-label={`Enrollment status for ${trainee.full_name}`} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" value={trainee.enrollment_status || (trainee.is_deleted ? 'removed' : 'active')} onChange={(event) => void changeStatus(trainee, event.target.value as 'active' | 'left' | 'removed')}>
+                          <option value="active">Active</option><option value="left">Left</option><option value="removed">Removed</option>
+                        </select>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500 dark:text-slate-400">{formatDateTime(trainee.created_at)}</td>
                       <td className="px-4 py-3">

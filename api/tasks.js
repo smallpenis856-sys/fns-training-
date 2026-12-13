@@ -21,7 +21,8 @@ async function activeTrainees() {
     .from('profiles')
     .select('id,full_name,real_email')
     .eq('role', 'trainee')
-    .eq('is_deleted', false);
+    .eq('is_deleted', false)
+    .eq('enrollment_status', 'active');
   return data || [];
 }
 
@@ -247,11 +248,15 @@ export default async function handler(req, res) {
         }))
       );
 
+      const eligibleTrainees = await activeTrainees();
       let traineeIds = [];
       if (body.assignTo === 'individual') {
-        traineeIds = (body.traineeIds || []).filter(Boolean);
+        const requested = [...new Set((body.traineeIds || []).filter(Boolean))];
+        const eligibleIds = new Set(eligibleTrainees.map((trainee) => trainee.id));
+        if (requested.some((id) => !eligibleIds.has(id))) return res.status(400).json({ error: 'Only active trainees can be assigned new tasks.' });
+        traineeIds = requested;
       } else {
-        traineeIds = (await activeTrainees()).map((t) => t.id);
+        traineeIds = eligibleTrainees.map((t) => t.id);
       }
       if (traineeIds.length === 0) {
         return res.status(400).json({ error: 'Please select at least one trainee.' });
@@ -323,7 +328,8 @@ export default async function handler(req, res) {
           .select('trainee_id')
           .eq('task_id', id);
         const have = new Set((current || []).map((a) => a.trainee_id));
-        const fresh = body.addTraineeIds.filter((t) => !have.has(t));
+        const eligibleIds = new Set((await activeTrainees()).map((trainee) => trainee.id));
+        const fresh = body.addTraineeIds.filter((t) => !have.has(t) && eligibleIds.has(t));
         if (fresh.length > 0) {
           await supabase
             .from('task_assignments')
@@ -340,7 +346,7 @@ export default async function handler(req, res) {
           .eq('task_id', id);
         const ids = (assignments || []).map((a) => a.trainee_id);
         const { data: profiles } = ids.length
-          ? await supabase.from('profiles').select('id,full_name,real_email').in('id', ids)
+          ? await supabase.from('profiles').select('id,full_name,real_email').in('id', ids).eq('is_deleted', false).eq('enrollment_status', 'active')
           : { data: [] };
         const { data: task } = await supabase.from('tasks').select('*').eq('id', id).maybeSingle();
         for (const p of profiles || []) {

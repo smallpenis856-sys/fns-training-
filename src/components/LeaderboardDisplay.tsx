@@ -59,7 +59,7 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                       {initials(row.full_name)}
                     </div>
                     <p className="mt-2 w-full truncate text-center text-xs font-semibold sm:text-sm">
-                      {row.full_name}
+                      {row.full_name}{row.enrollment_status && row.enrollment_status !== 'active' ? <span className="font-normal text-gray-500"> · {row.enrollment_status === 'left' ? 'Left' : 'Removed'}</span> : null}
                     </p>
                     <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">{row.points} points</p>
                     <div
@@ -98,7 +98,7 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">
-                          {row.full_name}{row.is_me ? <span className="ml-1 text-teal-700 dark:text-teal-300">(you)</span> : null}
+                          {row.full_name}{row.enrollment_status && row.enrollment_status !== 'active' ? <span className="font-normal text-gray-500"> · {row.enrollment_status === 'left' ? 'Left' : 'Removed'}</span> : null}{row.is_me ? <span className="ml-1 text-teal-700 dark:text-teal-300">(you)</span> : null}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">{row.points} points</p>
                       </div>

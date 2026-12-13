@@ -127,6 +127,12 @@ export default async function handler(req, res) {
       const message = String(body.message || '').trim();
       const startsAt = body.startsAt ? new Date(body.startsAt).toISOString() : null;
       const imageUrl = String(body.imageUrl || '').trim();
+      const recipientIds = Array.isArray(body.recipientIds) ? [...new Set(body.recipientIds.filter((id) => typeof id === 'string' && id))] : [];
+      if (recipientIds.length > 1) return res.status(400).json({ error: 'Choose All Trainees or one individual trainee.' });
+      if (recipientIds.length) {
+        const { data: recipient } = await supabase.from('profiles').select('id').eq('id', recipientIds[0]).eq('role', 'trainee').eq('is_deleted', false).maybeSingle();
+        if (!recipient) return res.status(400).json({ error: 'The selected trainee is unavailable.' });
+      }
       if (!title) return res.status(400).json({ error: 'Please give the event a title.' });
       if (!startsAt) return res.status(400).json({ error: 'Please choose the date and time.' });
       if (type === 'professional_visit' && !imageUrl) return res.status(400).json({ error: 'An event picture is required.' });
@@ -140,7 +146,7 @@ export default async function handler(req, res) {
 
       const { data: event, error } = await supabase
         .from('events')
-        .insert({ type, title, starts_at: startsAt, message, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: Array.isArray(body.recipientIds) && body.recipientIds.length ? body.recipientIds : null })
+        .insert({ type, title, starts_at: startsAt, message, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: recipientIds.length ? recipientIds : null })
         .select()
         .single();
       if (error) throw error;

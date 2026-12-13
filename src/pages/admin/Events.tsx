@@ -175,7 +175,8 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
   const [location, setLocation] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [imagePreviewUrl, setImagePreviewUrl] = useState('');
-  const [recipientIds, setRecipientIds] = useState<string[]>([]);
+  const [assignTo, setAssignTo] = useState<'all' | 'individual'>('all');
+  const [selectedRecipientId, setSelectedRecipientId] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -201,6 +202,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     if (pageType !== 'announcement' && !when) next.when = 'Please choose the date and time.';
     if (!message.trim()) next.message = 'Please enter a description.';
     if (type === 'professional_visit' && !imageUrl) next.image = 'Please upload an event picture.';
+    if (assignTo === 'individual' && !selectedRecipientId) next.recipients = 'Choose a trainee to receive this post.';
     if (Object.keys(next).length > 0) {
       setErrors(next);
       return;
@@ -214,7 +216,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         message,
         imageUrl,
         location,
-        recipientIds,
+        recipientIds: assignTo === 'individual' ? [selectedRecipientId] : [],
       });
       toast.push('Post created and recipients emailed.', 'success');
       setCreateOpen(false);
@@ -224,7 +226,8 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
       setLocation('');
       setImageUrl('');
       setImagePreviewUrl('');
-      setRecipientIds([]);
+      setAssignTo('all');
+      setSelectedRecipientId('');
       setErrors({});
       await load();
     } catch (err) {
@@ -277,11 +280,13 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
           {pageEvents.map((event) => {
             const present = (event.attendance || []).filter((a) => a.status === 'present').length;
             const venueOrLink = event.meeting_link || event.location || event.venue || '';
+            const individualRecipient = event.recipient_ids?.length === 1 ? trainees.find((trainee) => trainee.id === event.recipient_ids?.[0]) : null;
             const venueIsUrl = /^https?:\/\//i.test(venueOrLink);
             return (
               <Card key={event.id} className="p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                   <div className="min-w-0 flex-1">
+                    {individualRecipient ? <span className="mb-2 inline-flex rounded-full border border-orange-200 bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">{individualRecipient.full_name}</span> : null}
                     <div className="flex flex-wrap items-center gap-2">
                       <span aria-hidden="true">{eventTypeEmoji(event.type)}</span>
                       <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -394,18 +399,23 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
             }} />
             {imagePreviewUrl ? <img src={imagePreviewUrl} alt="Attachment preview" className="mt-2 max-h-40 rounded-xl object-cover" /> : null}
           </Field>
-          <Field label="Send To">
-            <div className="max-h-40 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-              {trainees.map((trainee) => {
-                const selected = recipientIds.length === 0 || recipientIds.includes(trainee.id);
-                return <label key={trainee.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected} onChange={(event) => {
-                  const current = recipientIds.length === 0 ? trainees.map((item) => item.id) : recipientIds;
-                  const next = event.target.checked ? [...current, trainee.id] : current.filter((id) => id !== trainee.id);
-                  setRecipientIds(next.length === trainees.length ? [] : next);
-                }} />{trainee.full_name}</label>;
-              })}
+          <div>
+            <p className="mb-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">Send to <span className="text-rose-500">*</span></p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button type="button" onClick={() => setAssignTo('all')} className={`rounded-xl border p-3 text-left text-sm font-semibold ${assignTo === 'all' ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/40' : 'border-slate-200 dark:border-slate-700'}`}>
+                Send to All<span className="mt-0.5 block text-xs font-normal text-slate-500">{trainees.length} current trainee(s)</span>
+              </button>
+              <button type="button" onClick={() => setAssignTo('individual')} className={`rounded-xl border p-3 text-left text-sm font-semibold ${assignTo === 'individual' ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/40' : 'border-slate-200 dark:border-slate-700'}`}>
+                Send to Individual<span className="mt-0.5 block text-xs font-normal text-slate-500">Choose a specific trainee</span>
+              </button>
             </div>
-          </Field>
+            {assignTo === 'individual' ? <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-800">
+              {trainees.map((trainee) => <label key={trainee.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
+                <input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-teal-600" checked={selectedRecipientId === trainee.id} onChange={() => setSelectedRecipientId(selectedRecipientId === trainee.id ? '' : trainee.id)} />{trainee.full_name}
+              </label>)}
+            </div> : null}
+            {errors.recipients ? <p className="mt-1.5 text-sm font-medium text-rose-600">{errors.recipients}</p> : null}
+          </div>
         </div>
       </Modal>
 

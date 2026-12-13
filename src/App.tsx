@@ -72,7 +72,10 @@ export default function App() {
               <Route path="trainees" element={<Trainees />} />
               <Route path="review" element={<ReviewQueue />} />
               <Route path="review/:submissionId" element={<ReviewDetail />} />
-              <Route path="events" element={<Events />} />
+              <Route path="events" element={<Events pageType="event" />} />
+              <Route path="sessions" element={<Events pageType="session" />} />
+              <Route path="speeches" element={<Events pageType="speech" />} />
+              <Route path="announcements" element={<Events pageType="announcement" />} />
               <Route path="progress" element={<Progress />} />
               <Route path="leaderboard" element={<Leaderboard />} />
               <Route path="activity" element={<Activity />} />

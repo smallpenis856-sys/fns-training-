@@ -29,13 +29,19 @@ interface TraineeOption {
   username: string;
 }
 
-const TYPES: { value: EventType; label: string }[] = [
-  { value: 'learning_session', label: 'Learning Session (~30 min)' },
-  { value: 'public_speaking_talk', label: 'Public Speaking Talk (30-60 min)' },
-  { value: 'professional_visit', label: 'Professional Visit' },
-  { value: 'workshop_other', label: 'Workshop / Other Session' },
-  { value: 'announcement', label: 'Announcement (no attendance)' },
-];
+type EventPageType = 'event' | 'session' | 'speech' | 'announcement';
+const PAGE_CONFIG: Record<EventPageType, { type: EventType; title: string; newLabel: string; titleLabel: string }> = {
+  event: { type: 'professional_visit', title: 'Events', newLabel: 'New Event', titleLabel: 'Event Title' },
+  session: { type: 'learning_session', title: 'Learning Sessions', newLabel: 'New Session', titleLabel: 'Session Title' },
+  speech: { type: 'public_speaking_talk', title: 'Speeches / Public Speaking', newLabel: 'New Speech / Talk', titleLabel: 'Speech / Talk Title' },
+  announcement: { type: 'announcement', title: 'Announcements', newLabel: 'New Announcement', titleLabel: 'Announcement Title' },
+};
+const PAGE_TYPES: Record<EventPageType, EventType[]> = {
+  event: ['professional_visit'],
+  session: ['learning_session', 'workshop_other'],
+  speech: ['public_speaking_talk'],
+  announcement: ['announcement'],
+};
 
 function AttendanceModal({
   event,
@@ -151,7 +157,7 @@ function AttendanceModal({
   );
 }
 
-export default function Events() {
+export default function Events({ pageType = 'event' }: { pageType?: EventPageType }) {
   const toast = useToast();
   const [events, setEvents] = useState<EventItem[]>([]);
   const [trainees, setTrainees] = useState<TraineeOption[]>([]);
@@ -161,7 +167,8 @@ export default function Events() {
   const [deleting, setDeleting] = useState<EventItem | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [type, setType] = useState<EventType>('learning_session');
+  const { type, title: pageTitle, newLabel, titleLabel } = PAGE_CONFIG[pageType];
+  const [topicSpeaker, setTopicSpeaker] = useState('');
   const [title, setTitle] = useState('');
   const [when, setWhen] = useState('');
   const [message, setMessage] = useState('');
@@ -191,8 +198,9 @@ export default function Events() {
   const create = async () => {
     const next: Record<string, string> = {};
     if (!title.trim()) next.title = 'Please enter a title.';
-    if (!when) next.when = 'Please choose the date and time.';
+    if (pageType !== 'announcement' && !when) next.when = 'Please choose the date and time.';
     if (!message.trim()) next.message = 'Please enter a description.';
+    if (pageType === 'speech' && !topicSpeaker.trim()) next.topicSpeaker = 'Please enter the topic or speaker.';
     if (type === 'professional_visit' && !imageUrl) next.image = 'Please upload an event picture.';
     if (Object.keys(next).length > 0) {
       setErrors(next);
@@ -203,8 +211,8 @@ export default function Events() {
       await apiSend('/api/events', 'POST', {
         type,
         title,
-        startsAt: pktInputToIso(when),
-        message,
+        startsAt: when ? pktInputToIso(when) : new Date().toISOString(),
+        message: pageType === 'speech' ? `Topic / Speaker: ${topicSpeaker.trim()}\n\n${message}` : message,
         imageUrl,
         location,
         recipientIds,
@@ -214,6 +222,7 @@ export default function Events() {
       setTitle('');
       setWhen('');
       setMessage('');
+      setTopicSpeaker('');
       setLocation('');
       setImageUrl('');
       setImagePreviewUrl('');
@@ -242,30 +251,32 @@ export default function Events() {
     }
   };
 
+  const pageEvents = events.filter((event) => PAGE_TYPES[pageType].includes(event.type));
+
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Events & attendance"
+        title={pageTitle}
         action={
           <Button icon={<Plus className="h-5 w-5" />} onClick={() => setCreateOpen(true)}>
-            New event
+            {newLabel}
           </Button>
         }
       />
 
       {loading ? (
         <Skeleton className="h-64" />
-      ) : events.length === 0 ? (
+      ) : pageEvents.length === 0 ? (
         <Card>
           <EmptyState
             icon={<CalendarDays className="h-7 w-7" />}
-            title="No events yet"
-            description="Create a learning session, talk, visit or announcement."
+            title={`No ${pageTitle.toLowerCase()} yet`}
+            description={`Create a new ${pageTitle.toLowerCase()} post.`}
           />
         </Card>
       ) : (
         <div className="space-y-3">
-          {events.map((event) => {
+          {pageEvents.map((event) => {
             const present = (event.attendance || []).filter((a) => a.status === 'present').length;
             return (
               <Card key={event.id} className="p-4">
@@ -295,7 +306,7 @@ export default function Events() {
                     ) : null}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {event.type !== 'announcement' ? (
+                    {pageType === 'event' && event.type !== 'announcement' ? (
                       <Button
                         size="sm"
                         variant="secondary"
@@ -324,7 +335,7 @@ export default function Events() {
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title={type === 'professional_visit' ? 'New Event' : type === 'announcement' ? 'New Announcement' : 'New Session'}
+        title={newLabel}
         footer={
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" onClick={() => setCreateOpen(false)} disabled={busy}>
@@ -337,10 +348,7 @@ export default function Events() {
         }
       >
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {TYPES.map((item) => <button key={item.value} type="button" onClick={() => setType(item.value)} className={`rounded-xl border px-3 py-2 text-sm font-semibold ${type === item.value ? 'border-teal-600 bg-teal-50 text-teal-800 dark:bg-teal-950/40 dark:text-teal-200' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}>{item.value === 'professional_visit' ? 'New Event' : item.value === 'announcement' ? 'New Announcement' : item.value === 'learning_session' ? 'New Session' : item.label}</button>)}
-          </div>
-          <Field label="Title" required error={errors.title}>
+          <Field label={titleLabel} required error={errors.title}>
             <input
               className={inputClass}
               value={title}
@@ -348,13 +356,15 @@ export default function Events() {
               placeholder="e.g. How to present your work"
             />
           </Field>
-          <Field label="Event Date" required error={errors.when}>
-            <input type="date" className={inputClass} value={when.split('T')[0] || ''} onChange={(event) => setWhen(`${event.target.value}T${when.split('T')[1] || '09:00'}`)} />
-          </Field>
-          <Field label="Event Time" required>
-            <input type="time" className={inputClass} value={when.split('T')[1] || ''} onChange={(event) => setWhen(`${when.split('T')[0] || ''}T${event.target.value}`)} />
-          </Field>
-          <Field label={type === 'professional_visit' ? 'Event Picture / Image' : 'Cover Image (optional)'} required={type === 'professional_visit'} error={errors.image}>
+          {pageType !== 'announcement' ? <>
+            <Field label="Date" required error={errors.when}>
+              <input type="date" className={inputClass} value={when.split('T')[0] || ''} onChange={(event) => setWhen(`${event.target.value}T${when.split('T')[1] || '09:00'}`)} />
+            </Field>
+            <Field label="Time" required>
+              <input type="time" className={inputClass} value={when.split('T')[1] || ''} onChange={(event) => setWhen(`${when.split('T')[0] || ''}T${event.target.value}`)} />
+            </Field>
+          </> : null}
+          {pageType !== 'speech' ? <Field label={pageType === 'event' ? 'Event Picture' : 'Optional Image / Attachment'} required={pageType === 'event'} error={errors.image}>
             <input type="file" accept="image/*" className={inputClass} disabled={uploadingImage} onChange={async (event) => {
               const file = event.target.files?.[0]; if (!file) return;
               if (!file.type.startsWith('image/')) { setErrors((prev) => ({ ...prev, image: 'Choose a valid image.' })); return; }
@@ -364,11 +374,14 @@ export default function Events() {
               finally { setUploadingImage(false); }
             }} />
             {imagePreviewUrl ? <img src={imagePreviewUrl} alt="Event preview" className="mt-2 max-h-40 rounded-xl object-cover" /> : null}
-          </Field>
-          {type !== 'announcement' ? <Field label={type === 'professional_visit' ? 'Link / Location' : 'Link / Location'}>
+          </Field> : null}
+          {pageType === 'speech' ? <Field label="Topic / Speaker" required error={errors.topicSpeaker}>
+            <input className={inputClass} value={topicSpeaker} onChange={(event) => setTopicSpeaker(event.target.value)} />
+          </Field> : null}
+          {pageType !== 'announcement' ? <Field label={pageType === 'session' ? 'Meeting Link / Location' : pageType === 'speech' ? 'Link / Venue' : 'Link / Venue'}>
             <input className={inputClass} value={location} onChange={(event) => setLocation(event.target.value)} />
           </Field> : null}
-          <Field label="Description / Message" required error={errors.message}>
+          <Field label={pageType === 'announcement' ? 'Message / Description' : 'Description'} required error={errors.message}>
             <textarea
               className={`${inputClass} min-h-24`}
               value={message}

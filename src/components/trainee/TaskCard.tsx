@@ -15,7 +15,7 @@ import {
   Timer,
 } from 'lucide-react';
 import type { Submission, Task, TaskFile } from '../../lib/types';
-import { countdown, formatBytes, formatDateTime } from '../../lib/format';
+import { countdown, formatBytes, formatDate } from '../../lib/format';
 import { isOverdue, latestSubmission, taskStatus } from '../../lib/taskStatus';
 import { apiGet, apiSend } from '../../lib/api';
 import { uploadSubmissionFile } from '../../lib/upload';
@@ -64,7 +64,7 @@ function SubmissionRow({
     <li className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-          Last updated {formatDateTime(submission.reviewed_at || submission.submitted_at)}
+          Last updated {formatDate(submission.reviewed_at || submission.submitted_at)}
         </span>
         {submission.status === 'approved' ? (
           <StatusChip status="approved" size="sm" />
@@ -92,7 +92,7 @@ function SubmissionRow({
           <li key={file.id} className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <FileText className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate break-anywhere">{file.file_name}</span>
-            <span className="ml-auto shrink-0">{formatDateTime(file.uploaded_at)}</span>
+            <span className="ml-auto shrink-0">{formatDate(file.uploaded_at)}</span>
           </li>
         ))}
       </ul>
@@ -212,7 +212,7 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
       <Card id={`task-${task.id}`} className={`overflow-hidden ${alertTone} ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
         <div className="p-5">
           <p className="text-sm font-extrabold text-slate-900 dark:text-slate-50">Submitted Assignment</p>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Submitted {formatDateTime(submitted.submitted_at)}</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Submitted {formatDate(submitted.submitted_at)}</p>
         </div>
       </Card>
     );
@@ -234,7 +234,7 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
             <a href={whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with task: ${task.title}`)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:text-emerald-300"><WhatsAppIcon /> Ask about this on WhatsApp</a>
             <p className="mt-1 flex items-start gap-2 text-sm text-slate-500 dark:text-slate-400">
               <Clock className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>Due {formatDateTime(task.deadline)}</span>
+              <span>Due {formatDate(task.deadline)}</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -290,9 +290,11 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
         {expanded ? (
           <div className="mt-4 space-y-5">
             {task.description ? (
-              <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300 break-anywhere">
-                {task.description}
-              </p>
+              <div className="rounded-2xl border border-[#146C38]/40 bg-[#F0FDF4]/60 p-4 dark:bg-emerald-950/20">
+                <p className="whitespace-pre-line break-anywhere text-sm leading-relaxed text-gray-800 dark:text-slate-200">
+                  {task.description}
+                </p>
+              </div>
             ) : null}
 
             <div>

@@ -102,22 +102,17 @@ export interface Countdown {
 }
 
 export function countdown(deadlineIso: string, now: number): Countdown {
-  const ms = new Date(deadlineIso).getTime() - now;
-  const abs = Math.abs(ms);
-  const days = Math.floor(abs / 86400000);
-  const hours = Math.floor((abs % 86400000) / 3600000);
-  const minutes = Math.floor((abs % 3600000) / 60000);
-  let text = '';
-  if (days > 0) text = `${days} day${days === 1 ? '' : 's'} ${hours} hour${hours === 1 ? '' : 's'}`;
-  else if (hours > 0)
-    text = `${hours} hour${hours === 1 ? '' : 's'} ${minutes} min${minutes === 1 ? '' : 's'}`;
-  else text = `${Math.max(minutes, 1)} minute${minutes === 1 ? '' : 's'}`;
-  return {
-    overdue: ms < 0,
-    text: ms < 0 ? `Overdue by ${text}` : `${text} left`,
-    ms,
-    urgent: ms >= 0 && ms < 48 * 3600000,
+  const deadline = new Date(deadlineIso);
+  const ms = deadline.getTime() - now;
+  const dayKey = (date: Date) => {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    return Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day));
   };
+  const daysRemaining = Math.max(0, Math.round((dayKey(deadline) - dayKey(new Date(now))) / 86400000));
+  const overdue = ms < 0;
+  const text = overdue ? 'Overdue' : daysRemaining === 0 ? 'Due today' : `${daysRemaining} day${daysRemaining === 1 ? '' : 's'} left`;
+  return { overdue, text, ms, urgent: ms >= 0 && ms < 48 * 3600000 };
 }
 
 export function eventTypeLabel(type: string): string {

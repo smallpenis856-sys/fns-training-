@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, ListChecks, FileText, Users } from 'lucide-react';
+import { Plus, Pencil, Trash2, ListChecks, FileText, Users, CalendarDays } from 'lucide-react';
 import { apiGet, apiSend } from '../../lib/api';
-import { formatDateTime, formatBytes, pktDateInput } from '../../lib/format';
+import { formatDate, formatBytes, pktDateInput } from '../../lib/format';
 import { uploadTaskFile } from '../../lib/upload';
 import type { UploadedFile } from '../../lib/upload';
 import type { AdminTrainee, Task, TaskFile } from '../../lib/types';
@@ -412,16 +412,22 @@ export default function Tasks() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {tasks.map((task) => (
+          {tasks.map((task) => {
+            const assignee = task.assigned_ids?.length === 1
+              ? trainees.find((trainee) => trainee.id === task.assigned_ids?.[0])
+              : null;
+            return (
             <Card key={task.id} className="p-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                 <div className="min-w-0 flex-1">
+                  {assignee ? <span className="mb-2 inline-flex rounded-full border border-orange-200 bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">{assignee.full_name}</span> : null}
                   <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
                     {task.title}
                   </h2>
-                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Deadline {formatDateTime(task.deadline)}
-                  </p>
+                  <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <CalendarDays className="h-3.5 w-3.5" />
+                    Deadline · {formatDate(task.deadline)}
+                  </span>
                   {task.description ? (
                     <p className="mt-2 line-clamp-2 text-sm text-slate-600 dark:text-slate-300">
                       {task.description}
@@ -489,7 +495,8 @@ export default function Tasks() {
                 ))}
               </div>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
 

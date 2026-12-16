@@ -5,6 +5,7 @@ import { WhatsAppIcon } from '../WhatsAppIcon';
 import {
   AlertTriangle,
   ChevronDown,
+  Check,
   Clock,
   Download,
   Eye,
@@ -208,20 +209,14 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
 
   if (submitted?.is_historical) {
     return (
-      <Card id={`task-${task.id}`} className={`overflow-hidden border-emerald-300 dark:border-emerald-900/70 ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
-        <div className="space-y-3 p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <h2 className="break-words text-lg font-extrabold leading-snug text-slate-900 dark:text-slate-50 sm:text-xl">{task.title}</h2>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Completed {submitted.historical_label || formatDate(submitted.submitted_at)}</p>
-            </div>
-            <StatusChip status="approved" />
-            {submitted.is_late ? <LateChip size="sm" /> : null}
-            {submitted.grade ? <GradeChip grade={submitted.grade} /> : null}
+      <Card id={`task-${task.id}`} className={`overflow-hidden rounded-2xl border-emerald-300 dark:border-emerald-900/70 ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
+        <div className="space-y-2 p-3.5">
+          <div className="min-w-0">
+            <h2 className="break-words text-base font-bold leading-snug text-gray-900 dark:text-slate-50">{task.title}</h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Completed {submitted.historical_label || formatDate(submitted.submitted_at)}</p>
           </div>
-          {task.description ? <div className="rounded-2xl border border-[#146C38]/50 bg-[#F0FDF4]/60 p-4 dark:bg-emerald-950/20"><p className="whitespace-pre-line break-anywhere text-sm leading-relaxed text-gray-800 dark:text-slate-200">{task.description}</p></div> : null}
-          <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">Awarded points: {submitted.is_historical ? submitted.awarded_points ?? submitted.points_awarded ?? 0 : submitted.points_awarded ?? submitted.awarded_points ?? 0}</p>
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Historical submission · read-only</p>
+          {task.description ? <div className="rounded-xl border border-[#146C38]/50 bg-[#F0FDF4]/60 px-3 py-2 dark:bg-emerald-950/20"><p className="line-clamp-2 whitespace-pre-line break-anywhere text-xs leading-snug text-gray-800 dark:text-slate-200">{task.description}</p></div> : null}
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#146C38] dark:text-emerald-300"><Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />Submitted</span>
         </div>
       </Card>
     );
@@ -229,16 +224,11 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
 
   if (submitted) {
     return (
-      <Card id={`task-${task.id}`} className={`overflow-hidden ${alertTone} ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
-        <div className="space-y-2 p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            {submitted.status === 'approved' ? <StatusChip status="approved" size="sm" /> : <StatusChip status="submitted" size="sm" />}
-            {submitted.is_late ? <LateChip size="sm" /> : null}
-            {submitted.grade ? <GradeChip grade={submitted.grade} /> : null}
-            {submitted.points_is_custom ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">{submitted.points_awarded ?? 0} pts</span> : null}
-          </div>
-          <p className="text-sm font-extrabold text-slate-900 dark:text-slate-50">Submitted Assignment</p>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Submitted {formatDate(submitted.submitted_at)}</p>
+      <Card id={`task-${task.id}`} className={`overflow-hidden rounded-2xl ${alertTone} ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
+        <div className="space-y-2 p-3.5">
+          <p className="text-base font-bold text-gray-900 dark:text-slate-50">Submitted Assignment</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Submitted {formatDate(submitted.submitted_at)}</p>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#146C38] dark:text-emerald-300"><Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />Submitted</span>
         </div>
       </Card>
     );

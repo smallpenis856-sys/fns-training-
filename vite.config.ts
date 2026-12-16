@@ -6,10 +6,13 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig(async ({ mode }) => {
   const plugins = [react(), tailwindcss()];
   try {
-    // @ts-ignore
-    const m = await import('./.vite-source-tags.js');
-    plugins.push(m.sourceTags());
-  } catch {}
+    // This optional plugin is injected only in instrumented workspaces.
+    const optionalPluginPath = './.vite-source-tags.js';
+    const m = await import(/* @vite-ignore */ optionalPluginPath);
+    if (typeof m.sourceTags === 'function') plugins.push(m.sourceTags());
+  } catch {
+    // Standard checkouts do not include the workspace-only plugin.
+  }
 
   const env = loadEnv(mode, process.cwd(), ['VITE_', 'NEXT_PUBLIC_']);
   const processEnvDefines: Record<string, string> = {};

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, BadgeCheck, LogOut, Menu, X, ClipboardList, CalendarDays, BarChart3, ChevronDown, Video } from 'lucide-react';
+import { BadgeCheck, LogOut, Menu, X, ClipboardList, CalendarDays, BarChart3, ChevronDown, Video } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { apiGet, apiSend } from '../lib/api';
@@ -8,7 +8,7 @@ import { useNow } from '../lib/useNow';
 import { isOverdue, taskStatus } from '../lib/taskStatus';
 import { countdown, whatsappLink } from '../lib/format';
 import type { TraineeDashboardData } from '../lib/types';
-import { Button, Card, Modal, Skeleton } from '../components/ui';
+import { Modal } from '../components/ui';
 import { BrandMark } from '../components/BrandMark';
 import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { NotificationBell } from '../components/NotificationBell';

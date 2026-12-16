@@ -19,5 +19,11 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      // Existing app patterns intentionally load data and synchronize forms from effects.
+      'react-hooks/set-state-in-effect': 'warn',
+      // Context modules intentionally export provider components and their matching hooks.
+      'react-refresh/only-export-components': 'off',
+    },
   },
 ])

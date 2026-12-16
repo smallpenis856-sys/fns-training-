@@ -132,7 +132,6 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
 
   const status = taskStatus(task);
   const overdue = isOverdue(task, now);
-  const latest = latestSubmission(task);
   const timer = countdown(task.deadline, now);
   const anyLate = (task.submissions || []).some((s) => s.is_late);
   const reviewed = (task.submissions || []).find((s) => s.reviewed_at);

@@ -7,7 +7,7 @@ import { createClient } from '@supabase/supabase-js';
  */
 const REMEMBER_KEY = 'internship.remember';
 
-function useSessionStore() {
+function getSessionStorage() {
   try {
     return sessionStorage.getItem(REMEMBER_KEY) === '0' ? sessionStorage : localStorage;
   } catch {
@@ -18,14 +18,14 @@ function useSessionStore() {
 const storageAdapter = {
   getItem: (key: string) => {
     try {
-      return useSessionStore().getItem(key);
+      return getSessionStorage().getItem(key);
     } catch {
       return null;
     }
   },
   setItem: (key: string, value: string) => {
     try {
-      useSessionStore().setItem(key, value);
+      getSessionStorage().setItem(key, value);
     } catch {
       /* ignore */
     }

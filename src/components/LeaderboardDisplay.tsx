@@ -71,10 +71,10 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                       }`}
                       aria-hidden="true"
                     >
-                      {initials(row.full_name)}
+                      {row.enrollment_status === 'left' ? <span className="text-[8px] font-extrabold uppercase tracking-tight">Left</span> : initials(row.full_name)}
                     </div>
                     <p className="mt-2 w-full truncate text-center text-xs font-semibold sm:text-sm">
-                      {row.full_name} <EnrollmentLabel status={row.enrollment_status} />
+                      {row.full_name} {row.enrollment_status === 'left' ? null : <EnrollmentLabel status={row.enrollment_status} />}
                     </p>
                     <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">{row.points} points</p>
                     <div
@@ -113,7 +113,7 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">
-                          {row.full_name} <EnrollmentLabel status={row.enrollment_status} />{row.is_me ? <span className="ml-1 text-teal-700 dark:text-teal-300">(you)</span> : null}
+                          {row.full_name} {row.enrollment_status === 'left' ? null : <EnrollmentLabel status={row.enrollment_status} />}{row.is_me ? <span className="ml-1 text-teal-700 dark:text-teal-300">(you)</span> : null}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">{row.points} points</p>
                       </div>
@@ -123,8 +123,8 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                         role="img"
                         aria-label={`${percent}% of the top score`}
                       >
-                        <span className="flex h-full w-full items-center justify-center rounded-full bg-white text-[11px] font-bold text-slate-800 dark:bg-[#171821] dark:text-slate-200">
-                          {percent}%
+                        <span className={`flex h-full w-full items-center justify-center rounded-full bg-white font-bold text-slate-800 dark:bg-[#171821] dark:text-slate-200 ${row.enrollment_status === 'left' ? 'text-[8px] uppercase tracking-tight' : 'text-[11px]'}`}>
+                          {row.enrollment_status === 'left' ? 'Left' : `${percent}%`}
                         </span>
                       </div>
                     </li>

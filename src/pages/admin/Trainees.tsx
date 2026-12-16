@@ -282,6 +282,9 @@ function BulkModal({
           email: row.email || row['e-mail'] || '',
           username: row.username || row.user || '',
           password: row.password || '',
+          roll_number: row.roll_number || row['roll number'] || row.roll_no || row['roll no'] || row['registration number'] || '',
+          batch: row.batch || row.section || row['batch / section'] || row.batch_section || '',
+          department: row.department || '',
         }))
         .filter((row) => row.name || row.username || row.email);
       if (mapped.length === 0) {
@@ -293,6 +296,16 @@ function BulkModal({
     } catch (err) {
       setParseError(err instanceof Error ? err.message : 'Could not read the file.');
     }
+  };
+
+  const downloadTemplate = () => {
+    const csv = 'name,email,username,password,roll_number,batch,department\nAli Khan,ali@example.com,ali,,FNS-024,Batch 2026,Computer Science\n';
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'trainee-import-template.csv';
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   const submit = async () => {
@@ -349,11 +362,14 @@ function BulkModal({
             Upload an Excel or CSV file with these columns:
           </p>
           <p className="mt-1 font-mono text-xs text-slate-600 dark:text-slate-300">
-            name, email, username, password
+            name, email, username, password, roll_number, batch, department
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Blank passwords are generated automatically. Bad rows are reported and skipped.
+            Roll number and batch/section are imported too. Passwords may be blank (they will be generated); invalid rows are skipped.
           </p>
+          <Button className="mt-3" variant="secondary" size="sm" icon={<FileSpreadsheet className="h-4 w-4" />} onClick={downloadTemplate}>
+            Download CSV template
+          </Button>
           <input
             ref={inputRef}
             type="file"
@@ -378,13 +394,16 @@ function BulkModal({
 
         {!result && rows.length > 0 ? (
           <div className="max-h-60 overflow-auto rounded-xl border border-slate-200 dark:border-slate-800">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-800">
                 <tr>
                   <th className="px-3 py-2">Name</th>
                   <th className="px-3 py-2">Email</th>
                   <th className="px-3 py-2">Username</th>
                   <th className="px-3 py-2">Password</th>
+                  <th className="px-3 py-2">Roll number</th>
+                  <th className="px-3 py-2">Batch / section</th>
+                  <th className="px-3 py-2">Department</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -394,6 +413,9 @@ function BulkModal({
                     <td className="px-3 py-2">{row.email || '—'}</td>
                     <td className="px-3 py-2">{row.username || '—'}</td>
                     <td className="px-3 py-2">{row.password || '(generated)'}</td>
+                    <td className="px-3 py-2">{row.roll_number || '—'}</td>
+                    <td className="px-3 py-2">{row.batch || '—'}</td>
+                    <td className="px-3 py-2">{row.department || '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -487,7 +509,9 @@ export default function Trainees() {
         !q ||
         trainee.full_name.toLowerCase().includes(q) ||
         trainee.username.toLowerCase().includes(q) ||
-        trainee.real_email.toLowerCase().includes(q);
+        trainee.real_email.toLowerCase().includes(q) ||
+        (trainee.roll_number || '').toLowerCase().includes(q) ||
+        (trainee.batch || '').toLowerCase().includes(q);
       const activity = trainee.stats.approved + trainee.stats.submitted + trainee.stats.rejected;
       const matchesActivity =
         activityFilter === 'all' ||
@@ -654,11 +678,13 @@ export default function Trainees() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-sm">
+              <table className="w-full min-w-[980px] text-left text-sm">
                 <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
                   <tr>
                     <th className="px-4 py-3">Trainee</th>
                     <th className="px-4 py-3">Email</th>
+                    <th className="px-4 py-3">Roll number</th>
+                    <th className="px-4 py-3">Batch / section</th>
                     <th className="px-4 py-3">Progress</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Joined</th>
@@ -682,6 +708,8 @@ export default function Trainees() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{trainee.real_email || '—'}</td>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{trainee.roll_number || '—'}</td>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{trainee.batch || '—'}</td>
                       <td className="px-4 py-3">
                         <p className="font-semibold text-slate-700 dark:text-slate-200">{trainee.stats.approved} approved</p>
                         <p className="text-xs text-slate-500">{trainee.stats.submitted} awaiting · {trainee.stats.rejected} returned</p>

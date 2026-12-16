@@ -24,7 +24,7 @@ async function traineeView(actor, settings) {
         : Promise.resolve({ data: [] }),
       supabase
         .from('submissions')
-        .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at,is_historical,historical_label,awarded_points')
+        .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
         .eq('trainee_id', actor.id)
         .order('submitted_at', { ascending: false }),
       supabase.from('events').select('*').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
@@ -53,14 +53,14 @@ async function traineeView(actor, settings) {
     description: locked && !historicalSubmission ? null : t.description,
     files: locked ? [] : (files || []).filter((f) => f.task_id === t.id),
     submissions: taskSubs
-      .map(({ id, task_id, status, is_late, grade, submitted_at, reviewed_at, is_historical, historical_label, awarded_points }) => ({
-        id, task_id, status, is_late, grade, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, files: [],
+      .map(({ id, task_id, status, is_late, grade, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom }) => ({
+        id, task_id, status, is_late, grade, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom, files: [],
       })),
     };
   });
 
   const approved = mySubs.filter((s) => s.status === 'approved');
-  const gradeCounts = { A: 0, B: 0, C: 0 };
+  const gradeCounts = { 'A+': 0, A: 0, B: 0, C: 0, D: 0, Pass: 0 };
   approved.forEach((s) => {
     if (gradeCounts[s.grade] !== undefined) gradeCounts[s.grade] += 1;
   });

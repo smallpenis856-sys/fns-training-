@@ -144,12 +144,14 @@ export default async function handler(req, res) {
         if (!admin) return;
         const submissionId = Number(body.submissionId);
         const decision = body.decision === 'approved' ? 'approved' : 'rejected';
-        const grade = decision === 'approved' ? String(body.grade || '').toUpperCase() : null;
+        const rawGrade = decision === 'approved' ? String(body.grade || '').trim() : '';
+        const grade = rawGrade ? rawGrade.toUpperCase() === 'PASS' ? 'Pass' : rawGrade.toUpperCase() : null;
         const feedback = String(body.feedback || '').trim();
+        const pointsAwarded = decision === 'approved' && body.pointsAwarded !== undefined ? Number(body.pointsAwarded) : null;
+        const isLate = decision === 'approved' ? Boolean(body.isLate) : false;
 
-        if (decision === 'approved' && !['A', 'B', 'C'].includes(grade || '')) {
-          return res.status(400).json({ error: 'Please choose a grade (A, B or C) to approve.' });
-        }
+        if (grade && !['A+', 'A', 'B', 'C', 'D', 'Pass'].includes(grade)) return res.status(400).json({ error: 'Choose a valid grade.' });
+        if (pointsAwarded !== null && (!Number.isInteger(pointsAwarded) || pointsAwarded < 0 || pointsAwarded > 1000)) return res.status(400).json({ error: 'Points assigned must be a whole number from 0 to 1000.' });
         if (decision === 'rejected' && !feedback) {
           return res.status(400).json({ error: 'Please write feedback so the trainee knows what to improve.' });
         }
@@ -167,6 +169,8 @@ export default async function handler(req, res) {
           .update({
             status: decision,
             grade,
+            is_late: decision === 'approved' ? isLate : sub.is_late,
+            ...(decision === 'approved' && pointsAwarded !== null ? { points_awarded: pointsAwarded, awarded_points: pointsAwarded, points_is_custom: true } : { points_is_custom: false }),
             feedback,
             reviewed_at: reviewedAt,
             reviewed_by: admin.id,
@@ -333,7 +337,7 @@ async function sendDecisionEmail({ trainee, task, decision, grade, feedback, sub
     to: trainee.real_email,
     subject:
       decision === 'approved'
-        ? `Approved: ${task.title} (Grade ${grade})`
+        ? `Approved: ${task.title}${grade ? ` (Grade ${grade})` : ''}`
         : `Feedback on your submission: ${task.title}`,
     html: decisionEmailHtml({
       traineeName: trainee.full_name.split(' ')[0],

@@ -34,45 +34,38 @@ export async function recomputeTaskPoints(taskId, traineeId) {
     .eq('id', taskId)
     .maybeSingle();
   if (!task) return;
-  const { data: subs } = await supabase
+  const { data: submissions } = await supabase
     .from('submissions')
     .select('*')
     .eq('task_id', taskId)
     .eq('trainee_id', traineeId)
     .eq('status', 'approved');
-  if (subs?.some((submission) => submission.is_historical)) return;
   await supabase
     .from('points_ledger')
     .delete()
     .eq('trainee_id', traineeId)
     .eq('source_type', 'task')
     .eq('task_id', taskId);
-  if (!subs || subs.length === 0) return;
+  if (!submissions?.length) return;
 
-  let best = null;
-  for (const sub of subs) {
-    const calc = pointsForSubmission(sub, task.deadline);
-    const candidate = { sub, ...calc };
-    if (
-      !best ||
-      candidate.points > best.points ||
-      (candidate.points === best.points &&
-        new Date(candidate.sub.submitted_at).getTime() <
-          new Date(best.sub.submitted_at).getTime())
-    ) {
-      best = candidate;
-    }
-  }
-  if (!best) return;
-  await supabase.from('points_ledger').insert({
-    trainee_id: traineeId,
-    source_type: 'task',
-    task_id: taskId,
-    submission_id: best.sub.id,
-    points: best.points,
-    reason: best.reason,
-    updated_at: new Date().toISOString(),
+  const now = new Date().toISOString();
+  const entries = submissions.map((submission) => {
+    const calculated = submission.is_historical
+      ? { points: submission.awarded_points ?? submission.points_awarded ?? 0, reason: 'Historical task points' }
+      : submission.points_is_custom
+      ? { points: submission.points_awarded ?? 0, reason: 'Admin-assigned task points' }
+      : pointsForSubmission(submission, task.deadline);
+    return {
+      trainee_id: traineeId,
+      source_type: 'task',
+      task_id: taskId,
+      submission_id: submission.id,
+      points: calculated.points,
+      reason: calculated.reason,
+      updated_at: now,
+    };
   });
+  await supabase.from('points_ledger').insert(entries);
 }
 
 export async function recomputeEventPoints(eventId, traineeId) {

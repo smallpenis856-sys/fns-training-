@@ -53,6 +53,8 @@ export interface Submission {
   is_historical?: boolean;
   historical_label?: string | null;
   awarded_points?: number;
+  points_awarded?: number;
+  points_is_custom?: boolean;
   files: SubmissionFileMeta[];
 }
 
@@ -63,6 +65,7 @@ export interface Task {
   title: string;
   description: string | null;
   deadline: string;
+  default_points?: number;
   created_at: string;
   files: TaskFile[];
   submissions: Submission[];
@@ -144,7 +147,7 @@ export interface LeaderboardRow {
 export interface ProgressSummary {
   approved_tasks: number;
   late_count: number;
-  grade_counts: { A: number; B: number; C: number };
+  grade_counts: Record<string, number>;
   total_points: number;
   task_points: number;
   attendance_points: number;
@@ -233,12 +236,14 @@ export interface AdminSubmission {
   note: string | null;
   is_late: boolean;
   status: 'submitted' | 'approved' | 'rejected';
-  grade: 'A' | 'B' | 'C' | null;
+  grade: string | null;
+  points_awarded?: number;
+  points_is_custom?: boolean;
   feedback: string | null;
   submitted_at: string;
   reviewed_at: string | null;
   files: HydratedSubmissionFile[];
-  task: { id: number; title: string; deadline: string } | null;
+  task: { id: number; title: string; deadline: string; default_points?: number } | null;
   trainee: { id: string; full_name: string; username: string } | null;
 }
 
@@ -252,6 +257,7 @@ export interface TaskStatusRow {
   submissions: number;
   last_submitted_at: string | null;
   grade: string | null;
+  points_awarded?: number | null;
   latest_submission_id: number | null;
 }
 
@@ -267,7 +273,7 @@ export interface SummaryRow {
   late_count: number;
   rejected_count: number;
   pending_count: number;
-  grade_counts: { A: number; B: number; C: number };
+  grade_counts: Record<string, number>;
   attendance_present: number;
   task_points: number;
   attendance_points: number;

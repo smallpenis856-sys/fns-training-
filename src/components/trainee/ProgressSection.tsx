@@ -49,7 +49,7 @@ export function ProgressSection({ progress, tasks, events }: { progress: Progres
 
     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-3 dark:border-slate-800">
       <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Grades</span>
-      {(['A', 'B', 'C'] as const).map((grade) => <span key={grade} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200"><span className="flex h-5 w-5 items-center justify-center rounded-md bg-slate-100 text-[10px] font-extrabold dark:bg-slate-800">{grade}</span>{progress.grade_counts[grade]}</span>)}
+      {['A+', 'A', 'B', 'C', 'D', 'Pass'].map((grade) => <span key={grade} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200"><span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-slate-100 px-1 text-[10px] font-extrabold dark:bg-slate-800">{grade}</span>{progress.grade_counts[grade] || 0}</span>)}
       <span className="ml-auto text-[10px] font-medium text-slate-500 dark:text-slate-400">Late: {progress.late_count}</span>
     </div>
   </Card>;

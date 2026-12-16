@@ -129,6 +129,7 @@ export default function TaskStatus() {
                   <th className="px-4 py-3">Submissions</th>
                   <th className="px-4 py-3">Last submitted</th>
                   <th className="px-4 py-3">Grade</th>
+                  <th className="px-4 py-3">Points</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -155,6 +156,7 @@ export default function TaskStatus() {
                       {row.last_submitted_at ? formatDateTime(row.last_submitted_at) : '—'}
                     </td>
                     <td className="px-4 py-3">{row.grade ? <GradeChip grade={row.grade} /> : '—'}</td>
+                    <td className="px-4 py-3">{row.points_awarded ?? '—'}</td>
                     <td className="px-4 py-3 text-right">
                       {row.latest_submission_id ? (
                         <Link

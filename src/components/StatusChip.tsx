@@ -64,7 +64,7 @@ export function GradeChip({ grade }: { grade: string | null }) {
       : 'bg-amber-500 text-slate-950';
   return (
     <span
-      className={`inline-flex h-7 w-7 items-center justify-center rounded-lg text-sm font-extrabold ${tone}`}
+      className={`inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-1 text-sm font-extrabold ${tone}`}
     >
       {grade}
     </span>

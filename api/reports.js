@@ -45,7 +45,7 @@ export default async function handler(req, res) {
         (a) => a.trainee_id === p.id && a.status === 'present'
       );
       const approvedTaskIds = new Set(approved.map((s) => s.task_id));
-      const gradeCounts = { A: 0, B: 0, C: 0 };
+      const gradeCounts = { 'A+': 0, A: 0, B: 0, C: 0, D: 0, Pass: 0 };
       approved.forEach((s) => {
         if (gradeCounts[s.grade] !== undefined) gradeCounts[s.grade] += 1;
       });

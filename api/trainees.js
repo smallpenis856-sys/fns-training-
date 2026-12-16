@@ -4,6 +4,7 @@ import supabase from './db-client.js';
 import { applyCors, handleOptions, isValidEmail, isValidUsername, normalizeUsername, randomPassword, authEmailFor } from '../server/lib/util.js';
 import { logActivity, requireAdmin } from '../server/lib/auth.js';
 import { decryptSecret, encryptSecret } from '../server/lib/crypto.js';
+import { recomputeTaskPoints } from '../server/lib/points.js';
 
 async function usernameTaken(username, exceptId = null) {
   const { data } = await supabase
@@ -77,15 +78,20 @@ export default async function handler(req, res) {
         const traineeId = String(req.query.traineeId || '');
         const { data: trainee } = await supabase.from('profiles').select('id,full_name').eq('id', traineeId).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).maybeSingle();
         if (!trainee) return res.status(404).json({ error: 'Trainee not found.' });
-        const [{ data: tasks, error: taskError }, { data: submissions, error: submissionError }] = await Promise.all([
-          supabase.from('tasks').select('id,title,description,deadline,approval_status').eq('approval_status', 'approved').order('deadline', { ascending: false }),
-          supabase.from('submissions').select('id,task_id,status,submitted_at,is_historical,historical_label,awarded_points').eq('trainee_id', traineeId).order('submitted_at', { ascending: false }),
+        const [{ data: tasks, error: taskError }, { data: submissions, error: submissionError }, { data: assignments, error: assignmentError }, { data: ledger, error: ledgerError }] = await Promise.all([
+          supabase.from('tasks').select('id,title,description,deadline,approval_status,default_points').eq('approval_status', 'approved').order('deadline', { ascending: false }),
+          supabase.from('submissions').select('id,task_id,status,submitted_at,reviewed_at,is_late,grade,is_historical,historical_label,awarded_points,points_awarded,points_is_custom').eq('trainee_id', traineeId).order('submitted_at', { ascending: false }),
+          supabase.from('task_assignments').select('task_id').eq('trainee_id', traineeId),
+          supabase.from('points_ledger').select('task_id,points').eq('trainee_id', traineeId).eq('source_type', 'task'),
         ]);
-        if (taskError || submissionError) throw taskError || submissionError;
+        if (taskError || submissionError || assignmentError || ledgerError) throw taskError || submissionError || assignmentError || ledgerError;
         const byTask = new Map((submissions || []).map((submission) => [submission.task_id, submission]));
+        const pointsByTask = new Map();
+        (ledger || []).forEach((row) => pointsByTask.set(row.task_id, (pointsByTask.get(row.task_id) || 0) + (row.points || 0)));
         return res.status(200).json({
           trainee,
           tasks: (tasks || []).map((task) => ({ ...task, submission: byTask.get(task.id) || null })),
+          assigned_tasks: (tasks || []).filter((task) => (assignments || []).some((assignment) => assignment.task_id === task.id)).map((task) => ({ ...task, submission: byTask.get(task.id) || null, task_points: pointsByTask.get(task.id) ?? null })),
           completed_count: (submissions || []).filter((submission) => ['approved', 'graded'].includes(submission.status)).length,
         });
       }
@@ -128,6 +134,47 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       const body = req.body || {};
+
+      if (action === 'task-grade') {
+        const traineeId = String(body.traineeId || '');
+        const taskId = Number(body.taskId);
+        const points = Number(body.pointsAwarded);
+        const isLate = Boolean(body.isLate);
+        const gradeInput = String(body.grade || '').trim();
+        const allowedGrades = ['A+', 'A', 'B', 'C', 'D', 'Pass'];
+        if (!traineeId || !Number.isInteger(taskId) || !Number.isInteger(points) || points < 0 || points > 1000) return res.status(400).json({ error: 'Choose a task and enter whole points from 0 to 1000.' });
+        if (gradeInput && !allowedGrades.includes(gradeInput)) return res.status(400).json({ error: 'Choose a valid grade.' });
+        const [{ data: trainee }, { data: task }, { data: assignment }] = await Promise.all([
+          supabase.from('profiles').select('id,full_name').eq('id', traineeId).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).maybeSingle(),
+          supabase.from('tasks').select('id,title,deadline').eq('id', taskId).eq('approval_status', 'approved').maybeSingle(),
+          supabase.from('task_assignments').select('id').eq('task_id', taskId).eq('trainee_id', traineeId).maybeSingle(),
+        ]);
+        if (!trainee || !task || !assignment) return res.status(404).json({ error: 'The active trainee, approved task, or assignment could not be found.' });
+        const { data: previous, error: previousError } = await supabase.from('submissions').select('id,is_historical').eq('task_id', taskId).eq('trainee_id', traineeId).order('submitted_at', { ascending: false }).limit(1).maybeSingle();
+        if (previousError) throw previousError;
+        const reviewedAt = new Date().toISOString();
+        const values = {
+          task_id: taskId,
+          trainee_id: traineeId,
+          status: 'approved',
+          is_late: isLate,
+          grade: gradeInput || null,
+          points_awarded: points,
+          awarded_points: points,
+          points_is_custom: true,
+          is_historical: Boolean(previous?.is_historical),
+          submitted_at: reviewedAt,
+          reviewed_at: reviewedAt,
+          reviewed_by: admin.id,
+        };
+        const { data: saved, error: saveError } = previous
+          ? await supabase.from('submissions').update(values).eq('id', previous.id).select('id').single()
+          : await supabase.from('submissions').insert(values).select('id').single();
+        if (saveError) throw saveError;
+        await recomputeTaskPoints(taskId, traineeId);
+        await logActivity({ actorId: admin.id, actorName: admin.full_name, action: 'submission_approved', detail: `Approved and graded "${task.title}" for ${trainee.full_name}: ${gradeInput || 'no grade'}, ${points} points${isLate ? ', late' : ''}` });
+        return res.status(200).json({ ok: true, status: 'approved', is_late: isLate, grade: gradeInput || null, points_awarded: points, reviewed_at: reviewedAt });
+      }
 
       if (action === 'past-tasks') {
         const traineeId = String(body.traineeId || '');

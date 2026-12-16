@@ -28,7 +28,9 @@ export default function ReviewDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [decision, setDecision] = useState<'approved' | 'rejected'>('approved');
-  const [grade, setGrade] = useState<'A' | 'B' | 'C'>('A');
+  const [grade, setGrade] = useState('A');
+  const [lateSubmission, setLateSubmission] = useState(false);
+  const [pointsAwarded, setPointsAwarded] = useState('0');
   const [feedback, setFeedback] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<PreviewFile | null>(null);
@@ -43,7 +45,9 @@ export default function ReviewDetail() {
       setSubmission(data.submission);
       setHistory(data.history);
       setDecision(data.submission.status === 'rejected' ? 'rejected' : 'approved');
-      setGrade((data.submission.grade as 'A' | 'B' | 'C') || 'A');
+      setGrade(data.submission.grade || 'A');
+      setLateSubmission(Boolean(data.submission.is_late));
+      setPointsAwarded(String(data.submission.points_is_custom ? data.submission.points_awarded ?? 0 : data.submission.task?.default_points ?? 0));
       setFeedback(data.submission.feedback || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load this submission.');
@@ -68,12 +72,14 @@ export default function ReviewDetail() {
       await apiSend('/api/submissions?action=review', 'POST', {
         submissionId: submission.id,
         decision,
-        grade: decision === 'approved' ? grade : null,
+        grade: decision === 'approved' ? grade || null : null,
+        isLate: decision === 'approved' ? lateSubmission : submission.is_late,
+        pointsAwarded: decision === 'approved' ? Number(pointsAwarded || 0) : null,
         feedback,
       });
       toast.push(
         decision === 'approved'
-          ? `Approved with grade ${grade}. The trainee has been emailed.`
+          ? `Approved${grade ? ` with grade ${grade}` : ''} and awarded ${pointsAwarded} points. The trainee has been emailed.`
           : 'Rejected. The trainee has been emailed your feedback.',
         'success'
       );
@@ -290,27 +296,11 @@ export default function ReviewDetail() {
           </button>
         </div>
 
-        {decision === 'approved' ? (
-          <div className="mt-4">
-            <p className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Grade</p>
-            <div className="flex gap-2">
-              {(['A', 'B', 'C'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setGrade(value)}
-                  className={`flex h-14 w-16 items-center justify-center rounded-2xl border text-lg font-extrabold transition ${
-                    grade === value
-                      ? 'border-teal-600 bg-teal-600 text-white'
-                      : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200'
-                  }`}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
+        {decision === 'approved' ? <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <label className="flex min-h-12 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-amber-500" checked={lateSubmission} onChange={(event) => setLateSubmission(event.target.checked)} />Late Submission</label>
+          <Field label="Grade"><select className={inputClass} value={grade} onChange={(event) => setGrade(event.target.value)}><option value="">None</option>{['A+', 'A', 'B', 'C', 'D', 'Pass'].map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
+          <Field label="Points Assigned"><input type="number" min="0" max="1000" step="1" className={inputClass} value={pointsAwarded} onChange={(event) => setPointsAwarded(event.target.value)} /></Field>
+        </div> : null}
 
         <div className="mt-4">
           <Field

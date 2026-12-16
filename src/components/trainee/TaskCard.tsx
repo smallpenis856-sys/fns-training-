@@ -215,10 +215,12 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
               <h2 className="break-words text-lg font-extrabold leading-snug text-slate-900 dark:text-slate-50 sm:text-xl">{task.title}</h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Completed {submitted.historical_label || formatDate(submitted.submitted_at)}</p>
             </div>
-            <StatusChip status="submitted" />
+            <StatusChip status="approved" />
+            {submitted.is_late ? <LateChip size="sm" /> : null}
+            {submitted.grade ? <GradeChip grade={submitted.grade} /> : null}
           </div>
           {task.description ? <div className="rounded-2xl border border-[#146C38]/50 bg-[#F0FDF4]/60 p-4 dark:bg-emerald-950/20"><p className="whitespace-pre-line break-anywhere text-sm leading-relaxed text-gray-800 dark:text-slate-200">{task.description}</p></div> : null}
-          <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">Awarded points: {submitted.awarded_points ?? 0}</p>
+          <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">Awarded points: {submitted.is_historical ? submitted.awarded_points ?? submitted.points_awarded ?? 0 : submitted.points_awarded ?? submitted.awarded_points ?? 0}</p>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Historical submission · read-only</p>
         </div>
       </Card>
@@ -228,9 +230,15 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
   if (submitted) {
     return (
       <Card id={`task-${task.id}`} className={`overflow-hidden ${alertTone} ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
-        <div className="p-5">
+        <div className="space-y-2 p-5">
+          <div className="flex flex-wrap items-center gap-2">
+            {submitted.status === 'approved' ? <StatusChip status="approved" size="sm" /> : <StatusChip status="submitted" size="sm" />}
+            {submitted.is_late ? <LateChip size="sm" /> : null}
+            {submitted.grade ? <GradeChip grade={submitted.grade} /> : null}
+            {submitted.points_is_custom ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">{submitted.points_awarded ?? 0} pts</span> : null}
+          </div>
           <p className="text-sm font-extrabold text-slate-900 dark:text-slate-50">Submitted Assignment</p>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Submitted {formatDate(submitted.submitted_at)}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Submitted {formatDate(submitted.submitted_at)}</p>
         </div>
       </Card>
     );

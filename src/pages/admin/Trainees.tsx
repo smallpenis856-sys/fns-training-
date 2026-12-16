@@ -251,13 +251,20 @@ interface PastTaskRow {
   title: string;
   description: string | null;
   deadline: string;
-  submission: { status: string; submitted_at: string; historical_label: string | null; awarded_points: number } | null;
+  default_points?: number;
+  task_points?: number | null;
+  submission: { status: string; submitted_at: string; reviewed_at?: string | null; is_late?: boolean; grade?: string | null; is_historical?: boolean; historical_label: string | null; awarded_points: number; points_awarded?: number; points_is_custom?: boolean } | null;
 }
 
 function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee | null; onClose: () => void; onSaved: () => void | Promise<void> }) {
   const { push } = useToast();
   const [tab, setTab] = useState<'existing' | 'quick'>('existing');
   const [tasks, setTasks] = useState<PastTaskRow[]>([]);
+  const [assignedTasks, setAssignedTasks] = useState<PastTaskRow[]>([]);
+  const [gradingTaskId, setGradingTaskId] = useState<number | null>(null);
+  const [gradeLate, setGradeLate] = useState(false);
+  const [gradeValue, setGradeValue] = useState('');
+  const [gradePoints, setGradePoints] = useState('0');
   const [selected, setSelected] = useState<number[]>([]);
   const [completionDate, setCompletionDate] = useState('');
   const [completionLabel, setCompletionLabel] = useState('');
@@ -268,15 +275,40 @@ function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee |
   const [busy, setBusy] = useState(false);
   const traineeId = trainee?.id;
 
-  useEffect(() => {
+  const loadPastTasks = useCallback(async () => {
     if (!traineeId) return;
+    const result = await apiGet<{ tasks: PastTaskRow[]; assigned_tasks: PastTaskRow[] }>(`/api/trainees?action=past-tasks&traineeId=${encodeURIComponent(traineeId)}`);
+    setTasks(result.tasks || []);
+    setAssignedTasks(result.assigned_tasks || []);
+    setLoading(false);
+  }, [traineeId]);
+
+  useEffect(() => {
     let active = true;
-    void apiGet<{ tasks: PastTaskRow[] }>(`/api/trainees?action=past-tasks&traineeId=${encodeURIComponent(traineeId)}`)
-      .then((result) => { if (active) setTasks(result.tasks || []); })
-      .catch((error) => { if (active) push(error instanceof Error ? error.message : 'Could not load tasks.', 'error'); })
-      .finally(() => { if (active) setLoading(false); });
+    void loadPastTasks().catch((error) => { if (active) push(error instanceof Error ? error.message : 'Could not load tasks.', 'error'); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [traineeId, push]);
+  }, [loadPastTasks, push]);
+
+  const saveGrade = async (task: PastTaskRow) => {
+    if (!trainee) return;
+    setBusy(true);
+    try {
+      await apiSend('/api/trainees?action=task-grade', 'POST', { traineeId: trainee.id, taskId: task.id, isLate: gradeLate, grade: gradeValue || null, pointsAwarded: Number(gradePoints || 0) });
+      push(`Approved and graded “${task.title}”.`, 'success');
+      setGradingTaskId(null);
+      await loadPastTasks();
+      await onSaved();
+    } catch (error) {
+      push(error instanceof Error ? error.message : 'Could not approve and grade this task.', 'error');
+    } finally { setBusy(false); }
+  };
+
+  const startGrade = (task: PastTaskRow) => {
+    setGradingTaskId(task.id);
+    setGradeLate(Boolean(task.submission?.is_late));
+    setGradeValue(task.submission?.grade || '');
+    setGradePoints(String(task.submission?.points_is_custom ? task.submission.points_awarded ?? 0 : task.default_points ?? 0));
+  };
 
   const save = async () => {
     if (!trainee) return;
@@ -308,6 +340,11 @@ function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee |
         <button type="button" className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold ${tab === 'existing' ? 'bg-white text-slate-900 shadow dark:bg-slate-800 dark:text-white' : 'text-slate-500'}`} onClick={() => setTab('existing')}>Select Existing Tasks</button>
         <button type="button" className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold ${tab === 'quick' ? 'bg-white text-slate-900 shadow dark:bg-slate-800 dark:text-white' : 'text-slate-500'}`} onClick={() => setTab('quick')}>Quick-Add Past Task</button>
       </div>
+      {assignedTasks.length ? <div className="space-y-2 rounded-xl border border-emerald-200 p-3 dark:border-emerald-900/60"><h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">Assigned tasks · approve and grade</h3><div className="max-h-64 space-y-2 overflow-y-auto">{assignedTasks.map((task) => {
+        const submission = task.submission;
+        const statusLabel = submission?.status === 'approved' ? 'Approved' : submission?.status === 'submitted' ? 'Submitted' : submission?.status === 'rejected' ? 'Rejected' : 'Pending';
+        return <div key={task.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 font-semibold">{task.title}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusLabel === 'Approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{statusLabel}</span>{submission?.is_late ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-800">Late</span> : null}{submission?.grade ? <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold">Grade: {submission.grade}</span> : null}{task.task_points !== null && task.task_points !== undefined ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-800">{task.task_points} pts</span> : null}<Button size="sm" variant="secondary" onClick={() => startGrade(task)}>Approve / Grade</Button></div><p className="mt-1 text-xs text-slate-500">Due {formatDate(task.deadline)}</p>{gradingTaskId === task.id ? <div className="mt-3 grid gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900 sm:grid-cols-4"><label className="flex min-h-10 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-amber-500" checked={gradeLate} onChange={(event) => setGradeLate(event.target.checked)} />Late Submission</label><Field label="Grade"><select className={inputClass} value={gradeValue} onChange={(event) => setGradeValue(event.target.value)}><option value="">None</option>{['A+', 'A', 'B', 'C', 'D', 'Pass'].map((value) => <option key={value} value={value}>{value}</option>)}</select></Field><Field label="Points Assigned"><input type="number" min="0" max="1000" step="1" className={inputClass} value={gradePoints} onChange={(event) => setGradePoints(event.target.value)} /></Field><div className="flex items-end gap-2"><Button size="sm" loading={busy} onClick={() => void saveGrade(task)}>Approve &amp; Save</Button><Button size="sm" variant="secondary" disabled={busy} onClick={() => setGradingTaskId(null)}>Cancel</Button></div></div> : null}</div>;
+      })}</div></div> : null}
       {tab === 'existing' ? <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3 dark:border-slate-800">
         {loading ? <p className="p-3 text-sm text-slate-500">Loading tasks…</p> : tasks.length ? tasks.map((task) => <label key={task.id} className={`flex items-start gap-3 rounded-lg p-3 ${task.submission ? 'bg-emerald-50/70 dark:bg-emerald-950/20' : 'hover:bg-slate-50 dark:hover:bg-slate-900'}`}>
           <input type="checkbox" className="mt-1" disabled={Boolean(task.submission)} checked={task.submission ? true : selected.includes(task.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, task.id] : current.filter((id) => id !== task.id))} />

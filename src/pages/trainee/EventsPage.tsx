@@ -25,19 +25,22 @@ export default function EventsPage() {
     if (nextFilter) setFilter(nextFilter);
   }, [navState.filter, queryFilter]);
 
-  const eventItems = data?.events.filter((event) => event.type === 'professional_visit' || event.type === 'announcement') || [];
-  const events = data ? eventItems.filter((event) => filter === 'past' ? isPastEvent(event, now) : event.type === 'announcement' || !isPastEvent(event, now))
-    .sort((a, b) => {
-      const aPinned = a.type === 'announcement' && Boolean(a.is_pinned);
-      const bPinned = b.type === 'announcement' && Boolean(b.is_pinned);
-      if (aPinned !== bPinned) return aPinned ? -1 : 1;
-      if (a.type === 'announcement' && b.type === 'announcement') return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      const aTime = new Date(a.starts_at).getTime();
-      const bTime = new Date(b.starts_at).getTime();
-      const validATime = Number.isFinite(aTime) ? aTime : 0;
-      const validBTime = Number.isFinite(bTime) ? bTime : 0;
-      return filter === 'upcoming' ? validATime - validBTime : validBTime - validATime;
-    }) : [];
+  // The dashboard payload intentionally includes announcements for Tasks; Events
+  // is restricted to real, unpinned professional visits only.
+  const eventItems = data?.events.filter((event) =>
+    event.type === 'professional_visit' && !event.is_pinned,
+  ) || [];
+  const events = data
+    ? eventItems
+      .filter((event) => filter === 'past' ? isPastEvent(event, now) : !isPastEvent(event, now))
+      .sort((a, b) => {
+        const aTime = new Date(a.starts_at).getTime();
+        const bTime = new Date(b.starts_at).getTime();
+        const validATime = Number.isFinite(aTime) ? aTime : 0;
+        const validBTime = Number.isFinite(bTime) ? bTime : 0;
+        return filter === 'upcoming' ? validATime - validBTime : validBTime - validATime;
+      })
+    : [];
 
   useEffect(() => {
     const targetId = navState.targetType === 'event' ? Number(navState.targetId) : queryTargetType === 'event' ? queryTargetId : null;

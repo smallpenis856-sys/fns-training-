@@ -3,7 +3,7 @@
 //  - Grade A = 3, B = 2, C = 1.
 //  - Early bonus (approved only): +1 when submitted before the deadline,
 //    +2 when submitted at least 2 days before the deadline.
-//  - Late submission: -1.
+//  - Late submissions receive the full grade points with no deduction.
 //  - Attendance: +1 for each Present at a Learning Session, Public Speaking Talk
 //    or Professional Visit.
 import supabase from '../../api/db-client.js';
@@ -16,7 +16,7 @@ export function pointsForSubmission(submission, deadlineIso) {
   const submitted = new Date(submission.submitted_at).getTime();
   const deadline = new Date(deadlineIso).getTime();
   if (submitted > deadline) {
-    return { points: base - 1, reason: `Grade ${submission.grade} (${base}) − 1 late` };
+    return { points: base, reason: `Grade ${submission.grade} (${base})` };
   }
   const early = deadline - submitted;
   const bonus = early >= 2 * DAY_MS ? 2 : 1;

@@ -13,12 +13,7 @@ function initials(name: string) {
 
 function EnrollmentLabel({ status }: { status?: LeaderboardRow['enrollment_status'] }) {
   if (!status || status === 'active') return null;
-  const left = status === 'left';
-  return (
-    <span className={`ml-1 inline-flex rounded-full px-2 py-0.5 align-middle text-[10px] font-bold ${left ? 'bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300' : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400'}`}>
-      {left ? 'Left' : 'Removed'}
-    </span>
-  );
+  return <span className="ml-1 text-xs font-normal text-gray-400">{status === 'left' ? 'Left' : 'Removed'}</span>;
 }
 
 export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
@@ -60,7 +55,7 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                     key={`${row.rank}-${row.full_name}`}
                     className={`flex min-w-0 flex-1 flex-col items-center ${
                       first ? 'order-2' : second ? 'order-1' : 'order-3'
-                    }`}
+                    } ${row.enrollment_status && row.enrollment_status !== 'active' ? 'opacity-75' : ''}`}
                   >
                     <div className="mb-2 flex h-5 items-center justify-center">
                       {first ? <Crown className="h-5 w-5 text-amber-300" aria-label="First place" /> : null}
@@ -71,14 +66,14 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                       }`}
                       aria-hidden="true"
                     >
-                      {row.enrollment_status === 'left' ? <span className="text-[8px] font-extrabold uppercase tracking-tight">Left</span> : initials(row.full_name)}
+                      {initials(row.full_name)}
                     </div>
-                    <p className="mt-2 w-full truncate text-center text-xs font-semibold sm:text-sm">
-                      {row.full_name} {row.enrollment_status === 'left' ? null : <EnrollmentLabel status={row.enrollment_status} />}
+                    <p className={`mt-2 w-full truncate text-center text-xs sm:text-sm ${row.enrollment_status && row.enrollment_status !== 'active' ? 'font-medium text-gray-400' : 'font-semibold text-slate-900 dark:text-slate-100'}`}>
+                      {row.full_name}<EnrollmentLabel status={row.enrollment_status} />
                     </p>
-                    <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">{row.points} points</p>
+                    <p className={`mb-2 text-[11px] ${row.enrollment_status && row.enrollment_status !== 'active' ? 'text-gray-400' : 'text-slate-500 dark:text-slate-400'}`}>{row.points} points</p>
                     <div
-                      className={`flex w-full max-w-32 items-start justify-center rounded-t-2xl border-t border-slate-200 bg-gradient-to-b from-slate-100 via-slate-200 to-slate-300 pt-4 text-3xl font-extrabold text-slate-700 shadow-inner dark:border-white/20 dark:from-slate-500/90 dark:via-slate-800 dark:to-[#11121a] dark:text-white/80 ${
+                      className={`flex w-full max-w-32 items-start justify-center rounded-t-2xl border-t border-slate-200 bg-gradient-to-b from-slate-100 via-slate-200 to-slate-300 pt-4 text-3xl font-extrabold shadow-inner dark:border-white/20 dark:from-slate-500/90 dark:via-slate-800 dark:to-[#11121a] ${row.enrollment_status && row.enrollment_status !== 'active' ? 'text-gray-400' : 'text-slate-700 dark:text-white/80'} ${
                         first ? 'h-32' : second ? 'h-24' : 'h-20'
                       }`}
                     >
@@ -100,9 +95,9 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                         row.is_me
                           ? 'border-teal-200 bg-teal-50 dark:border-teal-400/40 dark:bg-teal-400/10'
                           : 'border-slate-200 bg-slate-50 dark:border-white/[0.06] dark:bg-white/[0.035]'
-                      }`}
+                      } ${row.enrollment_status && row.enrollment_status !== 'active' ? 'opacity-75' : ''}`}
                     >
-                      <span className="w-5 shrink-0 text-center text-xs font-bold text-slate-500 dark:text-slate-400">
+                      <span className={`w-5 shrink-0 text-center text-xs font-bold ${row.enrollment_status && row.enrollment_status !== 'active' ? 'text-gray-400' : 'text-slate-500 dark:text-slate-400'}`}>
                         {row.rank}
                       </span>
                       <span
@@ -112,10 +107,10 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                         {initials(row.full_name)}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold">
-                          {row.full_name} {row.enrollment_status === 'left' ? null : <EnrollmentLabel status={row.enrollment_status} />}{row.is_me ? <span className="ml-1 text-teal-700 dark:text-teal-300">(you)</span> : null}
+                        <p className={`truncate text-sm ${row.enrollment_status && row.enrollment_status !== 'active' ? 'font-medium text-gray-400' : 'font-semibold text-slate-900 dark:text-slate-100'}`}>
+                          {row.full_name}<EnrollmentLabel status={row.enrollment_status} />{row.is_me ? <span className="ml-1 text-teal-700 dark:text-teal-300">(you)</span> : null}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{row.points} points</p>
+                        <p className={`text-xs ${row.enrollment_status && row.enrollment_status !== 'active' ? 'text-gray-400' : 'text-slate-500 dark:text-slate-400'}`}>{row.points} points</p>
                       </div>
                       <div
                         className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full p-[3px]"
@@ -123,8 +118,8 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                         role="img"
                         aria-label={`${percent}% of the top score`}
                       >
-                        <span className={`flex h-full w-full items-center justify-center rounded-full bg-white font-bold text-slate-800 dark:bg-[#171821] dark:text-slate-200 ${row.enrollment_status === 'left' ? 'text-[8px] uppercase tracking-tight' : 'text-[11px]'}`}>
-                          {row.enrollment_status === 'left' ? 'Left' : `${percent}%`}
+                        <span className={`flex h-full w-full items-center justify-center rounded-full bg-white text-[11px] font-bold dark:bg-[#171821] ${row.enrollment_status && row.enrollment_status !== 'active' ? 'text-gray-400' : 'text-slate-800 dark:text-slate-200'}`}>
+                          {percent}%
                         </span>
                       </div>
                     </li>

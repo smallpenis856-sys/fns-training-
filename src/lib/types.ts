@@ -49,6 +49,9 @@ export interface Submission {
   feedback: string | null;
   submitted_at: string;
   reviewed_at: string | null;
+  is_historical?: boolean;
+  historical_label?: string | null;
+  awarded_points?: number;
   files: SubmissionFileMeta[];
 }
 

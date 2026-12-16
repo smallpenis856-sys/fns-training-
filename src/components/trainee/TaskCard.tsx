@@ -206,6 +206,25 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
         : 'border-amber-300 dark:border-amber-900/70'
       : '';
 
+  if (submitted?.is_historical) {
+    return (
+      <Card id={`task-${task.id}`} className={`overflow-hidden border-emerald-300 dark:border-emerald-900/70 ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
+        <div className="space-y-3 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="break-words text-lg font-extrabold leading-snug text-slate-900 dark:text-slate-50 sm:text-xl">{task.title}</h2>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Completed {submitted.historical_label || formatDate(submitted.submitted_at)}</p>
+            </div>
+            <StatusChip status="submitted" />
+          </div>
+          {task.description ? <div className="rounded-2xl border border-[#146C38]/50 bg-[#F0FDF4]/60 p-4 dark:bg-emerald-950/20"><p className="whitespace-pre-line break-anywhere text-sm leading-relaxed text-gray-800 dark:text-slate-200">{task.description}</p></div> : null}
+          <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">Awarded points: {submitted.awarded_points ?? 0}</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Historical submission · read-only</p>
+        </div>
+      </Card>
+    );
+  }
+
   if (submitted) {
     return (
       <Card id={`task-${task.id}`} className={`overflow-hidden ${alertTone} ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>

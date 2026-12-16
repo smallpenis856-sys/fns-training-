@@ -33,12 +33,6 @@ export async function recomputeTaskPoints(taskId, traineeId) {
     .select('id,deadline')
     .eq('id', taskId)
     .maybeSingle();
-  await supabase
-    .from('points_ledger')
-    .delete()
-    .eq('trainee_id', traineeId)
-    .eq('source_type', 'task')
-    .eq('task_id', taskId);
   if (!task) return;
   const { data: subs } = await supabase
     .from('submissions')
@@ -46,6 +40,13 @@ export async function recomputeTaskPoints(taskId, traineeId) {
     .eq('task_id', taskId)
     .eq('trainee_id', traineeId)
     .eq('status', 'approved');
+  if (subs?.some((submission) => submission.is_historical)) return;
+  await supabase
+    .from('points_ledger')
+    .delete()
+    .eq('trainee_id', traineeId)
+    .eq('source_type', 'task')
+    .eq('task_id', taskId);
   if (!subs || subs.length === 0) return;
 
   let best = null;

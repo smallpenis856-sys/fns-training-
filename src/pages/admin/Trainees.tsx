@@ -18,7 +18,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { apiGet, apiSend } from '../../lib/api';
-import { formatDateTime } from '../../lib/format';
+import { formatDate, formatDateTime } from '../../lib/format';
 import { parseSpreadsheet } from '../../lib/export';
 import type { AdminTrainee } from '../../lib/types';
 import { useToast } from '../../contexts/ToastContext';
@@ -244,6 +244,88 @@ function TraineeForm({
 interface BulkResult {
   created: { id: string; full_name: string; username: string; password: string }[];
   errors: { row: string; name: string; reason: string }[];
+}
+
+interface PastTaskRow {
+  id: number;
+  title: string;
+  description: string | null;
+  deadline: string;
+  submission: { status: string; submitted_at: string; historical_label: string | null; awarded_points: number } | null;
+}
+
+function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee | null; onClose: () => void; onSaved: () => void | Promise<void> }) {
+  const { push } = useToast();
+  const [tab, setTab] = useState<'existing' | 'quick'>('existing');
+  const [tasks, setTasks] = useState<PastTaskRow[]>([]);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [completionDate, setCompletionDate] = useState('');
+  const [completionLabel, setCompletionLabel] = useState('');
+  const [points, setPoints] = useState('0');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const traineeId = trainee?.id;
+
+  useEffect(() => {
+    if (!traineeId) return;
+    let active = true;
+    void apiGet<{ tasks: PastTaskRow[] }>(`/api/trainees?action=past-tasks&traineeId=${encodeURIComponent(traineeId)}`)
+      .then((result) => { if (active) setTasks(result.tasks || []); })
+      .catch((error) => { if (active) push(error instanceof Error ? error.message : 'Could not load tasks.', 'error'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [traineeId, push]);
+
+  const save = async () => {
+    if (!trainee) return;
+    setBusy(true);
+    try {
+      const result = await apiSend<{ recorded: string[]; skipped: string[] }>('/api/trainees?action=past-tasks', 'POST', {
+        traineeId: trainee.id,
+        mode: tab,
+        taskIds: selected,
+        title,
+        description,
+        completionDate,
+        completionLabel,
+        points: Number(points || 0),
+      });
+      push(`${result.recorded.length} past task(s) recorded${result.skipped.length ? `; ${result.skipped.length} already recorded` : ''}.`, 'success');
+      await onSaved();
+      onClose();
+    } catch (error) {
+      push(error instanceof Error ? error.message : 'Could not record past tasks.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <Modal open={Boolean(trainee)} onClose={onClose} title={`Log Previous / Past Tasks${trainee ? ` · ${trainee.full_name}` : ''}`} size="lg" footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={save} loading={busy} disabled={tab === 'existing' ? selected.length === 0 : !title.trim()}>{tab === 'existing' ? 'Mark as Submitted' : 'Save as Submitted'}</Button></div>}>
+    <div className="space-y-4">
+      <div className="flex gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+        <button type="button" className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold ${tab === 'existing' ? 'bg-white text-slate-900 shadow dark:bg-slate-800 dark:text-white' : 'text-slate-500'}`} onClick={() => setTab('existing')}>Select Existing Tasks</button>
+        <button type="button" className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold ${tab === 'quick' ? 'bg-white text-slate-900 shadow dark:bg-slate-800 dark:text-white' : 'text-slate-500'}`} onClick={() => setTab('quick')}>Quick-Add Past Task</button>
+      </div>
+      {tab === 'existing' ? <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+        {loading ? <p className="p-3 text-sm text-slate-500">Loading tasks…</p> : tasks.length ? tasks.map((task) => <label key={task.id} className={`flex items-start gap-3 rounded-lg p-3 ${task.submission ? 'bg-emerald-50/70 dark:bg-emerald-950/20' : 'hover:bg-slate-50 dark:hover:bg-slate-900'}`}>
+          <input type="checkbox" className="mt-1" disabled={Boolean(task.submission)} checked={task.submission ? true : selected.includes(task.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, task.id] : current.filter((id) => id !== task.id))} />
+          <span className="min-w-0 flex-1"><span className="block font-semibold text-slate-800 dark:text-slate-100">{task.title}</span><span className="text-xs text-slate-500">Due {formatDate(task.deadline)}</span></span>
+          {task.submission ? <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">Already submitted</span> : null}
+        </label>) : <p className="p-3 text-sm text-slate-500">No existing tasks yet. Use Quick-Add for past work.</p>}
+      </div> : <div className="space-y-3">
+        <Field label="Past task title" required><input className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Week 1 — Introduction assignment" /></Field>
+        <Field label="Description (optional)"><textarea className={inputClass} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Details about the historical assignment" /></Field>
+      </div>}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Completion date (optional)"><input className={inputClass} type="date" value={completionDate} onChange={(event) => setCompletionDate(event.target.value)} /></Field>
+        <Field label="Week / label (optional)"><input className={inputClass} value={completionLabel} onChange={(event) => setCompletionLabel(event.target.value)} placeholder="Week 1" /></Field>
+        <Field label="Awarded points"><input className={inputClass} type="number" min="0" max="1000" step="1" value={points} onChange={(event) => setPoints(event.target.value)} /></Field>
+      </div>
+      <p className="text-xs text-slate-500">Logged directly as completed historical work; no notification email or officer approval is triggered.</p>
+    </div>
+  </Modal>;
 }
 
 function BulkModal({
@@ -486,6 +568,7 @@ export default function Trainees() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [editing, setEditing] = useState<AdminTrainee | null>(null);
   const [deleting, setDeleting] = useState<AdminTrainee | null>(null);
+  const [pastTaskTrainee, setPastTaskTrainee] = useState<AdminTrainee | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -711,8 +794,8 @@ export default function Trainees() {
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{trainee.roll_number || '—'}</td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{trainee.batch || '—'}</td>
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-700 dark:text-slate-200">{trainee.stats.approved} approved</p>
-                        <p className="text-xs text-slate-500">{trainee.stats.submitted} awaiting · {trainee.stats.rejected} returned</p>
+                        <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">Completed tasks: {trainee.stats.approved}</span>
+                        <p className="mt-1 text-xs text-slate-500">{trainee.stats.submitted} awaiting · {trainee.stats.rejected} returned</p>
                       </td>
                       <td className="px-4 py-3">
                         <select aria-label={`Enrollment status for ${trainee.full_name}`} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" value={trainee.enrollment_status || (trainee.is_deleted ? 'removed' : 'active')} onChange={(event) => void changeStatus(trainee, event.target.value as 'active' | 'left' | 'removed')}>
@@ -724,7 +807,17 @@ export default function Trainees() {
                         {trainee.is_deleted ? (
                           <span className="block text-right text-xs text-slate-400">—</span>
                         ) : (
-                          <div className="flex justify-end gap-1">
+                          <div className="flex flex-wrap justify-end gap-1">
+                            <button
+                              type="button"
+                              title="Log previous tasks"
+                              aria-label={`Log previous tasks for ${trainee.full_name}`}
+                              onClick={() => setPastTaskTrainee(trainee)}
+                              className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950/50"
+                            >
+                              <Plus className="h-4 w-4" />
+                              <span className="hidden xl:inline">Log Previous Tasks</span>
+                            </button>
                             <button
                               type="button"
                               title="Edit trainee"
@@ -802,6 +895,7 @@ export default function Trainees() {
       />
 
       <BulkModal open={bulkOpen} onClose={() => setBulkOpen(false)} onSaved={load} />
+      <PastTasksModal key={pastTaskTrainee?.id || 'closed'} trainee={pastTaskTrainee} onClose={() => setPastTaskTrainee(null)} onSaved={load} />
 
       <ConfirmDialog
         open={Boolean(deleting)}

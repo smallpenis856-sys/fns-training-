@@ -172,7 +172,7 @@ export default async function handler(req, res) {
       const { data: submissions } = ids.length
         ? await supabase
             .from('submissions')
-            .select('id,task_id,trainee_id,status,is_late')
+            .select('id,task_id,trainee_id,status,is_late,submitted_at,is_historical,historical_label,awarded_points')
             .in('task_id', ids)
         : { data: [] };
 
@@ -181,10 +181,11 @@ export default async function handler(req, res) {
         const tAssignments = (assignments || []).filter((a) => a.task_id === t.id);
         const tSubs = (submissions || []).filter((s) => s.task_id === t.id);
         const locked = !isAdmin && tSubs.some((s) => s.trainee_id === actor.id);
+        const historicalSubmission = tSubs.find((s) => s.trainee_id === actor.id && s.is_historical);
         return {
           ...t,
-          title: locked ? 'Submitted Assignment' : t.title,
-          description: locked ? null : t.description,
+          title: locked && !historicalSubmission ? 'Submitted Assignment' : t.title,
+          description: locked && !historicalSubmission ? null : t.description,
           files: locked ? [] : tFiles,
           assigned_count: tAssignments.length,
           assigned_ids: isAdmin ? tAssignments.map((a) => a.trainee_id) : undefined,

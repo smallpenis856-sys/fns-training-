@@ -73,6 +73,23 @@ export default async function handler(req, res) {
         return res.status(200).json({ password: decryptSecret(data?.encrypted_password) });
       }
 
+      if (action === 'past-tasks') {
+        const traineeId = String(req.query.traineeId || '');
+        const { data: trainee } = await supabase.from('profiles').select('id,full_name').eq('id', traineeId).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).maybeSingle();
+        if (!trainee) return res.status(404).json({ error: 'Trainee not found.' });
+        const [{ data: tasks, error: taskError }, { data: submissions, error: submissionError }] = await Promise.all([
+          supabase.from('tasks').select('id,title,description,deadline,approval_status').eq('approval_status', 'approved').order('deadline', { ascending: false }),
+          supabase.from('submissions').select('id,task_id,status,submitted_at,is_historical,historical_label,awarded_points').eq('trainee_id', traineeId).order('submitted_at', { ascending: false }),
+        ]);
+        if (taskError || submissionError) throw taskError || submissionError;
+        const byTask = new Map((submissions || []).map((submission) => [submission.task_id, submission]));
+        return res.status(200).json({
+          trainee,
+          tasks: (tasks || []).map((task) => ({ ...task, submission: byTask.get(task.id) || null })),
+          completed_count: (submissions || []).filter((submission) => ['approved', 'graded'].includes(submission.status)).length,
+        });
+      }
+
       const q = String(req.query.q || '').trim();
       let query = supabase
         .from('profiles')
@@ -95,7 +112,7 @@ export default async function handler(req, res) {
       const counts = new Map();
       (subs || []).forEach((s) => {
         const c = counts.get(s.trainee_id) || { submitted: 0, approved: 0, rejected: 0 };
-        if (s.status === 'approved') c.approved += 1;
+        if (s.status === 'approved' || s.status === 'graded') c.approved += 1;
         else if (s.status === 'rejected') c.rejected += 1;
         else c.submitted += 1;
         counts.set(s.trainee_id, c);
@@ -111,6 +128,52 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       const body = req.body || {};
+
+      if (action === 'past-tasks') {
+        const traineeId = String(body.traineeId || '');
+        const { data: trainee } = await supabase.from('profiles').select('id,full_name').eq('id', traineeId).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).maybeSingle();
+        if (!trainee) return res.status(404).json({ error: 'Trainee not found.' });
+        const taskIds = [...new Set((Array.isArray(body.taskIds) ? body.taskIds : []).map(Number).filter(Number.isInteger))];
+        const quickAdd = body.mode === 'quick';
+        const title = String(body.title || '').trim();
+        if (quickAdd && !title) return res.status(400).json({ error: 'Enter a task title.' });
+        if (!quickAdd && taskIds.length === 0) return res.status(400).json({ error: 'Select at least one task.' });
+        const completionDate = String(body.completionDate || new Date().toISOString().slice(0, 10));
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(completionDate) || Number.isNaN(new Date(`${completionDate}T00:00:00Z`).getTime())) return res.status(400).json({ error: 'Enter a valid completion date.' });
+        const submittedAt = new Date(`${completionDate}T12:00:00+05:00`).toISOString();
+        const completionLabel = String(body.completionLabel || '').trim().slice(0, 80) || null;
+        const points = Number(body.points ?? 0);
+        if (!Number.isInteger(points) || points < 0 || points > 1000) return res.status(400).json({ error: 'Points must be a whole number from 0 to 1000.' });
+        let tasksToRecord = [];
+        if (quickAdd) {
+          tasksToRecord = [{ id: null, title, description: String(body.description || '').trim() || null }];
+        } else {
+          const { data: existingTasks, error } = await supabase.from('tasks').select('id,title').in('id', taskIds).eq('approval_status', 'approved');
+          if (error) throw error;
+          if ((existingTasks || []).length !== taskIds.length) return res.status(400).json({ error: 'One or more selected tasks could not be found.' });
+          tasksToRecord = existingTasks || [];
+        }
+
+        const recorded = [];
+        const skipped = [];
+        for (const task of tasksToRecord) {
+          const { data: result, error } = await supabase.rpc('log_historical_task', {
+            p_trainee_id: traineeId,
+            p_admin_id: admin.id,
+            p_task_id: task.id,
+            p_title: task.id === null ? task.title : null,
+            p_description: task.id === null ? task.description || null : null,
+            p_submitted_at: submittedAt,
+            p_historical_label: completionLabel,
+            p_awarded_points: points,
+          });
+          if (error) throw error;
+          if (result?.skipped) skipped.push(task.title);
+          else recorded.push(result?.title || task.title);
+        }
+        await logActivity({ actorId: admin.id, actorName: admin.full_name, action: 'historical_tasks_logged', detail: `Recorded ${recorded.length} past task(s) for ${trainee.full_name}; skipped ${skipped.length} already-recorded task(s)` });
+        return res.status(200).json({ recorded, skipped });
+      }
 
       if (action === 'bulk') {
         const rows = Array.isArray(body.rows) ? body.rows : [];

@@ -24,7 +24,7 @@ async function traineeView(actor, settings) {
         : Promise.resolve({ data: [] }),
       supabase
         .from('submissions')
-        .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at')
+        .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at,is_historical,historical_label,awarded_points')
         .eq('trainee_id', actor.id)
         .order('submitted_at', { ascending: false }),
       supabase.from('events').select('*').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
@@ -46,14 +46,15 @@ async function traineeView(actor, settings) {
   const enrichedTasks = (tasks || []).map((t) => {
     const taskSubs = mySubs.filter((s) => s.task_id === t.id);
     const locked = taskSubs.length > 0;
+    const historicalSubmission = taskSubs.find((submission) => submission.is_historical);
     return {
     ...t,
-    title: locked ? 'Submitted Assignment' : t.title,
-    description: locked ? null : t.description,
+    title: locked && !historicalSubmission ? 'Submitted Assignment' : t.title,
+    description: locked && !historicalSubmission ? null : t.description,
     files: locked ? [] : (files || []).filter((f) => f.task_id === t.id),
     submissions: taskSubs
-      .map(({ id, task_id, status, is_late, grade, submitted_at, reviewed_at }) => ({
-        id, task_id, status, is_late, grade, submitted_at, reviewed_at, files: [],
+      .map(({ id, task_id, status, is_late, grade, submitted_at, reviewed_at, is_historical, historical_label, awarded_points }) => ({
+        id, task_id, status, is_late, grade, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, files: [],
       })),
     };
   });

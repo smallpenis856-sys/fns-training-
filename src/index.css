@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --color-teal-50: #eff8f1;
+  --color-teal-100: #d9eedf;
+  --color-teal-200: #b8ddc3;
+  --color-teal-300: #89c99d;
+  --color-teal-400: #4eaa6e;
+  --color-teal-500: #218343;
+  --color-teal-600: #015420;
+  --color-teal-700: #01451b;
+  --color-teal-800: #10371c;
+  --color-teal-900: #0d2a17;
+  --color-teal-950: #06180c;
+}
+
+/* Dark utility classes are opt-in only; no app route enables the .dark class. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+      Roboto, sans-serif;
+    background-color: #f4f7f4;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+  }
+
+}
+
+/* Keep long file names and feedback readable on small screens. */
+.break-anywhere {
+  overflow-wrap: anywhere;
+}
+
+/* Custom scrollbars for wide tables on desktop. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 999px;
+}

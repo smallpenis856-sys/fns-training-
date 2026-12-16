@@ -359,7 +359,7 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
                         size="sm"
                         className="min-w-0 justify-center px-2 text-xs"
                         variant="secondary"
-                        icon={<Download className="h-4 w-4" />}
+                        icon={<Download className="h-4 w-4 shrink-0" strokeWidth={2} />}
                         onClick={() => void openFile(file, true)}
                         loading={loadingFile === file.id}
                       >

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Check, Clock3, Mail, MapPin, Pin, Plus, Trash2, Users, Video, XCircle } from 'lucide-react';
+import { CalendarDays, Check, Clock3, Mail, MapPin, Mic2, Pin, Plus, Trash2, Users, Video, XCircle } from 'lucide-react';
 import { apiGet, apiSend } from '../../lib/api';
 import {
   eventTypeEmoji,
@@ -14,6 +14,7 @@ import type { AttendanceRow, EventItem, EventType } from '../../lib/types';
 import { uploadEventImage } from '../../lib/upload';
 import { FormattedText } from '../../components/FormattedText';
 import { cropImageSquare } from '../../lib/image';
+import { SpeakingScoreModal } from './SpeakingScoreModal';
 import { useToast } from '../../contexts/ToastContext';
 import {
   Button,
@@ -114,7 +115,7 @@ function AttendanceModal({
     <Modal
       open
       onClose={onClose}
-      title={`${['professional_visit', 'in_person_workshop'].includes(event.type) ? 'Gate-check attendance' : 'Attendance'} — ${event.title}`}
+      title={`Mark Attendance (5 pts) — ${event.title}`}
       size="lg"
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
@@ -123,12 +124,13 @@ function AttendanceModal({
             onClick={() => {
               const next: Record<string, 'present' | 'absent'> = {};
               trainees.forEach((t) => {
-                next[t.id] = 'present';
+                const going = (event.rsvps || []).some((rsvp) => rsvp.trainee_id === t.id && rsvp.status === 'going');
+                next[t.id] = event.type === 'professional_visit' && !going ? 'absent' : 'present';
               });
               setMarks(next);
             }}
           >
-            Mark all present
+            {event.type === 'professional_visit' ? 'Mark All "Going" as Attended' : 'Mark All Attended (5 pts)'}
           </Button>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button variant="secondary" onClick={onClose} disabled={busy}>
@@ -142,7 +144,7 @@ function AttendanceModal({
       }
     >
       <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-        {['professional_visit', 'in_person_workshop'].includes(event.type) ? 'Gate-check: search a trainee and tap Present or Absent.' : 'Present gives the trainee +1 point.'}
+        {event.type === 'professional_visit' ? 'Going is only an RSVP; mark attendance separately to award 5 points.' : 'Attended awards 5 points; Absent awards 0 points.'}
       </p>
       <input autoFocus className={`${inputClass} mb-3 min-h-12 text-base`} placeholder="Search trainee" value={traineeSearch} onChange={(e) => setTraineeSearch(e.target.value)} />
       <ul className="max-h-[60vh] space-y-2 overflow-y-auto">
@@ -151,7 +153,7 @@ function AttendanceModal({
             key={trainee.id}
             className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800"
           >
-            <span className="min-w-0 flex-1 text-sm font-semibold">{trainee.full_name}</span>
+            <span className="min-w-0 flex-1 text-sm font-semibold">{trainee.full_name}{event.type === 'professional_visit' ? <span className="ml-2 text-xs font-normal text-slate-500">RSVP: {(event.rsvps || []).find((rsvp) => rsvp.trainee_id === trainee.id)?.status === 'going' ? 'Going' : (event.rsvps || []).find((rsvp) => rsvp.trainee_id === trainee.id)?.status === 'not_going' ? 'Not Going' : 'No Response'}</span> : null}</span>
             <div className="flex gap-1.5">
               {(['present', 'absent'] as const).map((status) => (
                 <button
@@ -166,7 +168,7 @@ function AttendanceModal({
                       : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                   }`}
                 >
-                  {status}
+                  {status === 'present' ? 'Attended (5 pts)' : 'Absent (0 pts)'}
                 </button>
               ))}
             </div>
@@ -188,6 +190,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
   const [listFilter, setListFilter] = useState<'all' | 'returned'>('all');
   const [attendanceEvent, setAttendanceEvent] = useState<EventItem | null>(null);
+  const [scoreEvent, setScoreEvent] = useState<EventItem | null>(null);
   const [deleting, setDeleting] = useState<EventItem | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -426,7 +429,9 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                       </p>
                     ) : null}
                     {event.type !== 'announcement' ? <>
-                      <p className="mt-2 text-xs font-semibold text-teal-700 dark:text-teal-300">{present} present · {(event.attendance || []).length} marked</p>
+                      {event.type === 'public_speaking_talk'
+                        ? <p className="mt-2 text-xs font-semibold text-teal-700 dark:text-teal-300">{(event.speech_scores || []).length} trainees scored · {(event.speech_scores || []).reduce((sum, score) => sum + score.points_awarded, 0)} points total</p>
+                        : <p className="mt-2 text-xs font-semibold text-teal-700 dark:text-teal-300">{present} attended · {(event.attendance || []).length} marked</p>}
                       {pageType === 'event' ? (() => {
                         const activeIds = new Set(trainees.map((trainee) => trainee.id));
                         const validRsvps = (event.rsvps || []).filter((rsvp) => activeIds.has(rsvp.trainee_id));
@@ -448,15 +453,13 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                     {event.approval_status === 'approved' && !event.email_sent_at ? <Button size="sm" variant="secondary" icon={<Mail className="h-4 w-4" />} disabled={busy} onClick={() => void sendEventEmail(event)}>Send Email</Button> : null}
                     {pageType === 'announcement' ? <Button size="sm" variant="secondary" icon={<Pin className="h-4 w-4" />} onClick={() => void togglePin(event)}>{event.is_pinned ? 'Unpin' : 'Pin'}</Button> : null}
                     <Button size="sm" variant="secondary" onClick={() => openEdit(event)}>Edit &amp; Resubmit</Button>
-                    {pageType === 'event' && event.type !== 'announcement' ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon={<Users className="h-4 w-4" />}
-                        onClick={() => setAttendanceEvent(event)}
-                      >
-                        Attendance
+                    {['event', 'session'].includes(pageType) && event.type !== 'announcement' ? (
+                      <Button size="sm" variant="secondary" icon={<Users className="h-4 w-4" />} onClick={() => setAttendanceEvent(event)}>
+                        Mark Attendance (5 pts)
                       </Button>
+                    ) : null}
+                    {pageType === 'speech' && event.type === 'public_speaking_talk' ? (
+                      <Button size="sm" variant="secondary" icon={<Mic2 className="h-4 w-4" />} onClick={() => setScoreEvent(event)}>Score Trainees (0–5 pts)</Button>
                     ) : null}
                     <Button
                       size="sm"
@@ -586,6 +589,8 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         onClose={() => setAttendanceEvent(null)}
         onSaved={load}
       />
+
+      <SpeakingScoreModal event={scoreEvent} trainees={trainees} onClose={() => setScoreEvent(null)} onSaved={load} />
 
       <ConfirmDialog
         open={Boolean(deleting)}

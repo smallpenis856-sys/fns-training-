@@ -119,6 +119,9 @@ export interface EventItem {
   duration?: string;
   rsvps?: EventRsvpRow[];
   attendance?: AttendanceRow[];
+  event_attendance?: { trainee_id: string; attended: boolean; points_awarded: number }[];
+  session_attendance?: { trainee_id: string; attended: boolean; points_awarded: number }[];
+  speech_scores?: { trainee_id: string; points_awarded: number; notes?: string | null }[];
 }
 
 export interface EventRsvpRow {
@@ -152,6 +155,9 @@ export interface ProgressSummary {
   grade_counts: Record<string, number>;
   total_points: number;
   task_points: number;
+  event_points: number;
+  session_points: number;
+  speaking_topic_points: number;
   attendance_points: number;
 }
 
@@ -214,7 +220,7 @@ export interface AdminTrainee {
   enrollment_status?: 'active' | 'left' | 'removed';
   created_at: string;
   is_deleted: boolean;
-  stats: { submitted: number; approved: number; rejected: number };
+  stats: { submitted: number; approved: number; rejected: number; total_points: number; task_points: number; event_points: number; session_points: number; speaking_topic_points: number };
 }
 
 export interface HydratedSubmissionFile {
@@ -278,6 +284,9 @@ export interface SummaryRow {
   grade_counts: Record<string, number>;
   attendance_present: number;
   task_points: number;
+  event_points: number;
+  session_points: number;
+  speaking_topic_points: number;
   attendance_points: number;
   total_points: number;
 }

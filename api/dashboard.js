@@ -17,7 +17,7 @@ async function traineeView(actor, settings) {
     .eq('trainee_id', actor.id);
   const taskIds = (assignments || []).map((a) => a.task_id);
 
-  const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, { data: rsvps }, { data: notificationReads }, leaderboard] =
+  const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, { data: rsvps }, { data: notificationReads }, { data: eventScores }, { data: sessionScores }, { data: speechScores }, leaderboard] =
     await Promise.all([
       taskIds.length
         ? supabase.from('tasks').select('*').in('id', taskIds).order('deadline')
@@ -31,6 +31,9 @@ async function traineeView(actor, settings) {
       supabase.from('attendance').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('event_rsvps').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('notification_reads').select('notification_id').eq('trainee_id', actor.id),
+      supabase.from('event_attendance').select('event_id,points_awarded').eq('trainee_id', actor.id),
+      supabase.from('session_attendance').select('session_id,points_awarded').eq('trainee_id', actor.id),
+      supabase.from('speech_scores').select('speech_id,points_awarded').eq('trainee_id', actor.id),
       getLeaderboard(),
     ]);
 
@@ -76,13 +79,16 @@ async function traineeView(actor, settings) {
     approved_tasks: approvedTaskIds.size,
     late_count: mySubs.filter((s) => s.is_late).length,
     grade_counts: gradeCounts,
-    total_points: (ledger || []).reduce((sum, r) => sum + (r.points || 0), 0),
-    task_points: (ledger || [])
-      .filter((r) => r.source_type === 'task')
-      .reduce((sum, r) => sum + (r.points || 0), 0),
-    attendance_points: (ledger || [])
-      .filter((r) => r.source_type === 'attendance')
-      .reduce((sum, r) => sum + (r.points || 0), 0),
+    task_points: approved.reduce((sum, row) => sum + Math.max(0, Math.min(5, row.points_awarded ?? row.awarded_points ?? 0)), 0),
+    event_points: (eventScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
+    session_points: (sessionScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
+    speaking_topic_points: (speechScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
+    total_points: approved.reduce((sum, row) => sum + Math.max(0, Math.min(5, row.points_awarded ?? row.awarded_points ?? 0)), 0)
+      + (eventScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
+      + (sessionScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
+      + (speechScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
+    attendance_points: (eventScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
+      + (sessionScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
     points_detail: ledger || [],
   };
 

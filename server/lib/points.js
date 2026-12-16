@@ -1,36 +1,25 @@
-// Points engine.
-//  - Per task, only the BEST approved submission counts.
-//  - Grade A = 3, B = 2, C = 1.
-//  - Early bonus (approved only): +1 when submitted before the deadline,
-//    +2 when submitted at least 2 days before the deadline.
-//  - Late submissions receive the full grade points with no deduction.
-//  - Attendance: +1 for each Present at a Learning Session, Speaking Topic,
-//    or Professional Visit.
+// Unified five-point scoring helpers. Late status is informational only.
 import supabase from '../../api/db-client.js';
 
-export const GRADE_POINTS = { A: 3, B: 2, C: 1 };
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const MAX_ITEM_POINTS = 5;
+export function clampPoints(value, fallback = 0) {
+  const points = Number(value);
+  return Number.isInteger(points) ? Math.max(0, Math.min(MAX_ITEM_POINTS, points)) : fallback;
+}
 
-export function pointsForSubmission(submission, deadlineIso) {
-  const base = GRADE_POINTS[submission.grade] || 0;
-  const submitted = new Date(submission.submitted_at).getTime();
-  const deadline = new Date(deadlineIso).getTime();
-  if (submitted > deadline) {
-    return { points: base, reason: `Grade ${submission.grade} (${base})` };
-  }
-  const early = deadline - submitted;
-  const bonus = early >= 2 * DAY_MS ? 2 : 1;
-  return {
-    points: base + bonus,
-    reason: `Grade ${submission.grade} (${base}) + ${bonus} early bonus`,
-  };
+export function pointsForSubmission(submission, task) {
+  const savedPoints = submission.points_awarded ?? submission.awarded_points;
+  const points = savedPoints !== null && savedPoints !== undefined
+    ? clampPoints(savedPoints)
+    : clampPoints(task?.default_points, MAX_ITEM_POINTS);
+  return { points, reason: `Task points (${points}/5)` };
 }
 
 export async function recomputeTaskPoints(taskId, traineeId) {
   if (!taskId || !traineeId) return;
   const { data: task } = await supabase
     .from('tasks')
-    .select('id,deadline')
+    .select('id,deadline,default_points')
     .eq('id', taskId)
     .maybeSingle();
   if (!task) return;
@@ -51,10 +40,10 @@ export async function recomputeTaskPoints(taskId, traineeId) {
   const now = new Date().toISOString();
   const entries = submissions.map((submission) => {
     const calculated = submission.is_historical
-      ? { points: submission.awarded_points ?? submission.points_awarded ?? 0, reason: 'Historical task points' }
+      ? { points: clampPoints(submission.awarded_points ?? submission.points_awarded), reason: 'Historical task points' }
       : submission.points_is_custom
-      ? { points: submission.points_awarded ?? 0, reason: 'Admin-assigned task points' }
-      : pointsForSubmission(submission, task.deadline);
+      ? { points: clampPoints(submission.points_awarded ?? submission.awarded_points), reason: 'Admin-assigned task points' }
+      : pointsForSubmission(submission, task);
     return {
       trainee_id: traineeId,
       source_type: 'task',
@@ -70,33 +59,18 @@ export async function recomputeTaskPoints(taskId, traineeId) {
 
 export async function recomputeEventPoints(eventId, traineeId) {
   if (!eventId || !traineeId) return;
-  await supabase
-    .from('points_ledger')
-    .delete()
-    .eq('trainee_id', traineeId)
-    .eq('source_type', 'attendance')
-    .eq('event_id', eventId);
-  const { data: event } = await supabase
-    .from('events')
-    .select('id,type,title')
-    .eq('id', eventId)
-    .maybeSingle();
-  if (!event || event.type === 'announcement') return;
-  const { data: att } = await supabase
-    .from('attendance')
-    .select('status')
-    .eq('event_id', eventId)
-    .eq('trainee_id', traineeId)
-    .maybeSingle();
-  if (!att || att.status !== 'present') return;
-  await supabase.from('points_ledger').insert({
-    trainee_id: traineeId,
-    source_type: 'attendance',
-    event_id: eventId,
-    points: 1,
-    reason: `Present at ${event.title}`,
-    updated_at: new Date().toISOString(),
-  });
+  const { data: event } = await supabase.from('events').select('id,type,title').eq('id', eventId).maybeSingle();
+  if (!event) return;
+  const speech = event.type === 'public_speaking_talk';
+  const session = ['learning_session', 'workshop_other'].includes(event.type);
+  const table = speech ? 'speech_scores' : session ? 'session_attendance' : 'event_attendance';
+  const key = speech ? 'speech_id' : session ? 'session_id' : 'event_id';
+  const sourceType = speech ? 'speaking_topic' : session ? 'session' : 'event';
+  await supabase.from('points_ledger').delete().eq('trainee_id', traineeId).eq('source_type', sourceType).eq('event_id', eventId);
+  const { data: score } = await supabase.from(table).select('points_awarded').eq(key, eventId).eq('trainee_id', traineeId).maybeSingle();
+  const points = clampPoints(score?.points_awarded);
+  if (!points) return;
+  await supabase.from('points_ledger').insert({ trainee_id: traineeId, source_type: sourceType, event_id: eventId, points, reason: `${event.title} (${points}/5)`, updated_at: new Date().toISOString() });
 }
 
 export async function recomputeTrainee(traineeId) {
@@ -109,14 +83,13 @@ export async function recomputeTrainee(traineeId) {
   for (const taskId of taskIds) {
     await recomputeTaskPoints(taskId, traineeId);
   }
-  const { data: att } = await supabase
-    .from('attendance')
-    .select('event_id')
-    .eq('trainee_id', traineeId);
-  const eventIds = [...new Set((att || []).map((a) => a.event_id))];
-  for (const eventId of eventIds) {
-    await recomputeEventPoints(eventId, traineeId);
-  }
+  const [{ data: eventScores }, { data: sessionScores }, { data: speechScores }] = await Promise.all([
+    supabase.from('event_attendance').select('event_id').eq('trainee_id', traineeId),
+    supabase.from('session_attendance').select('session_id').eq('trainee_id', traineeId),
+    supabase.from('speech_scores').select('speech_id').eq('trainee_id', traineeId),
+  ]);
+  const eventIds = [...new Set([...(eventScores || []).map((row) => row.event_id), ...(sessionScores || []).map((row) => row.session_id), ...(speechScores || []).map((row) => row.speech_id)])];
+  for (const eventId of eventIds) await recomputeEventPoints(eventId, traineeId);
 }
 
 /** Leaderboard: rank, name, points only. Deleted trainees never appear. */
@@ -127,14 +100,21 @@ export async function getLeaderboard() {
     .eq('role', 'trainee')
     .eq('is_hidden', false)
     .eq('leaderboard_hidden', false);
-  const { data: ledger } = await supabase.from('points_ledger').select('trainee_id,points');
+  const [{ data: taskScores }, { data: eventScores }, { data: sessionScores }, { data: speechScores }] = await Promise.all([
+    supabase.from('submissions').select('trainee_id,points_awarded,awarded_points').eq('status', 'approved'),
+    supabase.from('event_attendance').select('trainee_id,points_awarded'),
+    supabase.from('session_attendance').select('trainee_id,points_awarded'),
+    supabase.from('speech_scores').select('trainee_id,points_awarded'),
+  ]);
   const totals = new Map();
   (profiles || []).forEach((p) => totals.set(p.id, 0));
-  (ledger || []).forEach((row) => {
-    if (totals.has(row.trainee_id)) {
-      totals.set(row.trainee_id, totals.get(row.trainee_id) + (row.points || 0));
-    }
+  const addScores = (scores, pick = (row) => row.points_awarded) => (scores || []).forEach((row) => {
+    if (totals.has(row.trainee_id)) totals.set(row.trainee_id, totals.get(row.trainee_id) + clampPoints(pick(row)));
   });
+  addScores(taskScores, (row) => row.points_awarded ?? row.awarded_points);
+  addScores(eventScores);
+  addScores(sessionScores);
+  addScores(speechScores);
   const rows = (profiles || []).map((p) => ({
     trainee_id: p.id,
     full_name: p.full_name,

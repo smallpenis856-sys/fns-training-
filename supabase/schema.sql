@@ -52,7 +52,7 @@ create table if not exists public.tasks (
   deadline timestamptz not null,
   created_by uuid,
   approval_status text not null default 'approved',
-  default_points integer not null default 0,
+  default_points integer not null default 5 check (default_points between 0 and 5),
   send_email_on_publish boolean not null default false,
   email_sent_at timestamptz,
   created_at timestamptz default now(),
@@ -91,8 +91,8 @@ create table if not exists public.submissions (
   reviewed_by uuid,
   is_historical boolean not null default false,
   historical_label text,
-  awarded_points integer not null default 0,
-  points_awarded integer not null default 0,
+  awarded_points integer not null default 0 check (awarded_points between 0 and 5),
+  points_awarded integer not null default 0 check (points_awarded between 0 and 5),
   points_is_custom boolean not null default false,
   submitted_at timestamptz default now(),
   created_at timestamptz default now(),
@@ -106,7 +106,7 @@ create table if not exists public.task_submissions (
   status text not null default 'submitted' check (status in ('pending','submitted','approved','rejected')),
   is_late boolean not null default false,
   grade text,
-  points_awarded integer not null default 0,
+  points_awarded integer not null default 0 check (points_awarded between 0 and 5),
   points_is_custom boolean not null default false,
   reviewed_by uuid references public.profiles(id),
   reviewed_at timestamptz,
@@ -155,6 +155,37 @@ create table if not exists public.events (
   send_email_on_publish boolean not null default false,
   email_sent_at timestamptz,
   created_at timestamptz default now()
+);
+
+create table if not exists public.event_attendance (
+  id uuid primary key default gen_random_uuid(),
+  event_id integer not null references public.events(id) on delete cascade,
+  trainee_id uuid not null references public.profiles(id) on delete cascade,
+  attended boolean not null default false,
+  points_awarded integer not null default 0 check (points_awarded in (0, 5)),
+  marked_by uuid references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  unique (event_id, trainee_id)
+);
+create table if not exists public.session_attendance (
+  id uuid primary key default gen_random_uuid(),
+  session_id integer not null references public.events(id) on delete cascade,
+  trainee_id uuid not null references public.profiles(id) on delete cascade,
+  attended boolean not null default false,
+  points_awarded integer not null default 0 check (points_awarded in (0, 5)),
+  marked_by uuid references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  unique (session_id, trainee_id)
+);
+create table if not exists public.speech_scores (
+  id uuid primary key default gen_random_uuid(),
+  speech_id integer not null references public.events(id) on delete cascade,
+  trainee_id uuid not null references public.profiles(id) on delete cascade,
+  points_awarded integer not null default 0 check (points_awarded between 0 and 5),
+  notes text,
+  marked_by uuid references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  unique (speech_id, trainee_id)
 );
 
 create table if not exists public.attendance (
@@ -231,6 +262,9 @@ alter table public.submissions enable row level security;
 alter table public.submission_files enable row level security;
 alter table public.events enable row level security;
 alter table public.attendance enable row level security;
+alter table public.event_attendance enable row level security;
+alter table public.session_attendance enable row level security;
+alter table public.speech_scores enable row level security;
 alter table public.points_ledger enable row level security;
 alter table public.email_log enable row level security;
 alter table public.activity_log enable row level security;
@@ -436,6 +470,13 @@ drop policy if exists admins_update_profiles on public.profiles;
 create policy admins_update_profiles on public.profiles
   for update to authenticated using (public.is_admin_profile())
   with check (public.is_admin_profile());
+create policy trainees_read_own_event_attendance on public.event_attendance for select to authenticated using (trainee_id = auth.uid() or public.is_admin_profile());
+create policy admins_manage_event_attendance on public.event_attendance for all to authenticated using (public.is_admin_profile()) with check (public.is_admin_profile());
+create policy trainees_read_own_session_attendance on public.session_attendance for select to authenticated using (trainee_id = auth.uid() or public.is_admin_profile());
+create policy admins_manage_session_attendance on public.session_attendance for all to authenticated using (public.is_admin_profile()) with check (public.is_admin_profile());
+create policy trainees_read_own_speech_scores on public.speech_scores for select to authenticated using (trainee_id = auth.uid() or public.is_admin_profile());
+create policy admins_manage_speech_scores on public.speech_scores for all to authenticated using (public.is_admin_profile()) with check (public.is_admin_profile());
+grant select, insert, update, delete on public.event_attendance, public.session_attendance, public.speech_scores to authenticated, service_role;
 create or replace view public.leaderboard_profiles as
   select id, full_name, case when is_deleted then 'removed' else enrollment_status end as enrollment_status
   from public.profiles where role = 'trainee' and is_hidden = false and leaderboard_hidden = false;

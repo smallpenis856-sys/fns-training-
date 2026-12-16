@@ -58,11 +58,11 @@ function TaskForm({
   const [removedFileIds, setRemovedFileIds] = useState<number[]>([]);
   const [assignTo, setAssignTo] = useState<'all' | 'individual'>('all');
   const [selected, setSelected] = useState<string[]>([]);
-  const [defaultPoints, setDefaultPoints] = useState('0');
+  const [defaultPoints, setDefaultPoints] = useState('5');
   const [markAlreadySubmitted, setMarkAlreadySubmitted] = useState(false);
   const [lateSubmission, setLateSubmission] = useState(false);
   const [grade, setGrade] = useState('');
-  const [pointsAwarded, setPointsAwarded] = useState('0');
+  const [pointsAwarded, setPointsAwarded] = useState('5');
   const [extraTrainees, setExtraTrainees] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -77,11 +77,11 @@ function TaskForm({
     setFiles([]);
     setAssignTo('all');
     setSelected([]);
-    setDefaultPoints(String(task?.default_points ?? 0));
+    setDefaultPoints(String(task?.default_points ?? 5));
     setMarkAlreadySubmitted(false);
     setLateSubmission(false);
     setGrade('');
-    setPointsAwarded(String(task?.default_points ?? 0));
+    setPointsAwarded(String(task?.default_points ?? 5));
     setExtraTrainees([]);
     setErrors({});
   }, [open, task, nextTitle]);
@@ -98,8 +98,8 @@ function TaskForm({
     if (!task && assignTo === 'individual' && selected.length === 0) {
       nextErrors.trainees = 'Please select at least one trainee.';
     }
-    if (!Number.isInteger(Number(defaultPoints)) || Number(defaultPoints) < 0) nextErrors.points = 'Default points must be a whole number of 0 or more.';
-    if (markAlreadySubmitted && (!Number.isInteger(Number(pointsAwarded)) || Number(pointsAwarded) < 0)) nextErrors.points = 'Points assigned must be a whole number of 0 or more.';
+    if (!Number.isInteger(Number(defaultPoints)) || Number(defaultPoints) < 0 || Number(defaultPoints) > 5) nextErrors.points = 'Default points must be a whole number from 0 to 5.';
+    if (markAlreadySubmitted && (!Number.isInteger(Number(pointsAwarded)) || Number(pointsAwarded) < 0 || Number(pointsAwarded) > 5)) nextErrors.points = 'Points assigned must be a whole number from 0 to 5.';
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       return;
@@ -329,7 +329,7 @@ function TaskForm({
         )}
         {!task ? <div className="space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
           <Field label="Default points for this task" error={errors.points} hint="Used to prefill the points award when marking this task approved.">
-            <input type="number" min="0" max="1000" step="1" className={inputClass} value={defaultPoints} onChange={(event) => { setDefaultPoints(event.target.value); if (markAlreadySubmitted) setPointsAwarded(event.target.value); }} />
+            <input type="number" min="0" max="5" step="1" className={inputClass} value={defaultPoints} onChange={(event) => { setDefaultPoints(event.target.value); if (markAlreadySubmitted) setPointsAwarded(event.target.value); }} />
           </Field>
           <label className="flex min-h-12 items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-[#146C38] dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
             <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#146C38]" checked={markAlreadySubmitted} onChange={(event) => { setMarkAlreadySubmitted(event.target.checked); if (event.target.checked) setPointsAwarded(defaultPoints); }} />
@@ -338,7 +338,7 @@ function TaskForm({
           {markAlreadySubmitted ? <div className="grid gap-3 rounded-xl bg-white p-3 dark:bg-slate-900 sm:grid-cols-3">
             <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-amber-500" checked={lateSubmission} onChange={(event) => setLateSubmission(event.target.checked)} />Late Submission</label>
             <Field label="Grade"><select className={inputClass} value={grade} onChange={(event) => setGrade(event.target.value)}><option value="">None</option>{['A+', 'A', 'B', 'C', 'D', 'Pass'].map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
-            <Field label="Points Assigned" error={errors.points}><input type="number" min="0" max="1000" step="1" className={inputClass} value={pointsAwarded} onChange={(event) => setPointsAwarded(event.target.value)} /></Field>
+            <Field label="Points Assigned" error={errors.points}><input type="number" min="0" max="5" step="1" className={inputClass} value={pointsAwarded} onChange={(event) => setPointsAwarded(event.target.value)} /></Field>
           </div> : null}
         </div> : null}
       </div>

@@ -22,13 +22,16 @@ export default async function handler(req, res) {
         supabase.from('submissions').select('*').order('submitted_at', { ascending: false }),
         supabase.from('events').select('*').order('starts_at'),
       ]);
-    const [{ data: assignments }, { data: attendance }, { data: ledger }, { data: subFiles }, { data: taskFiles }] =
+    const [{ data: assignments }, { data: attendance }, { data: ledger }, { data: subFiles }, { data: taskFiles }, { data: eventScores }, { data: sessionScores }, { data: speechScores }] =
       await Promise.all([
         supabase.from('task_assignments').select('*'),
         supabase.from('attendance').select('*'),
         supabase.from('points_ledger').select('*'),
         supabase.from('submission_files').select('id,submission_id,file_name,size_bytes,provider,storage_path,uploaded_at'),
         supabase.from('task_files').select('*'),
+        supabase.from('event_attendance').select('trainee_id,attended,points_awarded'),
+        supabase.from('session_attendance').select('trainee_id,attended,points_awarded'),
+        supabase.from('speech_scores').select('trainee_id,points_awarded'),
       ]);
 
     const nameOf = (id) => (profiles || []).find((p) => p.id === id)?.full_name || 'Deleted trainee';
@@ -63,13 +66,16 @@ export default async function handler(req, res) {
         pending_count: mine.filter((s) => s.status === 'submitted').length,
         grade_counts: gradeCounts,
         attendance_present: present.length,
-        task_points: myLedger
-          .filter((l) => l.source_type === 'task')
-          .reduce((s, l) => s + (l.points || 0), 0),
-        attendance_points: myLedger
-          .filter((l) => l.source_type === 'attendance')
-          .reduce((s, l) => s + (l.points || 0), 0),
-        total_points: myLedger.reduce((s, l) => s + (l.points || 0), 0),
+        task_points: approved.reduce((sum, row) => sum + Math.max(0, Math.min(5, row.points_awarded ?? row.awarded_points ?? 0)), 0),
+        event_points: (eventScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
+        session_points: (sessionScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
+        speaking_topic_points: (speechScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
+        attendance_points: (eventScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
+          + (sessionScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
+        total_points: approved.reduce((sum, row) => sum + Math.max(0, Math.min(5, row.points_awarded ?? row.awarded_points ?? 0)), 0)
+          + (eventScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
+          + (sessionScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
+          + (speechScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
       };
     });
 

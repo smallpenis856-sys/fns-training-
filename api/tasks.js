@@ -209,12 +209,12 @@ export default async function handler(req, res) {
       }
 
       const markAlreadySubmitted = Boolean(body.markAlreadySubmitted);
-      const defaultPoints = Number(body.defaultPoints ?? 0);
+      const defaultPoints = Number(body.defaultPoints ?? 5);
       const pointsAwarded = Number(body.pointsAwarded ?? defaultPoints);
       const grade = body.grade ? String(body.grade).trim() : null;
       const isLate = Boolean(body.isLate);
-      if (!Number.isInteger(defaultPoints) || defaultPoints < 0 || defaultPoints > 1000) return res.status(400).json({ error: 'Default points must be a whole number from 0 to 1000.' });
-      if (markAlreadySubmitted && (!Number.isInteger(pointsAwarded) || pointsAwarded < 0 || pointsAwarded > 1000)) return res.status(400).json({ error: 'Points assigned must be a whole number from 0 to 1000.' });
+      if (!Number.isInteger(defaultPoints) || defaultPoints < 0 || defaultPoints > 5) return res.status(400).json({ error: 'Default points must be a whole number from 0 to 5.' });
+      if (markAlreadySubmitted && (!Number.isInteger(pointsAwarded) || pointsAwarded < 0 || pointsAwarded > 5)) return res.status(400).json({ error: 'Points assigned must be a whole number from 0 to 5.' });
       if (grade && !['A+', 'A', 'B', 'C', 'D', 'PASS'].includes(grade.toUpperCase())) return res.status(400).json({ error: 'Choose a valid grade.' });
       if (markAlreadySubmitted && body.assignTo === 'individual' && (!Array.isArray(body.traineeIds) || body.traineeIds.length === 0)) return res.status(400).json({ error: 'Please select at least one trainee.' });
 

@@ -60,6 +60,12 @@ export default function TraineeDashboard() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    window.addEventListener('focus', refresh);
+    const timer = window.setInterval(refresh, 30_000);
+    return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer); };
+  }, [load]);
   useScrollLock(studentNavOpen);
 
   const notices: Notice[] = useMemo(() => {

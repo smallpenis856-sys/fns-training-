@@ -109,25 +109,34 @@ export default async function handler(req, res) {
       if (error) throw error;
 
       const ids = (trainees || []).map((t) => t.id);
-      const { data: subs } = ids.length
-        ? await supabase
-            .from('submissions')
-            .select('trainee_id,status')
-            .in('trainee_id', ids)
-        : { data: [] };
+      const [{ data: subs }, { data: eventScores }, { data: sessionScores }, { data: speechScores }] = ids.length ? await Promise.all([
+        supabase.from('submissions').select('trainee_id,status,points_awarded,awarded_points').in('trainee_id', ids),
+        supabase.from('event_attendance').select('trainee_id,points_awarded').in('trainee_id', ids),
+        supabase.from('session_attendance').select('trainee_id,points_awarded').in('trainee_id', ids),
+        supabase.from('speech_scores').select('trainee_id,points_awarded').in('trainee_id', ids),
+      ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
       const counts = new Map();
+      const getStats = (id) => {
+        if (!counts.has(id)) counts.set(id, { submitted: 0, approved: 0, rejected: 0, total_points: 0, task_points: 0, event_points: 0, session_points: 0, speaking_topic_points: 0 });
+        return counts.get(id);
+      };
       (subs || []).forEach((s) => {
-        const c = counts.get(s.trainee_id) || { submitted: 0, approved: 0, rejected: 0 };
-        if (s.status === 'approved' || s.status === 'graded') c.approved += 1;
-        else if (s.status === 'rejected') c.rejected += 1;
+        const c = getStats(s.trainee_id);
+        if (s.status === 'approved' || s.status === 'graded') {
+          c.approved += 1;
+          c.task_points += Math.max(0, Math.min(5, s.points_awarded ?? s.awarded_points ?? 0));
+        } else if (s.status === 'rejected') c.rejected += 1;
         else c.submitted += 1;
-        counts.set(s.trainee_id, c);
       });
+      (eventScores || []).forEach((row) => { getStats(row.trainee_id).event_points += row.points_awarded || 0; });
+      (sessionScores || []).forEach((row) => { getStats(row.trainee_id).session_points += row.points_awarded || 0; });
+      (speechScores || []).forEach((row) => { getStats(row.trainee_id).speaking_topic_points += row.points_awarded || 0; });
+      counts.forEach((c) => { c.total_points = c.task_points + c.event_points + c.session_points + c.speaking_topic_points; });
 
       return res.status(200).json(
         (trainees || []).map((t) => ({
           ...t,
-          stats: counts.get(t.id) || { submitted: 0, approved: 0, rejected: 0 },
+          stats: counts.get(t.id) || { submitted: 0, approved: 0, rejected: 0, total_points: 0, task_points: 0, event_points: 0, session_points: 0, speaking_topic_points: 0 },
         }))
       );
     }
@@ -142,7 +151,7 @@ export default async function handler(req, res) {
         const isLate = Boolean(body.isLate);
         const gradeInput = String(body.grade || '').trim();
         const allowedGrades = ['A+', 'A', 'B', 'C', 'D', 'Pass'];
-        if (!traineeId || !Number.isInteger(taskId) || !Number.isInteger(points) || points < 0 || points > 1000) return res.status(400).json({ error: 'Choose a task and enter whole points from 0 to 1000.' });
+        if (!traineeId || !Number.isInteger(taskId) || !Number.isInteger(points) || points < 0 || points > 5) return res.status(400).json({ error: 'Choose a task and enter whole points from 0 to 5.' });
         if (gradeInput && !allowedGrades.includes(gradeInput)) return res.status(400).json({ error: 'Choose a valid grade.' });
         const [{ data: trainee }, { data: task }, { data: assignment }] = await Promise.all([
           supabase.from('profiles').select('id,full_name').eq('id', traineeId).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).maybeSingle(),
@@ -190,7 +199,7 @@ export default async function handler(req, res) {
         const submittedAt = new Date(`${completionDate}T12:00:00+05:00`).toISOString();
         const completionLabel = String(body.completionLabel || '').trim().slice(0, 80) || null;
         const points = Number(body.points ?? 0);
-        if (!Number.isInteger(points) || points < 0 || points > 1000) return res.status(400).json({ error: 'Points must be a whole number from 0 to 1000.' });
+        if (!Number.isInteger(points) || points < 0 || points > 5) return res.status(400).json({ error: 'Points must be a whole number from 0 to 5.' });
         let tasksToRecord = [];
         if (quickAdd) {
           tasksToRecord = [{ id: null, title, description: String(body.description || '').trim() || null }];

@@ -151,7 +151,7 @@ export default async function handler(req, res) {
         const isLate = decision === 'approved' ? Boolean(body.isLate) : false;
 
         if (grade && !['A+', 'A', 'B', 'C', 'D', 'Pass'].includes(grade)) return res.status(400).json({ error: 'Choose a valid grade.' });
-        if (pointsAwarded !== null && (!Number.isInteger(pointsAwarded) || pointsAwarded < 0 || pointsAwarded > 1000)) return res.status(400).json({ error: 'Points assigned must be a whole number from 0 to 1000.' });
+        if (pointsAwarded !== null && (!Number.isInteger(pointsAwarded) || pointsAwarded < 0 || pointsAwarded > 5)) return res.status(400).json({ error: 'Points assigned must be a whole number from 0 to 5.' });
         if (decision === 'rejected' && !feedback) {
           return res.status(400).json({ error: 'Please write feedback so the trainee knows what to improve.' });
         }
@@ -163,6 +163,8 @@ export default async function handler(req, res) {
           .maybeSingle();
         if (!sub) return res.status(404).json({ error: 'Submission not found.' });
 
+        const { data: taskForScore } = await supabase.from('tasks').select('default_points').eq('id', sub.task_id).maybeSingle();
+        const awardedPoints = decision === 'approved' ? Math.max(0, Math.min(5, pointsAwarded ?? taskForScore?.default_points ?? 5)) : null;
         const reviewedAt = new Date().toISOString();
         const { data: updated, error } = await supabase
           .from('submissions')
@@ -170,7 +172,7 @@ export default async function handler(req, res) {
             status: decision,
             grade,
             is_late: decision === 'approved' ? isLate : sub.is_late,
-            ...(decision === 'approved' && pointsAwarded !== null ? { points_awarded: pointsAwarded, awarded_points: pointsAwarded, points_is_custom: true } : { points_is_custom: false }),
+            ...(decision === 'approved' ? { points_awarded: awardedPoints, awarded_points: awardedPoints, points_is_custom: pointsAwarded !== null } : { points_is_custom: false }),
             feedback,
             reviewed_at: reviewedAt,
             reviewed_by: admin.id,

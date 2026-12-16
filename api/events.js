@@ -3,8 +3,8 @@ import supabase from './db-client.js';
 import { applyCors, formatPkt, handleOptions, BUCKET_TASKS, pktDateString } from '../server/lib/util.js';
 import { getActor, logActivity, requireAdmin } from '../server/lib/auth.js';
 import { recomputeEventPoints } from '../server/lib/points.js';
-import { eventEmailHtml, sendEmail } from '../server/lib/email.js';
 import { createEventImageUploadTarget, getEventImageViewUrl } from '../server/lib/upload.js';
+import { approvalFields } from '../server/lib/approval.js';
 
 function validAnnouncementDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00Z`).getTime());
@@ -44,10 +44,8 @@ export default async function handler(req, res) {
       const eventId = Number(body.eventId);
       const status = body.status;
       if (!Number.isInteger(eventId) || !['going', 'not_going'].includes(status)) return res.status(400).json({ error: 'Choose Going or Not Going.' });
-      const [{ data: profile }, { data: event }] = await Promise.all([
-        supabase.from('profiles').select('id').eq('id', actor.id).eq('role', 'trainee').eq('is_deleted', false).eq('enrollment_status', 'active').maybeSingle(),
-        supabase.from('events').select('id,type,recipient_ids').eq('id', eventId).maybeSingle(),
-      ]);
+      const { data: profile } = await supabase.from('profiles').select('id').eq('id', actor.id).eq('role', 'trainee').eq('is_deleted', false).eq('enrollment_status', 'active').eq('is_hidden', false).maybeSingle();
+      const { data: event } = await supabase.from('events').select('id,type,recipient_ids').eq('id', eventId).maybeSingle();
       if (!profile || !event || event.type !== 'professional_visit' || (event.recipient_ids && !event.recipient_ids.includes(actor.id))) return res.status(404).json({ error: 'This event is unavailable for RSVP.' });
       const { data: saved, error } = await supabase.from('event_rsvps').upsert({ event_id: eventId, trainee_id: actor.id, status, updated_at: new Date().toISOString() }, { onConflict: 'event_id,trainee_id' }).select('status').single();
       if (error) throw error;
@@ -69,7 +67,7 @@ export default async function handler(req, res) {
               .in('event_id', ids)
           : { data: [] };
         return res.status(200).json({
-          events: (events || []).filter((e) => !e.recipient_ids || e.recipient_ids.includes(actor.id)).map((e) => ({
+          events: (events || []).filter((e) => e.approval_status === 'approved' && (!e.recipient_ids || e.recipient_ids.includes(actor.id))).map((e) => ({
             ...e,
             my_attendance: (mine || []).find((m) => m.event_id === e.id)?.status || null,
           })),
@@ -93,13 +91,10 @@ export default async function handler(req, res) {
         events: (events || []).map((e) => ({
           ...e,
           attendance: (attendance || []).filter((a) => a.event_id === e.id),
-          rsvps: (rsvps || []).filter((rsvp) => rsvp.event_id === e.id && (trainees || []).some((trainee) => trainee.id === rsvp.trainee_id)).map((rsvp) => {
-            const trainee = (trainees || []).find((item) => item.id === rsvp.trainee_id);
-            return { ...rsvp, full_name: trainee?.full_name || 'Trainee', roll_number: trainee?.roll_number || null };
-          }),
+          rsvps: (rsvps || []).filter((rsvp) => rsvp.event_id === e.id && (trainees || []).some((trainee) => trainee.id === rsvp.trainee_id)).map((rsvp) => ({ ...rsvp, full_name: (trainees || []).find((trainee) => trainee.id === rsvp.trainee_id)?.full_name || 'Trainee', roll_number: (trainees || []).find((trainee) => trainee.id === rsvp.trainee_id)?.roll_number || null })),
         })),
-        trainees: trainees || [],
         activeTraineeCount: (trainees || []).length,
+        trainees: trainees || [],
       });
     }
 
@@ -183,12 +178,11 @@ export default async function handler(req, res) {
       const recipientIds = Array.isArray(body.recipientIds) ? [...new Set(body.recipientIds.filter((id) => typeof id === 'string' && id))] : [];
       if (recipientIds.length > 1) return res.status(400).json({ error: 'Choose All Trainees or one individual trainee.' });
       if (recipientIds.length) {
-        const { data: recipient } = await supabase.from('profiles').select('id').eq('id', recipientIds[0]).eq('role', 'trainee').eq('is_deleted', false).eq('enrollment_status', 'active').maybeSingle();
+        const { data: recipient } = await supabase.from('profiles').select('id').eq('id', recipientIds[0]).eq('role', 'trainee').eq('is_deleted', false).eq('enrollment_status', 'active').eq('is_hidden', false).maybeSingle();
         if (!recipient) return res.status(400).json({ error: 'The selected trainee is unavailable.' });
       }
       if (!title) return res.status(400).json({ error: 'Please give the event a title.' });
       if (!startsAt) return res.status(400).json({ error: 'Please choose the date and time.' });
-      if (type === 'professional_visit' && !imageUrl) return res.status(400).json({ error: 'An event picture is required.' });
       if (imageUrl) {
         const marker = '/storage/v1/object/public/task-files/event-images/';
         if (!imageUrl.startsWith(process.env.NEXT_PUBLIC_SUPABASE_URL || '') || !imageUrl.includes(marker)) return res.status(400).json({ error: 'Please upload a valid event image.' });
@@ -207,24 +201,10 @@ export default async function handler(req, res) {
       const targetIds = recipientIds.length ? recipientIds : (activeRecipients || []).map((trainee) => trainee.id);
       const { data: event, error } = await supabase
         .from('events')
-        .insert({ type, title, starts_at: startsAt, announcement_date: announcementDate, announcement_time: announcementTime, message, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds, is_pinned: type === 'announcement' && Boolean(body.isPinned) })
+        .insert({ type, title, starts_at: startsAt, announcement_date: announcementDate, announcement_time: announcementTime, message, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds, is_pinned: type === 'announcement' && Boolean(body.isPinned), send_email_on_publish: Boolean(body.sendEmailOnPublish), email_sent_at: null, ...await approvalFields(admin.id) })
         .select()
         .single();
       if (error) throw error;
-
-      const recipients = (activeRecipients || []).filter((trainee) => event.recipient_ids?.includes(trainee.id));
-      for (const t of recipients) {
-        if (!t.real_email) continue;
-        await sendEmail({
-          to: t.real_email,
-          subject:
-            type === 'announcement' ? `Announcement: ${title}` : `Upcoming event: ${title}`,
-          html: eventEmailHtml({ traineeName: t.full_name.split(' ')[0], event }),
-          dedupeKey: `event:${event.id}:${t.id}`,
-          category: 'event',
-          traineeId: t.id,
-        });
-      }
 
       await logActivity({
         actorId: admin.id,
@@ -256,11 +236,30 @@ export default async function handler(req, res) {
       const startsAt = type === 'announcement'
         ? announcementStartsAt(announcementDate, announcementTime, body.startsAt ? new Date(body.startsAt).toISOString() : existing.starts_at)
         : body.startsAt ? new Date(body.startsAt).toISOString() : existing.starts_at;
-      await supabase
-        .from('events')
-        .update({ title, message, starts_at: startsAt, type, announcement_date: announcementDate, announcement_time: announcementTime, location: String(body.location ?? existing.location ?? '').trim() || null, image_url: String(body.imageUrl ?? existing.image_url ?? '').trim() || null, is_pinned: type === 'announcement' ? body.isPinned === undefined ? Boolean(existing.is_pinned) : Boolean(body.isPinned) : false, recipient_ids: Array.isArray(body.recipientIds) ? body.recipientIds : existing.recipient_ids })
-        .eq('id', id);
-      return res.status(200).json({ ok: true });
+      const recipientIds = Array.isArray(body.recipientIds) ? [...new Set(body.recipientIds.filter((recipientId) => typeof recipientId === 'string' && recipientId))] : existing.recipient_ids || [];
+      if (recipientIds.length > 1) return res.status(400).json({ error: 'Choose All Trainees or one individual trainee.' });
+      if (recipientIds.length) {
+        const { data: recipient } = await supabase.from('profiles').select('id').eq('id', recipientIds[0]).eq('role', 'trainee').eq('is_deleted', false).eq('enrollment_status', 'active').eq('is_hidden', false).maybeSingle();
+        if (!recipient) return res.status(400).json({ error: 'The selected trainee is unavailable.' });
+      }
+      const { data: activeRecipients } = await supabase.from('profiles').select('id').eq('role', 'trainee').eq('is_deleted', false).eq('enrollment_status', 'active')
+        .eq('is_hidden', false);
+      const targetIds = recipientIds.length ? recipientIds : (activeRecipients || []).map((recipient) => recipient.id);
+      const { error } = await supabase.from('events').update({
+        title, message, starts_at: startsAt, type,
+        announcement_date: announcementDate,
+        announcement_time: announcementTime,
+        location: String(body.location ?? existing.location ?? '').trim() || null,
+        image_url: String(body.imageUrl ?? existing.image_url ?? '').trim() || null,
+        is_pinned: type === 'announcement' ? body.isPinned === undefined ? Boolean(existing.is_pinned) : Boolean(body.isPinned) : false,
+        recipient_ids: targetIds,
+        send_email_on_publish: body.sendEmailOnPublish === undefined ? Boolean(existing.send_email_on_publish) : Boolean(body.sendEmailOnPublish),
+        email_sent_at: existing.email_sent_at || null,
+        ...await approvalFields(admin.id),
+        updated_at: new Date().toISOString(),
+      }).eq('id', id);
+      if (error) throw error;
+      return res.status(200).json({ ok: true, message: 'Submitted for Admin Officer approval (0/2 approved).' });
     }
 
     if (req.method === 'DELETE') {

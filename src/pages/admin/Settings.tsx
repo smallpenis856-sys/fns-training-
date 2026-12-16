@@ -45,6 +45,8 @@ interface SettingsResponse {
   };
 }
 
+interface OfficerOption { id: string; full_name: string; username: string; officer_slot: 1 | 2 | null }
+
 interface StorageResponse {
   storage: {
     supabase_bytes: number;
@@ -77,6 +79,7 @@ interface FullReport {
 
 const TABS = [
   { key: 'contact', label: 'Contact' },
+  { key: 'approvals', label: 'Admin Officers' },
   { key: 'export', label: 'Export' },
   { key: 'storage', label: 'Storage' },
   { key: 'emails', label: 'Emails' },
@@ -104,6 +107,13 @@ export default function Settings() {
   const [info, setInfo] = useState<SettingsResponse | null>(null);
   const [storage, setStorage] = useState<StorageResponse | null>(null);
   const [emails, setEmails] = useState<EmailLogRow[]>([]);
+  const [officers, setOfficers] = useState<OfficerOption[]>([]);
+  const [officer1Id, setOfficer1Id] = useState('');
+  const [officer2Id, setOfficer2Id] = useState('');
+  const [newOfficerName, setNewOfficerName] = useState('');
+  const [newOfficerUsername, setNewOfficerUsername] = useState('');
+  const [newOfficerEmail, setNewOfficerEmail] = useState('');
+  const [newOfficerPassword, setNewOfficerPassword] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -121,14 +131,18 @@ export default function Settings() {
 
   const load = useCallback(async () => {
     try {
-      const [settingsRes, storageRes, emailRes] = await Promise.all([
+      const [settingsRes, storageRes, emailRes, officerRes] = await Promise.all([
         apiGet<SettingsResponse>('/api/admin?section=settings'),
         apiGet<StorageResponse>('/api/admin?section=storage'),
         apiGet<{ emails: EmailLogRow[] }>('/api/admin?section=emails'),
+        apiGet<{ officers: OfficerOption[] }>('/api/approvals?action=officers'),
       ]);
       setInfo(settingsRes);
       setStorage(storageRes);
       setEmails(emailRes.emails);
+      setOfficers(officerRes.officers);
+      setOfficer1Id(officerRes.officers.find((officer) => officer.officer_slot === 1)?.id || '');
+      setOfficer2Id(officerRes.officers.find((officer) => officer.officer_slot === 2)?.id || '');
       setAdminEmail(settingsRes.settings.admin_email || '');
       const savedWhatsApp = settingsRes.settings.admin_whatsapp || '';
       const localDigits = savedWhatsApp.replace(/\D/g, '').replace(/^92/, '').replace(/^0/, '');
@@ -172,6 +186,31 @@ export default function Settings() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const saveOfficerSlots = async () => {
+    setBusy(true);
+    try {
+      await apiSend('/api/approvals?action=officers', 'POST', { officer1Id, officer2Id });
+      toast.push('Admin Officer approval slots saved.', 'success');
+      await load();
+    } catch (err) { toast.push(err instanceof Error ? err.message : 'Could not save Admin Officers.', 'error'); }
+    finally { setBusy(false); }
+  };
+
+  const createOfficerAccount = async () => {
+    if (!newOfficerName.trim() || !newOfficerUsername.trim() || newOfficerPassword.length < 8) {
+      toast.push('Enter a name, username, and password of at least 8 characters.', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiSend('/api/approvals?action=officer-account', 'POST', { full_name: newOfficerName, username: newOfficerUsername, real_email: newOfficerEmail, password: newOfficerPassword });
+      setNewOfficerName(''); setNewOfficerUsername(''); setNewOfficerEmail(''); setNewOfficerPassword('');
+      toast.push('Admin Officer account created. Assign it to a slot above.', 'success');
+      await load();
+    } catch (err) { toast.push(err instanceof Error ? err.message : 'Could not create Admin Officer account.', 'error'); }
+    finally { setBusy(false); }
   };
 
   const exportAll = async (): Promise<FullReport> => {
@@ -308,6 +347,28 @@ export default function Settings() {
           </button>
         ))}
       </div>
+
+      {tab === 'approvals' ? <div className="space-y-4">
+        <Card className="max-w-3xl space-y-4 p-5">
+          <h2 className="text-base font-extrabold">Two Admin Officer approval slots</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300">Every new or edited Task, Event, Session, Speech, and Announcement stays unpublished until both officers approve. Rejections require a reason.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Admin Officer 1"><select className={inputClass} value={officer1Id} onChange={(event) => setOfficer1Id(event.target.value)}><option value="">Choose an Admin Officer</option>{officers.map((officer) => <option key={officer.id} value={officer.id}>{officer.full_name} (@{officer.username})</option>)}</select></Field>
+            <Field label="Admin Officer 2"><select className={inputClass} value={officer2Id} onChange={(event) => setOfficer2Id(event.target.value)}><option value="">Choose a different Admin Officer</option>{officers.map((officer) => <option key={officer.id} value={officer.id} disabled={officer.id === officer1Id}>{officer.full_name} (@{officer.username})</option>)}</select></Field>
+          </div>
+          <Button onClick={() => void saveOfficerSlots()} loading={busy} disabled={!officer1Id || !officer2Id || officer1Id === officer2Id}>Save officer slots</Button>
+        </Card>
+        <Card className="max-w-3xl space-y-4 p-5">
+          <h2 className="text-base font-extrabold">Create another Admin Officer</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Full name"><input className={inputClass} value={newOfficerName} onChange={(event) => setNewOfficerName(event.target.value)} /></Field>
+            <Field label="Username"><input className={inputClass} value={newOfficerUsername} onChange={(event) => setNewOfficerUsername(event.target.value.toLowerCase())} autoCapitalize="none" /></Field>
+            <Field label="Contact email (optional)"><input className={inputClass} value={newOfficerEmail} onChange={(event) => setNewOfficerEmail(event.target.value)} /></Field>
+            <Field label="Password (minimum 8 characters)"><input type="password" className={inputClass} value={newOfficerPassword} onChange={(event) => setNewOfficerPassword(event.target.value)} /></Field>
+          </div>
+          <Button variant="secondary" onClick={() => void createOfficerAccount()} loading={busy}>Create Admin Officer account</Button>
+        </Card>
+      </div> : null}
 
       {tab === 'contact' ? (
         <Card className="max-w-2xl space-y-4 p-5">

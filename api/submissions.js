@@ -214,6 +214,7 @@ export default async function handler(req, res) {
 
       const { data: task } = await supabase.from('tasks').select('*').eq('id', taskId).maybeSingle();
       if (!task) return res.status(404).json({ error: 'Task not found.' });
+      if (task.approval_status !== 'approved') return res.status(403).json({ error: 'This task is not published yet.' });
       const { data: existing } = await supabase.from('submissions').select('id').eq('task_id', taskId).eq('trainee_id', actor.id).limit(1);
       if (existing?.length) return res.status(403).json({ error: 'This assignment has already been submitted and is locked.' });
       const { data: assignment } = await supabase

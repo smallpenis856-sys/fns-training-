@@ -10,9 +10,9 @@ import {
 } from '../server/lib/util.js';
 import { getActor, logActivity, requireAdmin } from '../server/lib/auth.js';
 import { createTaskUploadTarget } from '../server/lib/upload.js';
-import { sendEmail, taskEmailHtml } from '../server/lib/email.js';
 import { skipPastReminders } from '../server/lib/reminders.js';
 import { recomputeTaskPoints } from '../server/lib/points.js';
+import { approvalFields, resetApprovalFields } from '../server/lib/approval.js';
 
 const appUrl = () => process.env.APP_URL || process.env.VITE_APP_URL || '';
 
@@ -25,29 +25,6 @@ async function activeTrainees() {
     .eq('enrollment_status', 'active')
     .eq('is_hidden', false);
   return data || [];
-}
-
-async function notifyNewTask(task, traineeIds) {
-  const { data: profiles } = await supabase
-    .from('profiles')
-    .select('id,full_name,real_email')
-    .in('id', traineeIds);
-  for (const p of profiles || []) {
-    if (!p.real_email) continue;
-    await sendEmail({
-      to: p.real_email,
-      subject: `New task: ${task.title}`,
-      html: taskEmailHtml({
-        traineeName: p.full_name.split(' ')[0],
-        task,
-        kind: 'new',
-        appUrl: appUrl(),
-      }),
-      dedupeKey: `newtask:${task.id}:${p.id}`,
-      category: 'new_task',
-      traineeId: p.id,
-    });
-  }
 }
 
 export default async function handler(req, res) {
@@ -71,6 +48,8 @@ export default async function handler(req, res) {
           .maybeSingle();
         if (!file) return res.status(404).json({ error: 'File not found.' });
         if (!isAdmin) {
+          const { data: visibleTask } = await supabase.from('tasks').select('approval_status').eq('id', file.task_id).maybeSingle();
+          if (visibleTask?.approval_status !== 'approved') return res.status(403).json({ error: 'This task is not published yet.' });
           const { data: assignment } = await supabase
             .from('task_assignments')
             .select('id')
@@ -109,9 +88,8 @@ export default async function handler(req, res) {
         const { data: profiles } = ids.length
           ? await supabase
               .from('profiles')
-              .select('id,full_name,username,is_deleted')
+              .select('id,full_name,username,is_deleted,is_hidden')
               .in('id', ids)
-              .eq('is_hidden', false)
           : { data: [] };
         const { data: subs } = await supabase
           .from('submissions')
@@ -121,7 +99,7 @@ export default async function handler(req, res) {
         const now = Date.now();
         const overdue = new Date(task.deadline).getTime() < now;
         const rows = (profiles || [])
-          .filter((p) => !p.is_deleted)
+          .filter((p) => !p.is_deleted && !p.is_hidden)
           .map((p) => {
             const mine = (subs || []).filter((s) => s.trainee_id === p.id);
             const latest = mine[0] || null;
@@ -159,7 +137,7 @@ export default async function handler(req, res) {
       }
 
       let query = supabase.from('tasks').select('*').order('deadline', { ascending: true });
-      if (taskIds) query = query.in('id', taskIds);
+      if (taskIds) query = query.in('id', taskIds).eq('approval_status', 'approved');
       const { data: tasks, error } = await query;
       if (error) throw error;
       const ids = (tasks || []).map((t) => t.id);
@@ -234,7 +212,9 @@ export default async function handler(req, res) {
           title,
           description,
           deadline,
-          created_by: admin.id,
+          send_email_on_publish: Boolean(body.sendEmailOnPublish),
+          email_sent_at: null,
+          ...await approvalFields(admin.id),
         })
         .select()
         .single();
@@ -275,8 +255,7 @@ export default async function handler(req, res) {
         detail: `Created task "${title}" for ${traineeIds.length} trainee(s), deadline ${formatPkt(deadline)}`,
       });
 
-      await notifyNewTask(task, traineeIds).catch((e) => console.error('new task email', e));
-      return res.status(201).json({ task });
+      return res.status(201).json({ task, message: 'Submitted for Admin Officer approval (0/2 approved).' });
     }
 
     // ------------------------------------------------------------ PUT
@@ -299,7 +278,7 @@ export default async function handler(req, res) {
 
       await supabase
         .from('tasks')
-        .update({ title, description, deadline, updated_at: new Date().toISOString() })
+        .update({ title, description, deadline, send_email_on_publish: Boolean(existing.send_email_on_publish), email_sent_at: existing.email_sent_at || null, updated_at: new Date().toISOString(), ...await approvalFields(admin.id) })
         .eq('id', id);
 
       if (Array.isArray(body.addFiles) && body.addFiles.length > 0) {
@@ -337,37 +316,10 @@ export default async function handler(req, res) {
           await supabase
             .from('task_assignments')
             .insert(fresh.map((t) => ({ task_id: id, trainee_id: t })));
-          const { data: task } = await supabase.from('tasks').select('*').eq('id', id).maybeSingle();
-          await notifyNewTask(task, fresh).catch(() => {});
         }
       }
 
       if (deadlineChanged) {
-        const { data: assignments } = await supabase
-          .from('task_assignments')
-          .select('trainee_id')
-          .eq('task_id', id);
-        const ids = (assignments || []).map((a) => a.trainee_id);
-        const { data: profiles } = ids.length
-          ? await supabase.from('profiles').select('id,full_name,real_email').in('id', ids).eq('is_deleted', false).eq('enrollment_status', 'active')
-          : { data: [] };
-        const { data: task } = await supabase.from('tasks').select('*').eq('id', id).maybeSingle();
-        for (const p of profiles || []) {
-          if (!p.real_email) continue;
-          await sendEmail({
-            to: p.real_email,
-            subject: `Deadline changed: ${task.title}`,
-            html: taskEmailHtml({
-              traineeName: p.full_name.split(' ')[0],
-              task,
-              kind: 'deadline_changed',
-              appUrl: appUrl(),
-            }),
-            dedupeKey: `deadline:${id}:${p.id}:${deadline}`,
-            category: 'deadline_changed',
-            traineeId: p.id,
-          });
-        }
         await skipPastReminders(id, deadline);
         await logActivity({
           actorId: admin.id,

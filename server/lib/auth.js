@@ -37,5 +37,5 @@ export async function requireAdmin(req, res) {
 }
 
 export function publicProfile(p) {
-  return { id: p.id, role: p.role, username: p.username, full_name: p.full_name, real_email: p.real_email || '', roll_number: p.roll_number || '', batch: p.batch || '', department: p.department || '' };
+  return { id: p.id, role: p.role, username: p.username, full_name: p.full_name, real_email: p.real_email || '', roll_number: p.roll_number || '', batch: p.batch || '', department: p.department || '', enrollment_status: p.enrollment_status || 'active', officer_slot: p.officer_slot || null };
 }

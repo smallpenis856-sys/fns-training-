@@ -76,7 +76,7 @@ export async function runReminderSweep({ force = false } = {}) {
     return { ran: false, reason: `Reminders send at ${hour}:00 Asia/Karachi`, sent: queued.sent, queuedFailed: queued.failed };
   }
 
-  const { data: tasks } = await supabase.from('tasks').select('*').order('deadline');
+  const { data: tasks } = await supabase.from('tasks').select('*').eq('approval_status', 'approved').order('deadline');
   const { data: assignments } = await supabase.from('task_assignments').select('task_id,trainee_id');
   const { data: submissions } = await supabase
     .from('submissions')

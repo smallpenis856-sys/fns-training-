@@ -11,6 +11,7 @@ export interface Profile {
   department?: string | null;
   enrollment_status?: 'active' | 'left' | 'removed';
   is_hidden?: boolean;
+  officer_slot?: 1 | 2 | null;
 }
 
 export interface PublicSettings {
@@ -70,6 +71,13 @@ export interface Task {
   submission_count?: number;
   pending_review_count?: number;
   approved_count?: number;
+  approval_status?: 'pending_approval' | 'approved' | 'rejected';
+  send_email_on_publish?: boolean;
+  email_sent_at?: string | null;
+  rejection_reason?: string | null;
+  rejected_by_name?: string | null;
+  officer_1_status?: 'pending' | 'approved' | 'rejected';
+  officer_2_status?: 'pending' | 'approved' | 'rejected';
 }
 
 export type EventType =
@@ -93,11 +101,16 @@ export interface EventItem {
   venue?: string | null;
   meeting_link?: string | null;
   recipient_ids?: string[] | null;
-  my_attendance?: 'present' | 'absent' | null;
-  my_rsvp?: 'going' | 'not_going' | null;
   approval_status?: 'pending_approval' | 'approved' | 'rejected';
+  send_email_on_publish?: boolean;
+  email_sent_at?: string | null;
   rejection_reason?: string | null;
   rejected_by_name?: string | null;
+  created_by?: string | null;
+  officer_1_status?: 'pending' | 'approved' | 'rejected';
+  officer_2_status?: 'pending' | 'approved' | 'rejected';
+  my_attendance?: 'present' | 'absent' | null;
+  my_rsvp?: 'going' | 'not_going' | null;
   is_pinned?: boolean;
   rsvps?: EventRsvpRow[];
   attendance?: AttendanceRow[];

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, ListChecks, FileText, Users, CalendarDays } from 'lucide-react';
+import { Plus, Pencil, Trash2, ListChecks, FileText, Users, CalendarDays, Mail } from 'lucide-react';
 import { apiGet, apiSend } from '../../lib/api';
 import { formatDate, formatBytes, pktDateInput } from '../../lib/format';
 import { uploadTaskFile } from '../../lib/upload';
@@ -75,7 +75,7 @@ function TaskForm({
     setErrors({});
   }, [open, task, nextTitle]);
 
-  const save = async () => {
+  const save = async (sendEmailOnPublish = false) => {
     const nextErrors: Record<string, string> = {};
     if (!title.trim()) nextErrors.title = 'Please enter a task title.';
     if (!description.trim()) nextErrors.description = 'Please enter a task description.';
@@ -103,7 +103,7 @@ function TaskForm({
           removeFileIds: removedFileIds,
           addTraineeIds: extraTrainees,
         });
-        toast.push('Task updated.', 'success');
+        toast.push('Submitted for Admin Officer approval (0/2 approved).', 'success');
       } else {
         await apiSend('/api/tasks', 'POST', {
           title,
@@ -112,8 +112,9 @@ function TaskForm({
           files: files.map((f) => ({ file_name: f.fileName, path: f.path, mime_type: f.mimeType, size: f.size })),
           assignTo,
           traineeIds: selected,
+          sendEmailOnPublish,
         });
-        toast.push('Task created and trainees notified by email.', 'success');
+        toast.push(sendEmailOnPublish ? 'Created with email enabled — submitted for Admin Officer approval.' : 'Created without email — submitted for Admin Officer approval.', 'success');
       }
       await onSaved();
       onClose();
@@ -136,12 +137,11 @@ function TaskForm({
       size="lg"
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button onClick={save} loading={busy}>
-            {task ? 'Save changes' : 'Create task'}
-          </Button>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
+          {task ? <Button onClick={() => void save()} loading={busy}>Save changes</Button> : <>
+            <button type="button" onClick={() => void save(false)} disabled={busy} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#146C38] bg-white px-5 py-3 text-sm font-bold text-[#146C38] hover:bg-[#F2F9F4] disabled:opacity-50">Create</button>
+            <button type="button" onClick={() => void save(true)} disabled={busy} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#146C38] px-5 py-3 text-sm font-bold text-white hover:bg-[#0f542b] disabled:opacity-50"><Mail className="h-4 w-4"/>Create &amp; Email</button>
+          </>}
         </div>
       }
     >
@@ -317,6 +317,7 @@ function TaskForm({
 export default function Tasks() {
   const toast = useToast();
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [listFilter, setListFilter] = useState<'all' | 'returned'>('all');
   const [trainees, setTrainees] = useState<AdminTrainee[]>([]);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
@@ -361,6 +362,17 @@ export default function Tasks() {
     void load();
   }, [load]);
 
+  const sendTaskEmail = async (task: Task) => {
+    setBusy(true);
+    try {
+      await apiSend('/api/approvals', 'POST', { action: 'send-email', contentType: 'task', id: task.id });
+      toast.push('Email notification sent to active trainees.', 'success');
+      await load();
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not send task email.', 'error');
+    } finally { setBusy(false); }
+  };
+
   const remove = async () => {
     if (!deleting) return;
     setBusy(true);
@@ -393,6 +405,8 @@ export default function Tasks() {
         }
       />
 
+      <div className="flex gap-2"><Button size="sm" variant={listFilter === 'all' ? 'primary' : 'secondary'} onClick={() => setListFilter('all')}>All Tasks</Button><Button size="sm" variant={listFilter === 'returned' ? 'primary' : 'secondary'} onClick={() => setListFilter('returned')}>Returned / Rejected</Button></div>
+
       {loading ? (
         <div className="space-y-3">
           <Skeleton className="h-28" />
@@ -412,7 +426,7 @@ export default function Tasks() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {tasks.map((task) => {
+          {tasks.filter((task) => listFilter === 'all' || task.approval_status === 'rejected').map((task) => {
             const assignee = task.assigned_ids?.length === 1
               ? trainees.find((trainee) => trainee.id === task.assigned_ids?.[0])
               : null;
@@ -421,9 +435,10 @@ export default function Tasks() {
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                 <div className="min-w-0 flex-1">
                   {assignee ? <span className="mb-2 inline-flex rounded-full border border-orange-200 bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">{assignee.full_name}</span> : null}
-                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
-                    {task.title}
-                  </h2>
+                  <h2 className="break-words text-lg font-bold leading-snug text-gray-900 dark:text-slate-50 sm:text-xl">{task.title}</h2>
+                  {task.approval_status ? <span className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${task.approval_status === 'rejected' ? 'bg-rose-100 text-rose-700' : task.approval_status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>{task.approval_status === 'pending_approval' ? 'Pending approval · 0/2' : task.approval_status === 'rejected' ? 'Rejected' : 'Approved'}</span>
+                  : null}
+                  {task.rejection_reason ? <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><strong>Rejected By:</strong> {task.rejected_by_name || 'Admin Officer'}<br/><strong>Reason:</strong> {task.rejection_reason}</p> : null}
                   <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                     <CalendarDays className="h-3.5 w-3.5" />
                     Deadline · {formatDate(task.deadline)}
@@ -452,6 +467,7 @@ export default function Tasks() {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {task.approval_status === 'approved' && !task.email_sent_at ? <Button size="sm" variant="secondary" icon={<Mail className="h-4 w-4" />} disabled={busy} onClick={() => void sendTaskEmail(task)}>Send Email</Button> : null}
                   <Button
                     size="sm"
                     variant="secondary"

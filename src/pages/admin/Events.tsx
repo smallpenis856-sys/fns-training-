@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Check, Clock3, MapPin, Pin, Plus, Trash2, Users, Video, XCircle } from 'lucide-react';
+import { CalendarDays, Check, Clock3, Mail, MapPin, Pin, Plus, Trash2, Users, Video, XCircle } from 'lucide-react';
 import { apiGet, apiSend } from '../../lib/api';
 import {
   eventTypeEmoji,
@@ -215,7 +215,18 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     return () => window.clearInterval(refresh);
   }, [load, pageType]);
 
-  const create = async () => {
+  const sendEventEmail = async (event: EventItem) => {
+    setBusy(true);
+    try {
+      await apiSend('/api/approvals', 'POST', { action: 'send-email', contentType: 'event', id: event.id });
+      toast.push('Email notification sent to active trainees.', 'success');
+      await load();
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not send event email.', 'error');
+    } finally { setBusy(false); }
+  };
+
+  const create = async (sendEmailOnPublish = false) => {
     const next: Record<string, string> = {};
     if (!title.trim()) next.title = 'Please enter a title.';
     if (pageType !== 'announcement' && !when) next.when = 'Please choose the date and time.';
@@ -245,9 +256,10 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         imageUrl: submitImageUrl,
         location,
         recipientIds: assignTo === 'individual' ? [selectedRecipientId] : [],
+        sendEmailOnPublish: editingEvent ? Boolean(editingEvent.send_email_on_publish) : sendEmailOnPublish,
       };
       await apiSend('/api/events', editingEvent ? 'PUT' : 'POST', payload);
-      toast.push('Submitted for Admin Officer approval (0/2 approved).', 'success');
+      toast.push(editingEvent ? 'Submitted for Admin Officer approval (0/2 approved).' : sendEmailOnPublish ? 'Created with email enabled — submitted for Admin Officer approval.' : 'Created without email — submitted for Admin Officer approval.', 'success');
       setCreateOpen(false);
       setEditingEvent(null);
       setTitle('');
@@ -400,6 +412,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                     </> : null}
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    {event.approval_status === 'approved' && !event.email_sent_at ? <Button size="sm" variant="secondary" icon={<Mail className="h-4 w-4" />} disabled={busy} onClick={() => void sendEventEmail(event)}>Send Email</Button> : null}
                     {pageType === 'announcement' ? <Button size="sm" variant="secondary" icon={<Pin className="h-4 w-4" />} onClick={() => void togglePin(event)}>{event.is_pinned ? 'Unpin' : 'Pin'}</Button> : null}
                     <Button size="sm" variant="secondary" onClick={() => openEdit(event)}>Edit &amp; Resubmit</Button>
                     {pageType === 'event' && event.type !== 'announcement' ? (
@@ -434,12 +447,11 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         title={editingEvent ? 'Edit & Resubmit' : newLabel}
         footer={
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="secondary" onClick={() => { setCreateOpen(false); setEditingEvent(null); }} disabled={busy}>
-              Cancel
-            </Button>
-            <Button onClick={create} loading={busy} disabled={uploadingImage}>
-              Submit for approval
-            </Button>
+            <Button variant="secondary" onClick={() => { setCreateOpen(false); setEditingEvent(null); }} disabled={busy}>Cancel</Button>
+            {editingEvent ? <Button onClick={() => void create()} loading={busy} disabled={uploadingImage}>Save &amp; Resubmit</Button> : <>
+              <button type="button" onClick={() => void create(false)} disabled={busy || uploadingImage} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#146C38] bg-white px-5 py-3 text-sm font-bold text-[#146C38] hover:bg-[#F2F9F4] disabled:opacity-50">Create</button>
+              <button type="button" onClick={() => void create(true)} disabled={busy || uploadingImage} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#146C38] px-5 py-3 text-sm font-bold text-white hover:bg-[#0f542b] disabled:opacity-50"><Mail className="h-4 w-4"/>Create &amp; Email</button>
+            </>}
           </div>
         }
       >

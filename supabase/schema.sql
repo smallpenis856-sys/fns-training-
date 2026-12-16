@@ -45,6 +45,8 @@ create table if not exists public.tasks (
   deadline timestamptz not null,
   created_by uuid,
   approval_status text not null default 'approved',
+  send_email_on_publish boolean not null default false,
+  email_sent_at timestamptz,
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
@@ -106,6 +108,8 @@ create table if not exists public.events (
   title text not null,
   starts_at timestamptz not null,
   message text,
+  send_email_on_publish boolean not null default false,
+  email_sent_at timestamptz,
   created_at timestamptz default now()
 );
 
@@ -325,6 +329,38 @@ drop trigger if exists protect_trainee_academic_details on public.profiles;
 create trigger protect_trainee_academic_details
 before update on public.profiles
 for each row execute function public.prevent_trainee_academic_detail_updates();
+
+-- Two-Officer approval and email-delivery state for content creation.
+alter table public.profiles add column if not exists officer_slot smallint;
+create unique index if not exists profiles_unique_officer_slot on public.profiles(officer_slot) where officer_slot in (1,2);
+alter table public.tasks
+  add column if not exists officer_1_id uuid references public.profiles(id),
+  add column if not exists officer_1_status text not null default 'pending',
+  add column if not exists officer_1_comment text,
+  add column if not exists officer_1_reviewed_at timestamptz,
+  add column if not exists officer_2_id uuid references public.profiles(id),
+  add column if not exists officer_2_status text not null default 'pending',
+  add column if not exists officer_2_comment text,
+  add column if not exists officer_2_reviewed_at timestamptz,
+  add column if not exists rejection_reason text,
+  add column if not exists rejected_by_name text,
+  add column if not exists send_email_on_publish boolean not null default false,
+  add column if not exists email_sent_at timestamptz;
+alter table public.events
+  add column if not exists created_by uuid references public.profiles(id),
+  add column if not exists approval_status text not null default 'approved',
+  add column if not exists officer_1_id uuid references public.profiles(id),
+  add column if not exists officer_1_status text not null default 'pending',
+  add column if not exists officer_1_comment text,
+  add column if not exists officer_1_reviewed_at timestamptz,
+  add column if not exists officer_2_id uuid references public.profiles(id),
+  add column if not exists officer_2_status text not null default 'pending',
+  add column if not exists officer_2_comment text,
+  add column if not exists officer_2_reviewed_at timestamptz,
+  add column if not exists rejection_reason text,
+  add column if not exists rejected_by_name text,
+  add column if not exists send_email_on_publish boolean not null default false,
+  add column if not exists email_sent_at timestamptz;
 
 -- Enrollment state controls future recipients and is exposed to authenticated
 -- leaderboard readers through a narrow projection rather than profile rows.

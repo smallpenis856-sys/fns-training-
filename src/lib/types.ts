@@ -254,7 +254,7 @@ export interface AdminSubmission {
   submitted_at: string;
   reviewed_at: string | null;
   files: HydratedSubmissionFile[];
-  task: { id: number; title: string; deadline: string; default_points?: number } | null;
+  task: { id: number; title: string; deadline: string; description?: string | null; default_points?: number } | null;
   trainee: { id: string; full_name: string; username: string } | null;
 }
 

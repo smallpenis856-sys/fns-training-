@@ -6,6 +6,7 @@ import { formatDateTime } from '../../lib/format';
 import type { AdminSubmission } from '../../lib/types';
 import { Button, Card, EmptyState, PageHeader, Skeleton } from '../../components/ui';
 import { LateChip } from '../../components/StatusChip';
+import { FormattedText } from '../../components/FormattedText';
 
 function reviewWaitLabel(submittedAt: string) {
   const hours = Math.floor((Date.now() - new Date(submittedAt).getTime()) / 3600000);
@@ -67,7 +68,7 @@ export default function ReviewQueue() {
         <div className="space-y-3">
           {items.map((item) => (
             <Link key={item.id} to={`/admin/review/${item.id}`} className="block">
-              <Card className="p-4 transition hover:border-teal-400 hover:shadow-md">
+              <Card className="border border-gray-200/80 p-4 transition hover:border-teal-400 hover:shadow-md dark:border-slate-700">
                 <div className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -83,6 +84,7 @@ export default function ReviewQueue() {
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       {formatDateTime(item.submitted_at)} · {item.files.length} file(s)
                     </p>
+                    {item.task?.description ? <div className="mt-3 mb-3 rounded-xl border border-[#146C38]/35 bg-[#F2F9F4] p-3.5 sm:p-4 text-sm text-gray-800 leading-relaxed whitespace-pre-line break-words dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-slate-200"><FormattedText>{item.task.description}</FormattedText></div> : null}
                   </div>
                   <ArrowRight className="h-5 w-5 shrink-0 text-slate-400" />
                 </div>

@@ -401,7 +401,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
             const individualRecipient = event.recipient_ids?.length === 1 ? trainees.find((trainee) => trainee.id === event.recipient_ids?.[0]) : null;
             const venueIsUrl = /^https?:\/\//i.test(venueOrLink);
             return (
-              <Card key={event.id} className="p-4">
+              <Card key={event.id} className="border border-gray-200/80 p-4 dark:border-slate-700">
                 {event.image_url ? <img src={event.image_url} alt={event.title} className="mb-4 aspect-square w-full max-w-sm rounded-xl bg-gray-100 object-cover" /> : null}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                   <div className="min-w-0 flex-1">
@@ -424,9 +424,9 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                       {venueOrLink && event.type !== 'professional_visit' && !venueIsUrl ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs"><Video className="h-3.5 w-3.5" />{venueOrLink}</span> : null}
                     </div>
                     {event.message ? (
-                      <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 break-anywhere">
+                      <div className="mt-3 mb-3 rounded-xl border border-[#146C38]/35 bg-[#F2F9F4] p-3.5 sm:p-4 text-sm text-gray-800 leading-relaxed whitespace-pre-line break-words dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-slate-200">
                         <FormattedText>{event.message}</FormattedText>
-                      </p>
+                      </div>
                     ) : null}
                     {event.type !== 'announcement' ? <>
                       {event.type === 'public_speaking_talk'

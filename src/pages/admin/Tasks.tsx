@@ -463,7 +463,7 @@ export default function Tasks() {
               ? trainees.find((trainee) => trainee.id === task.assigned_ids?.[0])
               : null;
             return (
-            <Card key={task.id} className="p-5">
+            <Card key={task.id} className="border border-gray-200/80 p-5 dark:border-slate-700">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                 <div className="min-w-0 flex-1">
                   {assignee ? <span className="mb-2 inline-flex rounded-full border border-orange-200 bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">{assignee.full_name}</span> : null}
@@ -476,9 +476,9 @@ export default function Tasks() {
                     Deadline · {formatDate(task.deadline)}
                   </span>
                   {task.description ? (
-                    <p className="mt-2 line-clamp-2 text-sm text-slate-600 dark:text-slate-300">
+                    <div className="mt-3 mb-3 rounded-xl border border-[#146C38]/35 bg-[#F2F9F4] p-3.5 sm:p-4 text-sm text-gray-800 leading-relaxed whitespace-pre-line break-words dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-slate-200">
                       <FormattedText>{task.description}</FormattedText>
-                    </p>
+                    </div>
                   ) : null}
                   <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
                     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-slate-600 dark:bg-slate-800 dark:text-slate-300">

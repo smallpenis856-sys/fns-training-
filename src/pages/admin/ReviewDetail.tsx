@@ -17,6 +17,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { Button, Card, Field, Skeleton, inputClass } from '../../components/ui';
 import { GradeChip, LateChip, StatusChip } from '../../components/StatusChip';
 import { FilePreview } from '../../components/FilePreview';
+import { FormattedText } from '../../components/FormattedText';
 import type { PreviewFile } from '../../components/FilePreview';
 
 export default function ReviewDetail() {
@@ -115,7 +116,7 @@ export default function ReviewDetail() {
         Back to pending review
       </Button>
 
-      <Card className="p-5">
+      <Card className="border border-gray-200/80 p-5 dark:border-slate-700">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold uppercase tracking-wide text-teal-600 dark:text-teal-400">
@@ -142,6 +143,7 @@ export default function ReviewDetail() {
           </div>
         </div>
 
+        {submission.task?.description ? <div className="mt-3 mb-3 rounded-xl border border-[#146C38]/35 bg-[#F2F9F4] p-3.5 sm:p-4 text-sm text-gray-800 leading-relaxed whitespace-pre-line break-words dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-slate-200"><FormattedText>{submission.task.description}</FormattedText></div> : null}
         {submission.note ? (
           <div className="mt-4 flex gap-2 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
             <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />

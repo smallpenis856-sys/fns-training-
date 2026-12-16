@@ -146,7 +146,6 @@ export interface LeaderboardRow {
   full_name: string;
   enrollment_status?: 'active' | 'left' | 'removed';
   points: number;
-  leaderboard_points?: number;
   is_me?: boolean;
 }
 
@@ -155,8 +154,6 @@ export interface ProgressSummary {
   late_count: number;
   grade_counts: Record<string, number>;
   total_points: number;
-  leaderboard_points: number;
-  event_attendance_count: number;
   task_points: number;
   event_points: number;
   session_points: number;
@@ -223,7 +220,7 @@ export interface AdminTrainee {
   enrollment_status?: 'active' | 'left' | 'removed';
   created_at: string;
   is_deleted: boolean;
-  stats: { submitted: number; approved: number; rejected: number; total_points: number; leaderboard_points: number; event_attendance_count: number; task_points: number; event_points: number; session_points: number; speaking_topic_points: number };
+  stats: { submitted: number; approved: number; rejected: number; total_points: number; task_points: number; event_points: number; session_points: number; speaking_topic_points: number };
 }
 
 export interface HydratedSubmissionFile {
@@ -292,7 +289,6 @@ export interface SummaryRow {
   speaking_topic_points: number;
   attendance_points: number;
   total_points: number;
-  leaderboard_points: number;
 }
 
 export interface EmailLogRow {

@@ -19,8 +19,7 @@ function EnrollmentLabel({ status }: { status?: LeaderboardRow['enrollment_statu
 export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
   const topThree = rows.slice(0, 3);
   const remaining = rows.slice(3);
-  const score = (row: LeaderboardRow) => row.leaderboard_points ?? row.points;
-  const maxPoints = Math.max(1, ...rows.map((row) => Math.max(0, score(row))));
+  const maxPoints = Math.max(1, ...rows.map((row) => Math.max(0, row.points)));
 
   return (
     <section className="overflow-hidden rounded-3xl bg-white text-slate-900 shadow-lg ring-1 ring-slate-200 dark:bg-[#171821] dark:text-slate-100 dark:ring-white/5">
@@ -39,7 +38,6 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
           <Gift className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
           <p><span className="font-bold">Top Performer Reward:</span> The best performer will receive a special gift from the company!</p>
         </div>
-        <p className="-mt-3 mb-5 px-1 text-[11px] text-slate-500 opacity-80 dark:text-slate-400">Ranked fairly on Tasks, Sessions &amp; Speaking Topics only — in-person Event attendance is tracked separately.</p>
 
         {rows.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-10 text-center dark:border-white/10 dark:bg-white/[0.03]">
@@ -73,7 +71,7 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                     <p className={`mt-2 w-full truncate text-center text-xs sm:text-sm ${row.enrollment_status && row.enrollment_status !== 'active' ? 'font-medium text-gray-400' : 'font-semibold text-slate-900 dark:text-slate-100'}`}>
                       {row.full_name}<EnrollmentLabel status={row.enrollment_status} />
                     </p>
-                    <p className={`mb-2 text-[11px] ${row.enrollment_status && row.enrollment_status !== 'active' ? 'text-gray-400' : 'text-slate-500 dark:text-slate-400'}`}>{score(row)} points</p>
+                    <p className={`mb-2 text-[11px] ${row.enrollment_status && row.enrollment_status !== 'active' ? 'text-gray-400' : 'text-slate-500 dark:text-slate-400'}`}>{row.points} points</p>
                     <div
                       className={`flex w-full max-w-32 items-start justify-center rounded-t-2xl border-t border-slate-200 bg-gradient-to-b from-slate-100 via-slate-200 to-slate-300 pt-4 text-3xl font-extrabold shadow-inner dark:border-white/20 dark:from-slate-500/90 dark:via-slate-800 dark:to-[#11121a] ${row.enrollment_status && row.enrollment_status !== 'active' ? 'text-gray-400' : 'text-slate-700 dark:text-white/80'} ${
                         first ? 'h-32' : second ? 'h-24' : 'h-20'
@@ -89,7 +87,7 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
             {remaining.length > 0 ? (
               <ol start={4} aria-label="Remaining leaderboard ranks" className="mt-5 space-y-2">
                 {remaining.map((row) => {
-                  const percent = Math.min(100, Math.round((Math.max(0, score(row)) / maxPoints) * 100));
+                  const percent = Math.min(100, Math.round((Math.max(0, row.points) / maxPoints) * 100));
                   return (
                     <li
                       key={`${row.rank}-${row.full_name}`}
@@ -112,7 +110,7 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                         <p className={`truncate text-sm ${row.enrollment_status && row.enrollment_status !== 'active' ? 'font-medium text-gray-400' : 'font-semibold text-slate-900 dark:text-slate-100'}`}>
                           {row.full_name}<EnrollmentLabel status={row.enrollment_status} />{row.is_me ? <span className="ml-1 text-teal-700 dark:text-teal-300">(you)</span> : null}
                         </p>
-                        <p className={`text-xs ${row.enrollment_status && row.enrollment_status !== 'active' ? 'text-gray-400' : 'text-slate-500 dark:text-slate-400'}`}>{score(row)} points</p>
+                        <p className={`text-xs ${row.enrollment_status && row.enrollment_status !== 'active' ? 'text-gray-400' : 'text-slate-500 dark:text-slate-400'}`}>{row.points} points</p>
                       </div>
                       <div
                         className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full p-[3px]"

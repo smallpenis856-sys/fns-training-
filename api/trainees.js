@@ -111,13 +111,13 @@ export default async function handler(req, res) {
       const ids = (trainees || []).map((t) => t.id);
       const [{ data: subs }, { data: eventScores }, { data: sessionScores }, { data: speechScores }] = ids.length ? await Promise.all([
         supabase.from('submissions').select('trainee_id,status,points_awarded,awarded_points').in('trainee_id', ids),
-        supabase.from('event_attendance').select('trainee_id,attended,points_awarded').in('trainee_id', ids),
+        supabase.from('event_attendance').select('trainee_id,points_awarded').in('trainee_id', ids),
         supabase.from('session_attendance').select('trainee_id,points_awarded').in('trainee_id', ids),
         supabase.from('speech_scores').select('trainee_id,points_awarded').in('trainee_id', ids),
       ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
       const counts = new Map();
       const getStats = (id) => {
-        if (!counts.has(id)) counts.set(id, { submitted: 0, approved: 0, rejected: 0, total_points: 0, leaderboard_points: 0, event_attendance_count: 0, task_points: 0, event_points: 0, session_points: 0, speaking_topic_points: 0 });
+        if (!counts.has(id)) counts.set(id, { submitted: 0, approved: 0, rejected: 0, total_points: 0, task_points: 0, event_points: 0, session_points: 0, speaking_topic_points: 0 });
         return counts.get(id);
       };
       (subs || []).forEach((s) => {
@@ -128,22 +128,15 @@ export default async function handler(req, res) {
         } else if (s.status === 'rejected') c.rejected += 1;
         else c.submitted += 1;
       });
-      (eventScores || []).forEach((row) => {
-        const stats = getStats(row.trainee_id);
-        stats.event_points += row.points_awarded || 0;
-        if (row.attended) stats.event_attendance_count += 1;
-      });
+      (eventScores || []).forEach((row) => { getStats(row.trainee_id).event_points += row.points_awarded || 0; });
       (sessionScores || []).forEach((row) => { getStats(row.trainee_id).session_points += row.points_awarded || 0; });
       (speechScores || []).forEach((row) => { getStats(row.trainee_id).speaking_topic_points += row.points_awarded || 0; });
-      counts.forEach((c) => {
-        c.leaderboard_points = c.task_points + c.session_points + c.speaking_topic_points;
-        c.total_points = c.leaderboard_points;
-      });
+      counts.forEach((c) => { c.total_points = c.task_points + c.event_points + c.session_points + c.speaking_topic_points; });
 
       return res.status(200).json(
         (trainees || []).map((t) => ({
           ...t,
-          stats: counts.get(t.id) || { submitted: 0, approved: 0, rejected: 0, total_points: 0, leaderboard_points: 0, event_attendance_count: 0, task_points: 0, event_points: 0, session_points: 0, speaking_topic_points: 0 },
+          stats: counts.get(t.id) || { submitted: 0, approved: 0, rejected: 0, total_points: 0, task_points: 0, event_points: 0, session_points: 0, speaking_topic_points: 0 },
         }))
       );
     }

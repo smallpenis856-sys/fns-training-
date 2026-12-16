@@ -31,7 +31,7 @@ async function traineeView(actor, settings) {
       supabase.from('attendance').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('event_rsvps').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('notification_reads').select('notification_id').eq('trainee_id', actor.id),
-      supabase.from('event_attendance').select('event_id,attended,points_awarded').eq('trainee_id', actor.id),
+      supabase.from('event_attendance').select('event_id,points_awarded').eq('trainee_id', actor.id),
       supabase.from('session_attendance').select('session_id,points_awarded').eq('trainee_id', actor.id),
       supabase.from('speech_scores').select('speech_id,points_awarded').eq('trainee_id', actor.id),
       getLeaderboard(),
@@ -83,13 +83,10 @@ async function traineeView(actor, settings) {
     event_points: (eventScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
     session_points: (sessionScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
     speaking_topic_points: (speechScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
-    leaderboard_points: approved.reduce((sum, row) => sum + Math.max(0, Math.min(5, row.points_awarded ?? row.awarded_points ?? 0)), 0)
-      + (sessionScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
-      + (speechScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
     total_points: approved.reduce((sum, row) => sum + Math.max(0, Math.min(5, row.points_awarded ?? row.awarded_points ?? 0)), 0)
+      + (eventScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
       + (sessionScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
       + (speechScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
-    event_attendance_count: (eventScores || []).filter((row) => row.attended).length,
     attendance_points: (eventScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
       + (sessionScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
     points_detail: ledger || [],
@@ -108,8 +105,7 @@ async function traineeView(actor, settings) {
       rank: row.rank,
       full_name: row.full_name,
       enrollment_status: row.enrollment_status,
-      points: row.leaderboard_points,
-      leaderboard_points: row.leaderboard_points,
+      points: row.points,
       is_me: row.trainee_id === actor.id,
     })),
   };

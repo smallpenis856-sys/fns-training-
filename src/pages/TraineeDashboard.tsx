@@ -68,6 +68,7 @@ export default function TraineeDashboard() {
     data.tasks.forEach((task) => {
       const status = taskStatus(task);
       if (status === 'approved' || status === 'submitted') return;
+      if (typeof task.deadline !== 'string' || !task.deadline.trim() || !Number.isFinite(new Date(task.deadline).getTime())) return;
       const notificationId = `task:${task.id}`;
       if (readIds.has(notificationId)) return;
       if (isOverdue(task, now)) {
@@ -78,10 +79,11 @@ export default function TraineeDashboard() {
       if (timer.ms < 48 * 3600000) list.push({ id: notificationId, notificationId, targetType: 'task', targetId: task.id, title: task.title, kind: 'due', detail: timer.text });
     });
     data.events.forEach((event) => {
+      if (event.type === 'announcement' || typeof event.starts_at !== 'string' || !event.starts_at.trim()) return;
       const startsAt = new Date(event.starts_at).getTime();
       const notificationId = `event:${event.id}`;
-      if (readIds.has(notificationId) || startsAt < now - 7 * 86400000 || startsAt > now + 48 * 3600000) return;
-      list.push({ id: notificationId, notificationId, targetType: 'event', targetId: event.id, title: event.title, kind: startsAt < now ? 'overdue' : 'due', detail: startsAt < now ? 'Event has passed' : `Upcoming · ${new Date(event.starts_at).toLocaleString()}` });
+      if (!Number.isFinite(startsAt) || startsAt <= now || startsAt > now + 48 * 3600000 || readIds.has(notificationId)) return;
+      list.push({ id: notificationId, notificationId, targetType: 'event', targetId: event.id, title: event.title, kind: 'due', detail: `Upcoming · ${new Date(event.starts_at).toLocaleString()}` });
     });
     return list;
   }, [data, now]);

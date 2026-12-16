@@ -1,4 +1,4 @@
-import type { Submission, Task, TaskStatus } from './types';
+import type { EventItem, Submission, Task, TaskStatus } from './types';
 
 export function taskStatus(task: Task): TaskStatus {
   const subs = task.submissions || [];
@@ -14,7 +14,15 @@ export function latestSubmission(task: Task): Submission | null {
 }
 
 export function isOverdue(task: Task, now: number): boolean {
-  return new Date(task.deadline).getTime() < now && (task.submissions || []).length === 0;
+  const deadline = typeof task.deadline === 'string' ? task.deadline.trim() : '';
+  const deadlineTime = deadline ? new Date(deadline).getTime() : Number.NaN;
+  return Number.isFinite(deadlineTime) && deadlineTime < now && (task.submissions || []).length === 0;
+}
+
+export function isPastEvent(event: Pick<EventItem, 'type' | 'starts_at'>, now: number): boolean {
+  if (event.type !== 'professional_visit' || typeof event.starts_at !== 'string' || !event.starts_at.trim()) return false;
+  const eventTime = new Date(event.starts_at).getTime();
+  return Number.isFinite(eventTime) && eventTime < now;
 }
 
 export interface TaskBuckets {

@@ -24,7 +24,7 @@ export function NotificationBell({ notices }: { notices: Notice[] }) {
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
-  const overdue = notices.filter((n) => n.kind === 'overdue').length;
+  const overdue = notices.filter((n) => n.kind === 'overdue' && n.targetType === 'task').length;
   const due = notices.filter((n) => n.kind === 'due').length;
 
   return (
@@ -38,8 +38,8 @@ export function NotificationBell({ notices }: { notices: Notice[] }) {
         aria-expanded={open}
       >
         <Bell className="h-5 w-5 fill-current" strokeWidth={1.8} />
-        {notices.length > 0 ? (
-          <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full border-2 border-gray-100 bg-rose-500 dark:border-slate-800" aria-label={`${notices.length} unread notifications`} />
+        {overdue > 0 ? (
+          <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full border-2 border-gray-100 bg-rose-500 dark:border-slate-800" aria-label={`${overdue} overdue tasks`} />
         ) : null}
       </button>
 

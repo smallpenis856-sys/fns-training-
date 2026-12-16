@@ -35,7 +35,7 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
             : <span className="inline-flex items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs"><MapPin className="h-3.5 w-3.5" />{venueOrLink}</span>
             : null}
         </div>
-        {event.message ? <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300 break-anywhere">{event.message}</p> : null}
+        {event.message ? <div className="mt-3 rounded-xl border border-[#146C38]/35 bg-[#F2F9F4] p-4 text-sm text-gray-800 leading-relaxed whitespace-pre-line break-anywhere dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-slate-200">{event.message}</div> : null}
       </div>
     </Card>
     {lightboxOpen && event.image_url ? <div className="fixed inset-0 z-[120] flex h-dvh items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label={`${event.title} image`} onClick={() => setLightboxOpen(false)}>

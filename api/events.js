@@ -175,7 +175,7 @@ export default async function handler(req, res) {
       const targetIds = recipientIds.length ? recipientIds : (activeRecipients || []).map((trainee) => trainee.id);
       const { data: event, error } = await supabase
         .from('events')
-        .insert({ type, title, starts_at: startsAt, announcement_date: announcementDate, announcement_time: announcementTime, message, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds })
+        .insert({ type, title, starts_at: startsAt, announcement_date: announcementDate, announcement_time: announcementTime, message, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds, is_pinned: type === 'announcement' && Boolean(body.isPinned) })
         .select()
         .single();
       if (error) throw error;
@@ -226,7 +226,7 @@ export default async function handler(req, res) {
         : body.startsAt ? new Date(body.startsAt).toISOString() : existing.starts_at;
       await supabase
         .from('events')
-        .update({ title, message, starts_at: startsAt, type, announcement_date: announcementDate, announcement_time: announcementTime })
+        .update({ title, message, starts_at: startsAt, type, announcement_date: announcementDate, announcement_time: announcementTime, location: String(body.location ?? existing.location ?? '').trim() || null, image_url: String(body.imageUrl ?? existing.image_url ?? '').trim() || null, is_pinned: type === 'announcement' ? body.isPinned === undefined ? Boolean(existing.is_pinned) : Boolean(body.isPinned) : false, recipient_ids: Array.isArray(body.recipientIds) ? body.recipientIds : existing.recipient_ids })
         .eq('id', id);
       return res.status(200).json({ ok: true });
     }

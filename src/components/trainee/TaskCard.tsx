@@ -392,7 +392,7 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
 
           </div>
         ) : null}
-        <div className="mt-4 border-t border-gray-100 pt-3 dark:border-slate-800"><a href={whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with task: ${task.title}`)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300"><WhatsAppIcon /> Ask about this on WhatsApp</a></div>
+        <div className="mt-4 border-t border-gray-100 pt-3 dark:border-slate-800"><a href={whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with task: ${task.title}`)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 transition active:scale-[0.99] dark:bg-emerald-950/40 dark:text-emerald-300 sm:w-auto"><WhatsAppIcon /> Ask about this on WhatsApp</a></div>
       </div>
 
       <Modal open={submitModalOpen} onClose={() => setSubmitModalOpen(false)} title="Submit your file">

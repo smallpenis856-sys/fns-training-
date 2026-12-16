@@ -90,7 +90,20 @@ export interface EventItem {
   meeting_link?: string | null;
   recipient_ids?: string[] | null;
   my_attendance?: 'present' | 'absent' | null;
+  my_rsvp?: 'going' | 'not_going' | null;
+  is_pinned?: boolean;
+  rsvps?: EventRsvpRow[];
   attendance?: AttendanceRow[];
+}
+
+export interface EventRsvpRow {
+  id?: string;
+  event_id: number;
+  trainee_id: string;
+  status: 'going' | 'not_going';
+  updated_at?: string;
+  full_name?: string;
+  roll_number?: string | null;
 }
 
 export interface AttendanceRow {

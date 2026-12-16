@@ -26,7 +26,13 @@ export default function EventsPage() {
 
   const eventItems = data?.events.filter((event) => event.type === 'professional_visit' || event.type === 'announcement') || [];
   const events = data ? eventItems.filter((event) => filter === 'upcoming' ? new Date(event.starts_at).getTime() >= now : new Date(event.starts_at).getTime() < now)
-    .sort((a, b) => filter === 'upcoming' ? new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime() : new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime()) : [];
+    .sort((a, b) => {
+      const aPinned = a.type === 'announcement' && Boolean(a.is_pinned);
+      const bPinned = b.type === 'announcement' && Boolean(b.is_pinned);
+      if (aPinned !== bPinned) return aPinned ? -1 : 1;
+      if (a.type === 'announcement' && b.type === 'announcement') return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      return filter === 'upcoming' ? new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime() : new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime();
+    }) : [];
 
   useEffect(() => {
     const targetId = navState.targetType === 'event' ? Number(navState.targetId) : queryTargetType === 'event' ? queryTargetId : null;

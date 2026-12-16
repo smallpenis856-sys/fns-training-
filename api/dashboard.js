@@ -17,7 +17,7 @@ async function traineeView(actor, settings) {
     .eq('trainee_id', actor.id);
   const taskIds = (assignments || []).map((a) => a.task_id);
 
-  const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, { data: notificationReads }, leaderboard] =
+  const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, { data: rsvps }, { data: notificationReads }, leaderboard] =
     await Promise.all([
       taskIds.length
         ? supabase.from('tasks').select('*').in('id', taskIds).order('deadline')
@@ -27,8 +27,9 @@ async function traineeView(actor, settings) {
         .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at')
         .eq('trainee_id', actor.id)
         .order('submitted_at', { ascending: false }),
-      supabase.from('events').select('*').order('created_at', { ascending: false }),
+      supabase.from('events').select('*').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('attendance').select('event_id,status').eq('trainee_id', actor.id),
+      supabase.from('event_rsvps').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('notification_reads').select('notification_id').eq('trainee_id', actor.id),
       getLeaderboard(),
     ]);
@@ -67,6 +68,7 @@ async function traineeView(actor, settings) {
     ...event,
     image_url: event.image_url ? await getEventImageViewUrl(event.image_url) : null,
     my_attendance: (attendance || []).find((a) => a.event_id === event.id)?.status || null,
+    my_rsvp: (rsvps || []).find((rsvp) => rsvp.event_id === event.id)?.status || null,
   })));
 
   const progress = {

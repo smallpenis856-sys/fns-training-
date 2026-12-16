@@ -139,7 +139,7 @@ export default async function handler(req, res) {
         if (quickAdd && !title) return res.status(400).json({ error: 'Enter a task title.' });
         if (!quickAdd && taskIds.length === 0) return res.status(400).json({ error: 'Select at least one task.' });
         const completionDate = String(body.completionDate || new Date().toISOString().slice(0, 10));
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(completionDate) || Number.isNaN(new Date(`${completionDate}T00:00:00Z`).getTime())) return res.status(400).json({ error: 'Enter a valid completion date.' });
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(completionDate) || Number.isNaN(new Date(`${completionDate}T00:00:00Z`).getTime())) return res.status(400).json({ error: 'Enter a valid completion date.' });
         const submittedAt = new Date(`${completionDate}T12:00:00+05:00`).toISOString();
         const completionLabel = String(body.completionLabel || '').trim().slice(0, 80) || null;
         const points = Number(body.points ?? 0);

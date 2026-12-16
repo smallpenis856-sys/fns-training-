@@ -45,8 +45,8 @@ export default async function handler(req, res) {
       const status = body.status;
       if (!Number.isInteger(eventId) || !['going', 'not_going'].includes(status)) return res.status(400).json({ error: 'Choose Going or Not Going.' });
       const { data: profile } = await supabase.from('profiles').select('id').eq('id', actor.id).eq('role', 'trainee').eq('is_deleted', false).eq('enrollment_status', 'active').eq('is_hidden', false).maybeSingle();
-      const { data: event } = await supabase.from('events').select('id,type,recipient_ids').eq('id', eventId).maybeSingle();
-      if (!profile || !event || event.type !== 'professional_visit' || (event.recipient_ids && !event.recipient_ids.includes(actor.id))) return res.status(404).json({ error: 'This event is unavailable for RSVP.' });
+      const { data: event } = await supabase.from('events').select('id,type,starts_at,recipient_ids').eq('id', eventId).maybeSingle();
+      if (!profile || !event || event.type !== 'professional_visit' || new Date(event.starts_at).getTime() <= Date.now() || (event.recipient_ids && !event.recipient_ids.includes(actor.id))) return res.status(404).json({ error: 'This event is unavailable for RSVP.' });
       const { data: saved, error } = await supabase.from('event_rsvps').upsert({ event_id: eventId, trainee_id: actor.id, status, updated_at: new Date().toISOString() }, { onConflict: 'event_id,trainee_id' }).select('status').single();
       if (error) throw error;
       return res.status(200).json({ rsvp: saved.status });

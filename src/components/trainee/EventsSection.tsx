@@ -15,7 +15,9 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
   const toast = useToast();
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [localRsvp, setLocalRsvp] = useState<{ eventId: number; status: 'going' | 'not_going' | null } | null>(null);
+  const isVisit = event.type === 'professional_visit';
   const rsvp = localRsvp?.eventId === event.id ? localRsvp.status : event.my_rsvp || null;
+  const isUpcomingVisit = isVisit && new Date(event.starts_at).getTime() > Date.now();
   const [savingRsvp, setSavingRsvp] = useState(false);
   const saveRsvp = async (status: 'going' | 'not_going') => {
     const previous = rsvp;
@@ -26,7 +28,6 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
     finally { setSavingRsvp(false); }
   };
   useScrollLock(lightboxOpen);
-  const isVisit = event.type === 'professional_visit';
   const isAnnouncement = event.type === 'announcement';
   const venueOrLink = isVisit ? event.location || event.venue || '' : !isAnnouncement ? event.meeting_link || event.location || '' : '';
   const dateLabel = isAnnouncement ? event.announcement_date ? formatEventDate(`${event.announcement_date}T00:00:00+05:00`) : '' : formatEventDate(event.starts_at);
@@ -55,7 +56,7 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
           {!isVisit && venueOrLink && !venueIsUrl && !event.meeting_link ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs"><Video className="h-3.5 w-3.5" />{venueOrLink}</span> : null}
         </div>
         {event.message ? <div className="mt-3 rounded-xl border border-[#146C38]/35 bg-[#F2F9F4] p-4 text-sm text-gray-800 leading-relaxed whitespace-pre-line break-anywhere dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-slate-200"><FormattedText>{event.message}</FormattedText></div> : null}
-        {isVisit ? <div className="mt-4 grid grid-cols-2 gap-2" aria-label="Event RSVP">
+        {isUpcomingVisit ? <div className="mt-4 grid grid-cols-2 gap-2" aria-label="Event RSVP">
           <button type="button" disabled={savingRsvp} onClick={() => void saveRsvp('going')} aria-pressed={rsvp === 'going'} className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.99] ${rsvp === 'going' ? 'bg-[#146C38] text-white' : 'border border-emerald-200 bg-white text-[#146C38] hover:bg-emerald-50 dark:bg-slate-900'}`}><Check className="h-4 w-4" />Going</button>
           <button type="button" disabled={savingRsvp} onClick={() => void saveRsvp('not_going')} aria-pressed={rsvp === 'not_going'} className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.99] ${rsvp === 'not_going' ? 'bg-[#DC2626] text-white' : 'border border-rose-200 bg-white text-rose-700 hover:bg-rose-50 dark:bg-slate-900'}`}><XCircle className="h-4 w-4" />Not Going</button>
         </div> : null}

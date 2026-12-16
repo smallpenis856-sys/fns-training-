@@ -11,6 +11,16 @@ function initials(name: string) {
     .toUpperCase();
 }
 
+function EnrollmentLabel({ status }: { status?: LeaderboardRow['enrollment_status'] }) {
+  if (!status || status === 'active') return null;
+  const left = status === 'left';
+  return (
+    <span className={`ml-1 inline-flex rounded-full px-2 py-0.5 align-middle text-[10px] font-bold ${left ? 'bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300' : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400'}`}>
+      {left ? 'Left' : 'Removed'}
+    </span>
+  );
+}
+
 export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
   const topThree = rows.slice(0, 3);
   const remaining = rows.slice(3);
@@ -64,7 +74,7 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                       {initials(row.full_name)}
                     </div>
                     <p className="mt-2 w-full truncate text-center text-xs font-semibold sm:text-sm">
-                      {row.full_name}{row.enrollment_status && row.enrollment_status !== 'active' ? <span className="font-normal text-gray-500"> · {row.enrollment_status === 'left' ? 'Left' : 'Removed'}</span> : null}
+                      {row.full_name} <EnrollmentLabel status={row.enrollment_status} />
                     </p>
                     <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">{row.points} points</p>
                     <div
@@ -103,7 +113,7 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">
-                          {row.full_name}{row.enrollment_status && row.enrollment_status !== 'active' ? <span className="font-normal text-gray-500"> · {row.enrollment_status === 'left' ? 'Left' : 'Removed'}</span> : null}{row.is_me ? <span className="ml-1 text-teal-700 dark:text-teal-300">(you)</span> : null}
+                          {row.full_name} <EnrollmentLabel status={row.enrollment_status} />{row.is_me ? <span className="ml-1 text-teal-700 dark:text-teal-300">(you)</span> : null}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">{row.points} points</p>
                       </div>

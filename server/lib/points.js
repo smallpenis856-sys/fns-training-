@@ -130,9 +130,10 @@ export async function recomputeTrainee(traineeId) {
 export async function getLeaderboard() {
   const { data: profiles } = await supabase
     .from('profiles')
-    .select('id,full_name,enrollment_status,is_deleted')
+    .select('id,full_name,enrollment_status,is_deleted,leaderboard_hidden')
     .eq('role', 'trainee')
-    .eq('is_hidden', false);
+    .eq('is_hidden', false)
+    .eq('leaderboard_hidden', false);
   const { data: ledger } = await supabase.from('points_ledger').select('trainee_id,points');
   const totals = new Map();
   (profiles || []).forEach((p) => totals.set(p.id, 0));

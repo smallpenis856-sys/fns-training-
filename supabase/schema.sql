@@ -331,6 +331,8 @@ for each row execute function public.prevent_trainee_academic_detail_updates();
 alter table public.profiles
   add column if not exists enrollment_status text not null default 'active';
 alter table public.profiles
+  add column if not exists leaderboard_hidden boolean not null default false;
+alter table public.profiles
   drop constraint if exists profiles_enrollment_status_check;
 alter table public.profiles
   add constraint profiles_enrollment_status_check
@@ -348,7 +350,7 @@ create policy admins_update_profiles on public.profiles
   with check (public.is_admin_profile());
 create or replace view public.leaderboard_profiles as
   select id, full_name, case when is_deleted then 'removed' else enrollment_status end as enrollment_status
-  from public.profiles where role = 'trainee' and is_hidden = false;
+  from public.profiles where role = 'trainee' and is_hidden = false and leaderboard_hidden = false;
 grant select on public.leaderboard_profiles to authenticated;
 
 -- Admin-only RPC for atomic, notification-free historical task logging.

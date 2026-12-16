@@ -91,6 +91,9 @@ export interface EventItem {
   recipient_ids?: string[] | null;
   my_attendance?: 'present' | 'absent' | null;
   my_rsvp?: 'going' | 'not_going' | null;
+  approval_status?: 'pending_approval' | 'approved' | 'rejected';
+  rejection_reason?: string | null;
+  rejected_by_name?: string | null;
   is_pinned?: boolean;
   rsvps?: EventRsvpRow[];
   attendance?: AttendanceRow[];

@@ -27,7 +27,19 @@ function initials(name: string) {
 }
 
 function ProfileAvatar({ name }: { name: string }) {
-  return <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#25D366] p-[2px]"><span className="flex h-full w-full items-center justify-center rounded-full bg-white p-[2px]"><span className="flex h-full w-full items-center justify-center rounded-full bg-sky-700 text-sm font-extrabold text-white">{initials(name || 'Trainee')}</span></span></span>;
+  return (
+    <span
+      className="flex h-11 w-11 aspect-square shrink-0 items-center justify-center rounded-full p-[3px]"
+      style={{
+        background: 'conic-gradient(from 180deg, #0B4A25 0deg, #146C38 90deg, #22C55E 180deg, #4ADE80 240deg, #16A34A 300deg, #0B4A25 360deg)',
+      }}
+      aria-hidden="true"
+    >
+      <span className="flex h-full w-full aspect-square items-center justify-center rounded-full border border-white bg-emerald-950 text-sm font-extrabold text-white">
+        {initials(name || 'Trainee')}
+      </span>
+    </span>
+  );
 }
 
 const navItems = [

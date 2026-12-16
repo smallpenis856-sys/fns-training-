@@ -170,6 +170,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
   const [openResponsesId, setOpenResponsesId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
+  const [listFilter, setListFilter] = useState<'all' | 'returned'>('all');
   const [attendanceEvent, setAttendanceEvent] = useState<EventItem | null>(null);
   const [deleting, setDeleting] = useState<EventItem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -196,13 +197,10 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
 
   const load = useCallback(async () => {
     try {
-      const [data, responseData] = await Promise.all([
-        apiGet<{ events: EventItem[]; trainees: TraineeOption[] }>('/api/events'),
-        apiGet<{ rsvps: NonNullable<EventItem['rsvps']>; trainees: TraineeOption[]; activeTraineeCount: number }>('/api/rsvps'),
-      ]);
-      setEvents(data.events.map((item) => ({ ...item, rsvps: responseData.rsvps.filter((rsvp) => rsvp.event_id === item.id) })));
-      setTrainees(responseData.trainees);
-      setActiveTraineeCount(responseData.activeTraineeCount);
+      const data = await apiGet<{ events: EventItem[]; trainees: TraineeOption[]; activeTraineeCount: number }>('/api/events');
+      setEvents(data.events);
+      setTrainees(data.trainees);
+      setActiveTraineeCount(data.activeTraineeCount);
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not load events.', 'error');
     } finally {
@@ -249,7 +247,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         recipientIds: assignTo === 'individual' ? [selectedRecipientId] : [],
       };
       await apiSend('/api/events', editingEvent ? 'PUT' : 'POST', payload);
-      toast.push(editingEvent ? 'Event updated.' : 'Post created.', 'success');
+      toast.push('Submitted for Admin Officer approval (0/2 approved).', 'success');
       setCreateOpen(false);
       setEditingEvent(null);
       setTitle('');
@@ -295,7 +293,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     const nextPinned = !event.is_pinned;
     setEvents((current) => current.map((item) => item.id === event.id ? { ...item, is_pinned: nextPinned } : item));
     try {
-      await apiSend('/api/announcement-pin', 'POST', { eventId: event.id, isPinned: nextPinned });
+      await apiSend('/api/events?action=pin', 'POST', { eventId: event.id, isPinned: nextPinned });
       toast.push(nextPinned ? 'Announcement pinned to the top.' : 'Announcement unpinned.', 'success');
       await load();
     } catch (error) {
@@ -319,7 +317,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     }
   };
 
-  const pageEvents = events.filter((event) => PAGE_TYPES[pageType].includes(event.type)).sort((a, b) => pageType === 'announcement' ? Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime() : 0);
+  const pageEvents = events.filter((event) => PAGE_TYPES[pageType].includes(event.type) && (listFilter === 'all' || event.approval_status === 'rejected')).sort((a, b) => pageType === 'announcement' ? Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime() : 0);
 
   return (
     <div className="space-y-5">
@@ -331,6 +329,10 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
           </Button>
         }
       />
+      <div className="flex gap-2" role="group" aria-label="Filter posts">
+        <Button size="sm" variant={listFilter === 'all' ? 'primary' : 'secondary'} onClick={() => setListFilter('all')}>All Posts</Button>
+        <Button size="sm" variant={listFilter === 'returned' ? 'primary' : 'secondary'} onClick={() => setListFilter('returned')}>Returned / Rejected</Button>
+      </div>
 
       {loading ? (
         <Skeleton className="h-64" />
@@ -364,6 +366,8 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                       </span>
                     </div>
                     <h2 className="mt-1 break-words text-lg font-bold leading-snug text-gray-900 dark:text-slate-50 sm:text-xl">{event.title}</h2>
+                    {event.approval_status ? <span className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${event.approval_status === 'rejected' ? 'bg-rose-100 text-rose-700' : event.approval_status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>{event.approval_status === 'pending_approval' ? 'Pending approval · 0/2' : event.approval_status === 'rejected' ? 'Rejected' : 'Approved'}</span> : null}
+                    {event.rejection_reason ? <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><strong>Rejected By:</strong> {event.rejected_by_name || 'Admin Officer'}<br/><strong>Reason:</strong> {event.rejection_reason}</p> : null}
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       {dateLabel ? <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><CalendarDays className="h-3.5 w-3.5" />{dateLabel}</span> : null}
                       {timeLabel ? <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><Clock3 className="h-3.5 w-3.5" />{timeLabel}</span> : null}
@@ -397,7 +401,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {pageType === 'announcement' ? <Button size="sm" variant="secondary" icon={<Pin className="h-4 w-4" />} onClick={() => void togglePin(event)}>{event.is_pinned ? 'Unpin' : 'Pin'}</Button> : null}
-                    <Button size="sm" variant="secondary" onClick={() => openEdit(event)}>Edit</Button>
+                    <Button size="sm" variant="secondary" onClick={() => openEdit(event)}>Edit &amp; Resubmit</Button>
                     {pageType === 'event' && event.type !== 'announcement' ? (
                       <Button
                         size="sm"
@@ -427,14 +431,14 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
       <Modal
         open={createOpen}
         onClose={() => { setCreateOpen(false); setEditingEvent(null); }}
-        title={editingEvent ? `Edit ${titleLabel}` : newLabel}
+        title={editingEvent ? 'Edit & Resubmit' : newLabel}
         footer={
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" onClick={() => { setCreateOpen(false); setEditingEvent(null); }} disabled={busy}>
               Cancel
             </Button>
             <Button onClick={create} loading={busy} disabled={uploadingImage}>
-              {editingEvent ? 'Save changes' : 'Create post'}
+              Submit for approval
             </Button>
           </div>
         }

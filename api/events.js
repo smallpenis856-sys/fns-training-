@@ -38,6 +38,22 @@ export default async function handler(req, res) {
     if (!actor) return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
     const isAdmin = actor.role === 'admin';
 
+    if (req.method === 'POST' && req.query.action === 'rsvp') {
+      if (actor.role !== 'trainee') return res.status(403).json({ error: 'Only trainees can submit an RSVP.' });
+      const body = req.body || {};
+      const eventId = Number(body.eventId);
+      const status = body.status;
+      if (!Number.isInteger(eventId) || !['going', 'not_going'].includes(status)) return res.status(400).json({ error: 'Choose Going or Not Going.' });
+      const [{ data: profile }, { data: event }] = await Promise.all([
+        supabase.from('profiles').select('id').eq('id', actor.id).eq('role', 'trainee').eq('is_deleted', false).eq('enrollment_status', 'active').maybeSingle(),
+        supabase.from('events').select('id,type,recipient_ids').eq('id', eventId).maybeSingle(),
+      ]);
+      if (!profile || !event || event.type !== 'professional_visit' || (event.recipient_ids && !event.recipient_ids.includes(actor.id))) return res.status(404).json({ error: 'This event is unavailable for RSVP.' });
+      const { data: saved, error } = await supabase.from('event_rsvps').upsert({ event_id: eventId, trainee_id: actor.id, status, updated_at: new Date().toISOString() }, { onConflict: 'event_id,trainee_id' }).select('status').single();
+      if (error) throw error;
+      return res.status(200).json({ rsvp: saved.status });
+    }
+
     if (req.method === 'GET') {
       const { data: events } = await supabase
         .from('events')
@@ -61,12 +77,13 @@ export default async function handler(req, res) {
       }
 
       const ids = (events || []).map((e) => e.id);
-      const { data: attendance } = ids.length
-        ? await supabase.from('attendance').select('*').in('event_id', ids)
-        : { data: [] };
+      const [{ data: attendance }, { data: rsvps }] = await Promise.all([
+        ids.length ? supabase.from('attendance').select('*').in('event_id', ids) : Promise.resolve({ data: [] }),
+        ids.length ? supabase.from('event_rsvps').select('*').in('event_id', ids) : Promise.resolve({ data: [] }),
+      ]);
       const { data: trainees } = await supabase
         .from('profiles')
-        .select('id,full_name,username')
+        .select('id,full_name,username,roll_number')
         .eq('role', 'trainee')
         .eq('is_deleted', false)
         .eq('enrollment_status', 'active')
@@ -75,8 +92,13 @@ export default async function handler(req, res) {
         events: (events || []).map((e) => ({
           ...e,
           attendance: (attendance || []).filter((a) => a.event_id === e.id),
+          rsvps: (rsvps || []).filter((rsvp) => rsvp.event_id === e.id).map((rsvp) => {
+            const trainee = (trainees || []).find((item) => item.id === rsvp.trainee_id);
+            return { ...rsvp, full_name: trainee?.full_name || 'Trainee', roll_number: trainee?.roll_number || null };
+          }),
         })),
         trainees: trainees || [],
+        activeTraineeCount: (trainees || []).length,
       });
     }
 
@@ -84,6 +106,14 @@ export default async function handler(req, res) {
       const admin = await requireAdmin(req, res);
       if (!admin) return;
       const body = req.body || {};
+
+      if (req.query.action === 'pin') {
+        const eventId = Number(body.eventId);
+        if (!Number.isInteger(eventId)) return res.status(400).json({ error: 'Choose a valid announcement.' });
+        const { data: item, error } = await supabase.from('events').update({ is_pinned: Boolean(body.isPinned) }).eq('id', eventId).eq('type', 'announcement').select('id,is_pinned').single();
+        if (error) throw error;
+        return res.status(200).json({ event: item });
+      }
 
       if (req.query.action === 'image-upload-target') {
         const target = await createEventImageUploadTarget(body);

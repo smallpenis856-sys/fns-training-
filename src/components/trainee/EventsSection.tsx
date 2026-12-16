@@ -20,7 +20,7 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
     const previous = rsvp;
     setLocalRsvp({ eventId: event.id, status });
     setSavingRsvp(true);
-    try { await apiSend('/api/rsvps', 'POST', { eventId: event.id, status }); }
+    try { await apiSend('/api/events?action=rsvp', 'POST', { eventId: event.id, status }); }
     catch (error) { setLocalRsvp({ eventId: event.id, status: previous }); toast.push(error instanceof Error ? error.message : 'Could not save your RSVP.', 'error'); }
     finally { setSavingRsvp(false); }
   };

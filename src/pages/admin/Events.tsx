@@ -11,6 +11,7 @@ import {
 } from '../../lib/format';
 import type { AttendanceRow, EventItem, EventType } from '../../lib/types';
 import { uploadEventImage } from '../../lib/upload';
+import { cropImageSquare } from '../../lib/image';
 import { useToast } from '../../contexts/ToastContext';
 import {
   Button,
@@ -177,6 +178,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
   const [location, setLocation] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [imagePreviewUrl, setImagePreviewUrl] = useState('');
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
   const [assignTo, setAssignTo] = useState<'all' | 'individual'>('all');
   const [selectedRecipientId, setSelectedRecipientId] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -203,7 +205,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     if (!title.trim()) next.title = 'Please enter a title.';
     if (pageType !== 'announcement' && !when) next.when = 'Please choose the date and time.';
     if (!message.trim()) next.message = 'Please enter a description.';
-    if (type === 'professional_visit' && !imageUrl) next.image = 'Please upload an event picture.';
+    if (type === 'professional_visit' && !imageUrl && !pendingImage) next.image = 'Please select an event picture.';
     if (assignTo === 'individual' && !selectedRecipientId) next.recipients = 'Choose a trainee to receive this post.';
     if (Object.keys(next).length > 0) {
       setErrors(next);
@@ -211,6 +213,11 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     }
     setBusy(true);
     try {
+      let submitImageUrl = imageUrl;
+      if (pendingImage) {
+        const uploadedImage = await uploadEventImage(pendingImage, () => {});
+        submitImageUrl = uploadedImage.publicUrl;
+      }
       await apiSend('/api/events', 'POST', {
         type,
         title,
@@ -218,7 +225,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         announcementDate: pageType === 'announcement' ? announcementDate : null,
         announcementTime: pageType === 'announcement' ? announcementTime : null,
         message,
-        imageUrl,
+        imageUrl: submitImageUrl,
         location,
         recipientIds: assignTo === 'individual' ? [selectedRecipientId] : [],
       });
@@ -403,16 +410,33 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
               placeholder={pageType === 'announcement' ? 'Write your announcement' : 'Add details for trainees'}
             />
           </Field>
-          <Field label={pageType === 'event' ? 'Event Picture' : 'Optional Attachment / Image'} required={pageType === 'event'} error={errors.image}>
-            <input type="file" accept="image/*" className={inputClass} disabled={uploadingImage} onChange={async (event) => {
-              const file = event.target.files?.[0]; if (!file) return;
+          <Field label={pageType === 'event' ? 'Event Picture (Square Crop)' : 'Optional Attachment / Image'} required={pageType === 'event'} error={errors.image}>
+            <input type="file" accept="image/*" className={inputClass} aria-label={pageType === 'event' ? 'Choose event picture' : 'Choose optional image'} disabled={uploadingImage} onChange={async (event) => {
+              const input = event.currentTarget;
+              const file = input.files?.[0];
+              input.value = '';
+              if (!file) return;
               if (!file.type.startsWith('image/')) { setErrors((prev) => ({ ...prev, image: 'Choose a valid image.' })); return; }
               setUploadingImage(true);
-              try { const uploaded = await uploadEventImage(file, () => {}); setImageUrl(uploaded.publicUrl); setImagePreviewUrl(uploaded.viewUrl); setErrors((prev) => ({ ...prev, image: '' })); }
-              catch (err) { setErrors((prev) => ({ ...prev, image: err instanceof Error ? err.message : 'Image upload failed.' })); }
-              finally { setUploadingImage(false); }
+              try {
+                if (pageType === 'event') {
+                  const croppedFile = await cropImageSquare(file);
+                  setPendingImage(croppedFile);
+                  setImageUrl('');
+                  setImagePreviewUrl(URL.createObjectURL(croppedFile));
+                } else {
+                  const uploaded = await uploadEventImage(file, () => {});
+                  setPendingImage(null);
+                  setImageUrl(uploaded.publicUrl);
+                  setImagePreviewUrl(uploaded.viewUrl);
+                }
+                setErrors((prev) => ({ ...prev, image: '' }));
+              } catch (err) {
+                setErrors((prev) => ({ ...prev, image: err instanceof Error ? err.message : 'Image processing failed.' }));
+              } finally { setUploadingImage(false); }
             }} />
-            {imagePreviewUrl ? <img src={imagePreviewUrl} alt="Attachment preview" className="mt-2 max-h-40 rounded-xl object-cover" /> : null}
+            {pageType === 'event' ? <p className="mt-1 text-xs text-slate-500">Image is center-cropped to a square and previewed here. It uploads when you submit the event.</p> : null}
+            {imagePreviewUrl ? <div className="mt-3 flex flex-wrap items-end gap-3"><img src={imagePreviewUrl} alt="Square event image preview" className={pageType === 'event' ? 'aspect-square w-40 rounded-xl border border-slate-200 object-cover sm:w-48 dark:border-slate-700' : 'mt-2 max-h-40 rounded-xl object-cover'} />{pageType === 'event' ? <Button type="button" size="sm" variant="secondary" onClick={() => { setImageUrl(''); setImagePreviewUrl(''); setPendingImage(null); }}>Remove image</Button> : null}</div> : null}
           </Field>
           <div>
             <p className="mb-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">Send to <span className="text-rose-500">*</span></p>

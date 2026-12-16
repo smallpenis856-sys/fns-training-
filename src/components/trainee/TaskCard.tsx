@@ -228,10 +228,9 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
                 This week’s task
               </p>
             ) : null}
-            <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50 sm:text-xl">
+            <h2 className="break-words text-lg font-bold leading-snug text-gray-900 dark:text-slate-50 sm:text-xl">
               {task.title}
             </h2>
-            <a href={whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with task: ${task.title}`)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:text-emerald-300"><WhatsAppIcon /> Ask about this on WhatsApp</a>
             <p className="mt-1 flex items-start gap-2 text-sm text-slate-500 dark:text-slate-400">
               <Clock className="mt-0.5 h-4 w-4 shrink-0" />
               <span>Due {formatDate(task.deadline)}</span>
@@ -393,6 +392,7 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
 
           </div>
         ) : null}
+        <div className="mt-4 border-t border-gray-100 pt-3 dark:border-slate-800"><a href={whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with task: ${task.title}`)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300"><WhatsAppIcon /> Ask about this on WhatsApp</a></div>
       </div>
 
       <Modal open={submitModalOpen} onClose={() => setSubmitModalOpen(false)} title="Submit your file">

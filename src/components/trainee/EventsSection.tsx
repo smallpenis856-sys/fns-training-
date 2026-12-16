@@ -25,12 +25,11 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
   }, [lightboxOpen]);
   return <>
     <Card id={`event-${event.id}`} className={`overflow-hidden p-0 ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
-      {event.image_url ? <button type="button" onClick={() => setLightboxOpen(true)} className="block w-full cursor-pointer" aria-label={`View image for ${event.title}`}><img src={event.image_url} alt={event.title} className="max-h-72 w-full object-cover" /></button> : null}
+      {event.image_url ? <button type="button" onClick={() => setLightboxOpen(true)} className={isVisit ? 'block aspect-square w-full max-w-sm cursor-pointer overflow-hidden rounded-xl' : 'block w-full cursor-pointer'} aria-label={`View image for ${event.title}`}><img src={event.image_url} alt={event.title} className={isVisit ? 'h-full w-full object-cover' : 'max-h-72 w-full object-cover'} /></button> : null}
       <div className="p-5">
         <div className="flex flex-wrap items-center gap-2"><span className="text-lg" aria-hidden="true">{eventTypeEmoji(event.type)}</span><span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{eventTypeLabel(event.type)}</span>
           {event.my_attendance === 'present' ? <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">Present</span> : event.my_attendance === 'absent' ? <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-900 dark:bg-rose-950 dark:text-rose-200">Absent</span> : null}</div>
-        <h3 className="mt-2 text-base font-bold text-slate-900 dark:text-slate-50">{event.title}</h3>
-        <a href={whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with event: ${event.title}`)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:text-emerald-300"><WhatsAppIcon /> Ask about this on WhatsApp</a>
+        <h3 className="mt-2 break-words text-lg font-bold leading-snug text-gray-900 dark:text-slate-50 sm:text-xl">{event.title}</h3>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {dateLabel ? <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><CalendarDays className="h-3.5 w-3.5" />{dateLabel}</span> : null}
           {timeLabel ? <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><Clock3 className="h-3.5 w-3.5" />{timeLabel}</span> : null}
@@ -42,6 +41,7 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
             : null}
         </div>
         {event.message ? <div className="mt-3 rounded-xl border border-[#146C38]/35 bg-[#F2F9F4] p-4 text-sm text-gray-800 leading-relaxed whitespace-pre-line break-anywhere dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-slate-200">{event.message}</div> : null}
+        <div className="mt-4 border-t border-gray-100 pt-3 dark:border-slate-800"><a href={whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with event: ${event.title}`)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300"><WhatsAppIcon /> Ask about this on WhatsApp</a></div>
       </div>
     </Card>
     {lightboxOpen && event.image_url ? <div className="fixed inset-0 z-[120] flex h-dvh items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label={`${event.title} image`} onClick={() => setLightboxOpen(false)}>

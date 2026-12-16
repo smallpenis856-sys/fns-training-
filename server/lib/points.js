@@ -100,9 +100,8 @@ export async function getLeaderboard() {
     .eq('role', 'trainee')
     .eq('is_hidden', false)
     .eq('leaderboard_hidden', false);
-  const [{ data: taskScores }, { data: eventScores }, { data: sessionScores }, { data: speechScores }] = await Promise.all([
+  const [{ data: taskScores }, { data: sessionScores }, { data: speechScores }] = await Promise.all([
     supabase.from('submissions').select('trainee_id,points_awarded,awarded_points').eq('status', 'approved'),
-    supabase.from('event_attendance').select('trainee_id,points_awarded'),
     supabase.from('session_attendance').select('trainee_id,points_awarded'),
     supabase.from('speech_scores').select('trainee_id,points_awarded'),
   ]);
@@ -112,7 +111,6 @@ export async function getLeaderboard() {
     if (totals.has(row.trainee_id)) totals.set(row.trainee_id, totals.get(row.trainee_id) + clampPoints(pick(row)));
   });
   addScores(taskScores, (row) => row.points_awarded ?? row.awarded_points);
-  addScores(eventScores);
   addScores(sessionScores);
   addScores(speechScores);
   const rows = (profiles || []).map((p) => ({
@@ -120,6 +118,7 @@ export async function getLeaderboard() {
     full_name: p.full_name,
     enrollment_status: p.is_deleted ? 'removed' : p.enrollment_status || 'active',
     points: totals.get(p.id) || 0,
+    leaderboard_points: totals.get(p.id) || 0,
   }));
   rows.sort((a, b) => b.points - a.points || a.full_name.localeCompare(b.full_name));
   let rank = 0;

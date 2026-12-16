@@ -832,7 +832,7 @@ export default function Trainees() {
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{trainee.batch || '—'}</td>
                       <td className="px-4 py-3">
                         <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">Completed tasks: {trainee.stats.approved}</span>
-                        <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-200">Total: {trainee.stats.total_points} pts · Tasks {trainee.stats.task_points} · Events {trainee.stats.event_points} · Sessions {trainee.stats.session_points} · Speaking {trainee.stats.speaking_topic_points}</p>
+                        <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-200">Ranking Score: {trainee.stats.leaderboard_points} pts · Tasks {trainee.stats.task_points} · Sessions {trainee.stats.session_points} · Speaking {trainee.stats.speaking_topic_points}</p><p className="text-[11px] text-slate-500 dark:text-slate-400">Events (Separate): {trainee.stats.event_points} pts · {trainee.stats.event_attendance_count} attended</p>
                         <p className="mt-1 text-xs text-slate-500">{trainee.stats.submitted} awaiting · {trainee.stats.rejected} returned</p>
                       </td>
                       <td className="px-4 py-3">

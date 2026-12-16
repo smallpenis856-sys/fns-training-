@@ -17,11 +17,12 @@ export function ProgressSection({ progress, tasks, events }: { progress: Progres
     { label: 'Sessions', value: sessions, detail: 'available', Icon: Presentation },
   ];
   const points = [
-    { label: 'Tasks', value: progress.task_points, featured: false },
-    { label: 'Events', value: progress.event_points, featured: false },
-    { label: 'Sessions', value: progress.session_points, featured: false },
-    { label: 'Speaking Topics', value: progress.speaking_topic_points, featured: false },
+    { label: 'Tasks', value: progress.task_points, detail: 'Ranked category', ranked: true },
+    { label: 'Events', value: progress.event_points, detail: `Attendance · Separate · ${progress.event_attendance_count} attended`, ranked: false },
+    { label: 'Sessions', value: progress.session_points, detail: 'Ranked category', ranked: true },
+    { label: 'Speaking Topics', value: progress.speaking_topic_points, detail: 'Ranked category', ranked: true },
   ];
+  const rankingPoints = progress.leaderboard_points ?? progress.total_points;
 
   return <Card className="p-4 sm:p-5">
     <div className="flex items-center justify-between gap-4">
@@ -36,10 +37,10 @@ export function ProgressSection({ progress, tasks, events }: { progress: Progres
     </div>
     <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" aria-hidden="true"><div className="h-full rounded-full bg-green-700 transition-[width] dark:bg-green-400" style={{ width: `${percent}%` }} /></div>
 
-    <div className="mt-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-900/70 dark:bg-emerald-950/40"><span className="text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Total Points</span><span className="text-lg font-extrabold tabular-nums text-slate-900 dark:text-slate-50">{progress.total_points}</span></div>
+    <div className="mt-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-900/70 dark:bg-emerald-950/40"><span className="text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Leaderboard Score</span><span className="text-lg font-extrabold tabular-nums text-slate-900 dark:text-slate-50">{rankingPoints}</span></div>
     <div className="mt-2 grid grid-cols-2 gap-2.5">
-      {points.map(({ label, value, featured }) => <div key={label} className={`min-w-0 rounded-2xl border p-2.5 ${featured ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-900/70 dark:bg-emerald-950/40' : 'border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60'}`}>
-        <p className={`truncate text-[10px] font-bold uppercase tracking-wide ${featured ? 'text-emerald-800 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'}`}>{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-50">{value}</p>
+      {points.map(({ label, value, detail, ranked }) => <div key={label} className={`min-w-0 rounded-2xl border p-2.5 ${ranked ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/70 dark:bg-emerald-950/30' : 'border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60'}`}>
+        <p className={`truncate text-[10px] font-bold uppercase tracking-wide ${ranked ? 'text-emerald-800 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'}`}>{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-50">{value}</p><p className="mt-0.5 truncate text-[9px] text-slate-500 dark:text-slate-400">{detail}</p>
       </div>)}
     </div>
 

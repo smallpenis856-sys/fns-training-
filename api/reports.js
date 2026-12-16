@@ -72,8 +72,10 @@ export default async function handler(req, res) {
         speaking_topic_points: (speechScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
         attendance_points: (eventScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
           + (sessionScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
+        leaderboard_points: approved.reduce((sum, row) => sum + Math.max(0, Math.min(5, row.points_awarded ?? row.awarded_points ?? 0)), 0)
+          + (sessionScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
+          + (speechScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
         total_points: approved.reduce((sum, row) => sum + Math.max(0, Math.min(5, row.points_awarded ?? row.awarded_points ?? 0)), 0)
-          + (eventScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
           + (sessionScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
           + (speechScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
       };

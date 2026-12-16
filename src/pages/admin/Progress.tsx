@@ -108,7 +108,7 @@ export default function Progress() {
             'Session points': row.session_points,
             'Speaking Topic points': row.speaking_topic_points,
             'Attendance points': row.attendance_points,
-            'Total points': row.total_points,
+            'Leaderboard score': row.leaderboard_points ?? row.total_points,
             Status: row.is_deleted ? 'Deleted' : 'Active',
           })),
         },
@@ -121,7 +121,7 @@ export default function Progress() {
     await downloadPdf({
       title: 'Trainee progress report',
       subtitle: `Generated ${formatDateTime(new Date().toISOString())} (Asia/Karachi)`,
-      head: ['Trainee', 'Approved', 'Late', 'A', 'B', 'C', 'Events', 'Points'],
+      head: ['Trainee', 'Approved', 'Late', 'A', 'B', 'C', 'Events · separate', 'Leaderboard score'],
       body: rows.map((row) => [
         row.full_name,
         `${row.approved_tasks}/${row.assigned_tasks}`,
@@ -130,7 +130,7 @@ export default function Progress() {
         row.grade_counts.B,
         row.grade_counts.C,
         row.attendance_present,
-        row.total_points,
+        row.leaderboard_points ?? row.total_points,
       ]),
       filename: `trainee-progress-${new Date().toISOString().slice(0, 10)}.pdf`,
     });
@@ -184,8 +184,8 @@ export default function Progress() {
                   <th className="px-4 py-3">Approved</th>
                   <th className="px-4 py-3">Late</th>
                   <th className="px-4 py-3">Grades</th>
-                  <th className="px-4 py-3">Events</th>
-                  <th className="px-4 py-3">Points</th>
+                  <th className="px-4 py-3">Events · separate</th>
+                  <th className="px-4 py-3">Leaderboard score</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -249,10 +249,10 @@ export default function Progress() {
                 { label: 'Late', value: detail.summary.late_count },
                 { label: 'Events attended', value: detail.summary.attendance_present },
                 { label: 'Tasks points', value: detail.summary.task_points },
-                { label: 'Events points', value: detail.summary.event_points },
+                { label: 'Events points · separate', value: detail.summary.event_points },
                 { label: 'Sessions points', value: detail.summary.session_points },
                 { label: 'Speaking Topics points', value: detail.summary.speaking_topic_points },
-                { label: 'Total points', value: detail.summary.total_points },
+                { label: 'Leaderboard score', value: detail.summary.leaderboard_points ?? detail.summary.total_points },
               ].map((item) => (
                 <div
                   key={item.label}

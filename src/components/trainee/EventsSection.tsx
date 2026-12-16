@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, Clock3, MapPin, Video, X } from 'lucide-react';
 import type { EventItem } from '../../lib/types';
-import { eventTypeEmoji, eventTypeLabel, formatEventDate, formatEventTime, whatsappLink } from '../../lib/format';
+import { eventTypeEmoji, eventTypeLabel, formatEventDate, formatEventTime, getGoogleMapsUrl, whatsappLink } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
 import { WhatsAppIcon } from '../WhatsAppIcon';
 import { Card } from '../ui';
@@ -11,7 +11,9 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
   const { profile, settings } = useAuth();
   const [lightboxOpen, setLightboxOpen] = useState(false);
   useScrollLock(lightboxOpen);
-  const venueOrLink = event.meeting_link || event.location || event.venue || '';
+  const isVisit = event.type === 'professional_visit';
+  const isAnnouncement = event.type === 'announcement';
+  const venueOrLink = isVisit ? event.location || event.venue || '' : !isAnnouncement ? event.meeting_link || event.location || '' : '';
   const venueIsUrl = /^https?:\/\//i.test(venueOrLink);
   useEffect(() => {
     if (!lightboxOpen) return;
@@ -30,9 +32,11 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><CalendarDays className="h-3.5 w-3.5" />{formatEventDate(event.starts_at)}</span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><Clock3 className="h-3.5 w-3.5" />{formatEventTime(event.starts_at)}</span>
-          {venueOrLink ? venueIsUrl
-            ? <a href={venueOrLink} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full break-all items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#11592E]"><Video className="h-3.5 w-3.5" />{venueOrLink}</a>
-            : <span className="inline-flex items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs"><MapPin className="h-3.5 w-3.5" />{venueOrLink}</span>
+          {venueOrLink ? isVisit
+            ? <a href={getGoogleMapsUrl(venueOrLink)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#11592E]"><MapPin className="h-3.5 w-3.5" />Click to open Maps</a>
+            : venueIsUrl
+              ? <a href={venueOrLink} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full break-all items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#11592E]"><Video className="h-3.5 w-3.5" />{venueOrLink}</a>
+              : <span className="inline-flex items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs"><Video className="h-3.5 w-3.5" />{venueOrLink}</span>
             : null}
         </div>
         {event.message ? <div className="mt-3 rounded-xl border border-[#146C38]/35 bg-[#F2F9F4] p-4 text-sm text-gray-800 leading-relaxed whitespace-pre-line break-anywhere dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-slate-200">{event.message}</div> : null}

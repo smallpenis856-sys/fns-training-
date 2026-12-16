@@ -374,10 +374,10 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
               <input type="time" className={inputClass} value={when.split('T')[1] || ''} onChange={(event) => setWhen(`${when.split('T')[0] || ''}T${event.target.value}`)} />
             </Field>
           </> : null}
-          {pageType !== 'announcement' ? <Field label={pageType === 'event' ? 'Location' : 'Link'} required={false}>
+          {pageType !== 'announcement' ? <Field label={pageType === 'event' ? 'Location / Google Maps Link' : 'Meeting Link'} required={false}>
             <div className="relative">
               {pageType === 'event' ? <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /> : <Video className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />}
-              <input className={`${inputClass} pl-10`} value={location} onChange={(event) => setLocation(event.target.value)} placeholder={pageType === 'event' ? 'Enter event location / venue' : 'Enter meeting link'} />
+              <input className={`${inputClass} pl-10`} value={location} onChange={(event) => setLocation(event.target.value)} placeholder={pageType === 'event' ? 'Paste a Google Maps URL or enter a venue/address' : 'Paste meeting link'} />
             </div>
           </Field> : null}
           <Field label={pageType === 'announcement' ? 'Message / Description' : 'Description'} required error={errors.message}>

@@ -45,6 +45,12 @@ export function formatEventDate(iso?: string | null): string {
   }).format(new Date(iso));
 }
 
+export function getGoogleMapsUrl(location: string): string {
+  const value = location.trim();
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(value)}`;
+}
+
 export function formatEventTime(iso?: string | null): string {
   if (!iso) return '';
   return new Intl.DateTimeFormat('en-US', {

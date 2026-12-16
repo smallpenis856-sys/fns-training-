@@ -315,11 +315,18 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
       : isSession
         ? 'A new session has been scheduled for you!'
         : 'A new event has been scheduled for you!';
-  const rawLocation = event.meeting_link || event.location || event.venue || '';
+  const rawLocation = isEvent
+    ? event.location || event.venue || ''
+    : !isAnnouncement ? event.meeting_link || event.location || '' : '';
   const isUrl = /^https?:\/\//i.test(rawLocation);
-  const locationValue = isUrl
-    ? `<a href="${escapeHtml(rawLocation)}" style="color:#146C38;text-decoration:underline">${escapeHtml(rawLocation)}</a>`
-    : escapeHtml(rawLocation);
+  const mapUrl = isEvent && rawLocation
+    ? isUrl ? rawLocation : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rawLocation.trim())}`
+    : '';
+  const locationValue = isEvent && mapUrl
+    ? `<a href="${escapeHtml(mapUrl)}" style="color:#146C38;text-decoration:underline">Click to open Maps</a>`
+    : isUrl
+      ? `<a href="${escapeHtml(rawLocation)}" style="color:#146C38;text-decoration:underline">${escapeHtml(rawLocation)}</a>`
+      : escapeHtml(rawLocation);
   const date = escapeHtml(formatPktDate(event.starts_at));
   const time = escapeHtml(formatPktTime(event.starts_at));
   const details = event.message

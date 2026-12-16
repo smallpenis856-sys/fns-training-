@@ -7,7 +7,7 @@ export function ProgressSection({ progress, tasks, events }: { progress: Progres
   const pending = tasks.filter((task) => taskStatus(task) === 'pending' || taskStatus(task) === 'rejected').length;
   const onTime = tasks.flatMap((task) => task.submissions).filter((submission) => !submission.is_late).length;
   const submissions = tasks.flatMap((task) => task.submissions).length;
-  const sessions = events.filter((event) => ['learning_session', 'public_speaking_talk', 'workshop_other'].includes(event.type)).length;
+  const sessions = events.filter((event) => ['learning_session', 'workshop_other'].includes(event.type)).length;
   const percent = tasks.length ? Math.round((progress.approved_tasks / tasks.length) * 100) : 0;
   const circumference = 2 * Math.PI * 17;
   const stats = [

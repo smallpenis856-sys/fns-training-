@@ -62,7 +62,7 @@ email reminders, events with attendance, a points leaderboard and progress repor
 | `task_assignments`  | Which trainee sees which task                                          |
 | `submissions`       | One row per submission (unlimited per task), note, `is_late`, status, grade, feedback |
 | `submission_files`  | Uploaded files (Supabase Storage or Google Drive)                      |
-| `events`            | Learning Session / Public Speaking Talk / Professional Visit / Announcement |
+| `events`            | Learning Session / Speaking Topic / Professional Visit / Announcement |
 | `attendance`        | Present / Absent per trainee per event                                 |
 | `points_ledger`     | Recalculated points (best approved submission per task + attendance)   |
 | `email_log`         | Every email ever queued/sent — prevents duplicates                     |

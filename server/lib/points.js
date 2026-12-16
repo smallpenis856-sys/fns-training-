@@ -4,7 +4,7 @@
 //  - Early bonus (approved only): +1 when submitted before the deadline,
 //    +2 when submitted at least 2 days before the deadline.
 //  - Late submissions receive the full grade points with no deduction.
-//  - Attendance: +1 for each Present at a Learning Session, Public Speaking Talk
+//  - Attendance: +1 for each Present at a Learning Session, Speaking Topic,
 //    or Professional Visit.
 import supabase from '../../api/db-client.js';
 

@@ -65,7 +65,7 @@ async function traineeView(actor, settings) {
     if (gradeCounts[s.grade] !== undefined) gradeCounts[s.grade] += 1;
   });
   const approvedTaskIds = new Set(approved.map((s) => s.task_id));
-  const studentEvents = await Promise.all((events || []).filter((e) => !e.recipient_ids || e.recipient_ids.includes(actor.id)).map(async (event) => ({
+  const studentEvents = await Promise.all((events || []).filter((e) => e.approval_status === 'approved' && (!e.recipient_ids || e.recipient_ids.includes(actor.id))).map(async (event) => ({
     ...event,
     image_url: event.image_url ? await getEventImageViewUrl(event.image_url) : null,
     my_attendance: (attendance || []).find((a) => a.event_id === event.id)?.status || null,

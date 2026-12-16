@@ -27,6 +27,21 @@ import {
   inputClass,
 } from '../../components/ui';
 
+function toTwelveHourTime(value: string) {
+  const [hourText, minute] = value.split(':');
+  const hour = Number(hourText);
+  if (!Number.isFinite(hour) || !minute) return '09:00 AM';
+  return `${hour % 12 || 12}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`;
+}
+
+function toTwentyFourHourTime(value: string) {
+  const match = /^(1[0-2]|[1-9]):([0-5]\d)\s*(AM|PM)$/i.exec(value.trim());
+  if (!match) return null;
+  let hour = Number(match[1]) % 12;
+  if (match[3].toUpperCase() === 'PM') hour += 12;
+  return `${String(hour).padStart(2, '0')}:${match[2]}`;
+}
+
 interface TraineeOption {
   id: string;
   full_name: string;
@@ -38,7 +53,7 @@ type EventPageType = 'event' | 'session' | 'speech' | 'announcement';
 const PAGE_CONFIG: Record<EventPageType, { type: EventType; title: string; newLabel: string; titleLabel: string }> = {
   event: { type: 'professional_visit', title: 'Events', newLabel: 'New Event', titleLabel: 'Event Title' },
   session: { type: 'learning_session', title: 'Learning Sessions', newLabel: 'New Session', titleLabel: 'Session Title' },
-  speech: { type: 'public_speaking_talk', title: 'Speeches / Public Speaking', newLabel: 'New Speech / Talk', titleLabel: 'Speech Title' },
+  speech: { type: 'public_speaking_talk', title: 'Speaking Topics', newLabel: 'New Speaking Topic', titleLabel: 'Speaking Topic' },
   announcement: { type: 'announcement', title: 'Announcements', newLabel: 'New Announcement', titleLabel: 'Announcement Title' },
 };
 const PAGE_TYPES: Record<EventPageType, EventType[]> = {
@@ -179,12 +194,15 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
   const { type, title: pageTitle, newLabel, titleLabel } = PAGE_CONFIG[pageType];
   const [title, setTitle] = useState('');
   const [when, setWhen] = useState('');
+  const [speakingTime, setSpeakingTime] = useState('09:00 AM');
   const [announcementDate, setAnnouncementDate] = useState('');
   const [announcementTime, setAnnouncementTime] = useState('');
   const [isPinned, setIsPinned] = useState(false);
   const [message, setMessage] = useState('');
   const [sessionBy, setSessionBy] = useState('');
   const [location, setLocation] = useState('');
+  const [meetingLink, setMeetingLink] = useState('');
+  const [duration, setDuration] = useState('3–5 minutes');
   const [imageUrl, setImageUrl] = useState('');
   const [imagePreviewUrl, setImagePreviewUrl] = useState('');
   const [pendingImage, setPendingImage] = useState<File | null>(null);
@@ -232,6 +250,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     const next: Record<string, string> = {};
     if (!title.trim()) next.title = 'Please enter a title.';
     if (pageType !== 'announcement' && !when) next.when = 'Please choose the date and time.';
+    if (pageType === 'speech' && !toTwentyFourHourTime(speakingTime)) next.speakingTime = 'Enter a time such as 2:30 PM.';
     if (!message.trim()) next.message = 'Please enter a description.';
     if (type === 'professional_visit' && !editingEvent && !imageUrl && !pendingImage) next.image = 'Please select an event picture.';
     if (assignTo === 'individual' && !selectedRecipientId) next.recipients = 'Choose a trainee to receive this post.';
@@ -250,14 +269,16 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         id: editingEvent?.id,
         type,
         title,
-        startsAt: when ? pktInputToIso(when) : editingEvent?.starts_at || new Date().toISOString(),
+        startsAt: when ? pktInputToIso(pageType === 'speech' ? `${when.split('T')[0]}T${toTwentyFourHourTime(speakingTime) || '09:00'}` : when) : editingEvent?.starts_at || new Date().toISOString(),
         announcementDate: pageType === 'announcement' ? announcementDate : null,
         announcementTime: pageType === 'announcement' ? announcementTime : null,
         isPinned: pageType === 'announcement' ? isPinned : false,
         message,
+        duration: pageType === 'speech' ? duration.trim() || '3–5 minutes' : undefined,
+        meetingLink: pageType === 'speech' ? meetingLink.trim() : null,
         speakerName: pageType === 'session' ? sessionBy.trim() : null,
         imageUrl: submitImageUrl,
-        location,
+        location: pageType === 'speech' ? null : location,
         recipientIds: assignTo === 'individual' ? [selectedRecipientId] : [],
         sendEmailOnPublish: editingEvent ? Boolean(editingEvent.send_email_on_publish) : sendEmailOnPublish,
       };
@@ -267,11 +288,14 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
       setEditingEvent(null);
       setTitle('');
       setWhen('');
+      setSpeakingTime('09:00 AM');
       setAnnouncementDate('');
       setAnnouncementTime('');
       setMessage('');
       setSessionBy('');
       setLocation('');
+      setMeetingLink('');
+      setDuration('3–5 minutes');
       setImageUrl('');
       setImagePreviewUrl('');
       setPendingImage(null);
@@ -290,12 +314,15 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     setEditingEvent(event);
     setTitle(event.title);
     setWhen(event.type === 'announcement' ? '' : pktDateTimeInput(event.starts_at));
+    if (event.type === 'public_speaking_talk') setSpeakingTime(toTwelveHourTime(pktDateTimeInput(event.starts_at).split('T')[1] || '09:00'));
     setAnnouncementDate(event.announcement_date || '');
     setAnnouncementTime(event.announcement_time?.slice(0, 5) || '');
     setIsPinned(Boolean(event.is_pinned));
     setMessage(event.message || '');
     setSessionBy(event.speaker_name || '');
-    setLocation(event.meeting_link || event.location || event.venue || '');
+    setLocation(event.location || event.venue || '');
+    setMeetingLink(event.meeting_link || '');
+    setDuration(event.duration || '3–5 minutes');
     setImageUrl(event.image_url || '');
     setImagePreviewUrl(event.image_url || '');
     setPendingImage(null);
@@ -467,9 +494,10 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
               className={inputClass}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="e.g. How to present your work"
+              placeholder={pageType === 'speech' ? 'Enter the topic students will speak on' : 'e.g. How to present your work'}
             />
           </Field>
+          {pageType === 'speech' ? <Field label="Speaking Duration" required><input className={inputClass} value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="3–5 minutes" /></Field> : null}
           {pageType === 'session' ? <Field label="Session taken by (optional)"><input className={inputClass} value={sessionBy} onChange={(event) => setSessionBy(event.target.value)} placeholder="Enter the name of the session leader" /></Field> : null}
           {pageType === 'announcement' ? <>
             <Field label="Date (Optional)">
@@ -483,15 +511,18 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
             <Field label="Date" required error={errors.when}>
               <input type="date" className={inputClass} value={when.split('T')[0] || ''} onChange={(event) => setWhen(`${event.target.value}T${when.split('T')[1] || '09:00'}`)} />
             </Field>
-            <Field label="Time" required>
-              <input type="time" className={inputClass} value={when.split('T')[1] || ''} onChange={(event) => setWhen(`${when.split('T')[0] || ''}T${event.target.value}`)} />
+            <Field label={pageType === 'speech' ? 'Time (AM/PM)' : 'Time'} required error={errors.speakingTime}>
+              {pageType === 'speech'
+                ? <input type="text" className={inputClass} value={speakingTime} onChange={(event) => setSpeakingTime(event.target.value)} placeholder="e.g. 2:30 PM" />
+                : <input type="time" className={inputClass} value={when.split('T')[1] || ''} onChange={(event) => setWhen(`${when.split('T')[0] || ''}T${event.target.value}`)} />}
             </Field>
           </>}
-          {pageType !== 'announcement' ? <Field label={pageType === 'event' ? 'Location / Google Maps Link' : 'Meeting Link'} required={false}>
-            <div className="relative">
-              {pageType === 'event' ? <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /> : <Video className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />}
-              <input className={`${inputClass} pl-10`} value={location} onChange={(event) => setLocation(event.target.value)} placeholder={pageType === 'event' ? 'Paste a Google Maps URL or enter a venue/address' : 'Paste meeting link'} />
-            </div>
+          {pageType === 'speech' ? <Field label="Meeting Link">
+            <div className="relative"><Video className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={`${inputClass} pl-10`} value={meetingLink} onChange={(event) => setMeetingLink(event.target.value)} placeholder="Paste meeting link" /></div>
+          </Field> : pageType === 'event' ? <Field label="Location / Google Maps Link">
+            <div className="relative"><MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={`${inputClass} pl-10`} value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Paste a Google Maps URL or enter a venue/address" /></div>
+          </Field> : pageType === 'session' ? <Field label="Meeting Link">
+            <div className="relative"><Video className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={`${inputClass} pl-10`} value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Paste meeting link" /></div>
           </Field> : null}
           <Field label={pageType === 'announcement' ? 'Message / Description' : 'Description'} required error={errors.message}>
             <textarea

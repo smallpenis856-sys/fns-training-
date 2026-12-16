@@ -307,11 +307,11 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
   const isSpeech = event.type === 'public_speaking_talk';
   const isSession = ['learning_session', 'workshop_other'].includes(event.type);
   const isEvent = !isAnnouncement && !isSpeech && !isSession;
-  const itemLabel = isAnnouncement ? 'Announcement' : isSpeech ? 'Speech' : isSession ? 'Session' : 'Event';
+  const itemLabel = isAnnouncement ? 'Announcement' : isSpeech ? 'Speaking Topic' : isSession ? 'Session' : 'Event';
   const intro = isAnnouncement
     ? 'A new announcement has been posted:'
     : isSpeech
-      ? 'A new public speaking talk has been scheduled for you!'
+      ? 'A new speaking topic has been scheduled for you!'
       : isSession
         ? 'A new session has been scheduled for you!'
         : 'A new event has been scheduled for you!';
@@ -339,18 +339,20 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
     : '';
   const rows = isAnnouncement
     ? `${emailLine('Announcement', title)}${emailLine('Date', date)}${emailLine('Time', time)}${details}`
-    : `${emailLine(itemLabel, title)}${emailLine('Date', date)}${emailLine('Time', time)}${emailLine(isEvent ? 'Location' : 'Meeting Link', locationValue)}${isAnnouncement ? '' : details}`;
+    : isSpeech
+      ? `${emailLine('Topic', title)}${emailLine('Duration', escapeHtml(event.duration || '3–5 minutes'))}${emailLine('Date', date)}${emailLine('Time', time)}${emailLine('Meeting Link', locationValue)}`
+      : `${emailLine(itemLabel, title)}${emailLine('Date', date)}${emailLine('Time', time)}${emailLine(isEvent ? 'Location' : 'Meeting Link', locationValue)}${details}`;
   const baseUrl = String(appUrl || process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app').replace(/\/$/, '');
-  const pagePath = isAnnouncement ? '/trainee' : isEvent ? '/trainee/events' : '/trainee/sessions';
+  const pagePath = isAnnouncement ? '/trainee' : isSpeech ? '/trainee/speeches' : isEvent ? '/trainee/events' : '/trainee/sessions';
   const filter = new Date(event.starts_at).getTime() >= Date.now() ? 'upcoming' : 'past';
-  const portalUrl = isAnnouncement
+  const portalUrl = isAnnouncement || isSpeech
     ? `${baseUrl}${pagePath}`
     : `${baseUrl}${pagePath}?targetType=event&targetId=${encodeURIComponent(event.id)}&filter=${filter}`;
   const meetingUrl = !isEvent && !isAnnouncement && isUrl;
   const ctaUrl = meetingUrl ? rawLocation : portalUrl;
-  const ctaLabel = isAnnouncement ? 'Open Portal' : isEvent ? 'Open Event' : meetingUrl ? 'Join Meeting' : 'Open Session';
+  const ctaLabel = isSpeech ? meetingUrl ? 'Join Meeting' : 'Open Speaking Topics' : isAnnouncement ? 'Open Portal' : isEvent ? 'Open Event' : meetingUrl ? 'Join Meeting' : 'Open Session';
   const secondaryHtml = meetingUrl
-    ? `<p style="margin:10px 0 0;font-size:13px;line-height:1.5;color:#6b7280"><a href="${escapeHtml(portalUrl)}" style="color:#146C38;text-decoration:underline">Open in the trainee portal</a></p>`
+    ? `<p style="margin:10px 0 0;font-size:13px;line-height:1.5;color:#6b7280"><a href="${escapeHtml(portalUrl)}" style="color:#146C38;text-decoration:underline">${isSpeech ? 'Open Speaking Topics' : 'Open in the trainee portal'}</a></p>`
     : '';
 
   return {

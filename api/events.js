@@ -201,7 +201,7 @@ export default async function handler(req, res) {
       const targetIds = recipientIds.length ? recipientIds : (activeRecipients || []).map((trainee) => trainee.id);
       const { data: event, error } = await supabase
         .from('events')
-        .insert({ type, title, starts_at: startsAt, announcement_date: announcementDate, announcement_time: announcementTime, message, speaker_name: ['learning_session', 'workshop_other'].includes(type) ? String(body.speakerName || '').trim() || null : null, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds, is_pinned: type === 'announcement' && Boolean(body.isPinned), send_email_on_publish: Boolean(body.sendEmailOnPublish), email_sent_at: null, ...await approvalFields(admin.id) })
+        .insert({ type, title, starts_at: startsAt, announcement_date: announcementDate, announcement_time: announcementTime, message, duration: type === 'public_speaking_talk' ? String(body.duration || '3–5 minutes').trim() || '3–5 minutes' : '3–5 minutes', meeting_link: type === 'public_speaking_talk' ? String(body.meetingLink || '').trim() || null : null, speaker_name: ['learning_session', 'workshop_other'].includes(type) ? String(body.speakerName || '').trim() || null : null, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds, is_pinned: type === 'announcement' && Boolean(body.isPinned), send_email_on_publish: Boolean(body.sendEmailOnPublish), email_sent_at: null, ...await approvalFields(admin.id) })
         .select()
         .single();
       if (error) throw error;
@@ -252,7 +252,9 @@ export default async function handler(req, res) {
         speaker_name: ['learning_session', 'workshop_other'].includes(type) ? String(body.speakerName ?? existing.speaker_name ?? '').trim() || null : null,
         announcement_date: announcementDate,
         announcement_time: announcementTime,
-        location: String(body.location ?? existing.location ?? '').trim() || null,
+        location: type === 'public_speaking_talk' ? null : String(body.location ?? existing.location ?? '').trim() || null,
+        meeting_link: type === 'public_speaking_talk' ? String(body.meetingLink ?? existing.meeting_link ?? '').trim() || null : existing.meeting_link || null,
+        duration: type === 'public_speaking_talk' ? String(body.duration ?? existing.duration ?? '3–5 minutes').trim() || '3–5 minutes' : existing.duration || '3–5 minutes',
         image_url: String(body.imageUrl ?? existing.image_url ?? '').trim() || null,
         is_pinned: type === 'announcement' ? body.isPinned === undefined ? Boolean(existing.is_pinned) : Boolean(body.isPinned) : false,
         recipient_ids: targetIds,

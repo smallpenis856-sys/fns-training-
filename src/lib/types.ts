@@ -116,6 +116,7 @@ export interface EventItem {
   my_attendance?: 'present' | 'absent' | null;
   my_rsvp?: 'going' | 'not_going' | null;
   is_pinned?: boolean;
+  duration?: string;
   rsvps?: EventRsvpRow[];
   attendance?: AttendanceRow[];
 }

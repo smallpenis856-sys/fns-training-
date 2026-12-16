@@ -150,6 +150,8 @@ create table if not exists public.events (
   title text not null,
   starts_at timestamptz not null,
   message text,
+  duration text not null default '3–5 minutes',
+  meeting_link text,
   send_email_on_publish boolean not null default false,
   email_sent_at timestamptz,
   created_at timestamptz default now()

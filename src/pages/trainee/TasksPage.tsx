@@ -15,7 +15,12 @@ export default function TasksPage() {
   const handledTarget = useRef<number | null>(null);
   const navState = (location.state || {}) as { targetType?: string; targetId?: number };
   const historyTasks = data?.tasks.filter((task) => taskStatus(task) === 'approved' || taskStatus(task) === 'submitted') || [];
-  const feed = data ? [...data.tasks.filter((item) => taskStatus(item) === 'pending' || taskStatus(item) === 'rejected').map((item) => ({ kind: 'task' as const, created: item.created_at, item })), ...data.events.map((item) => ({ kind: 'event' as const, created: item.created_at, item }))].sort((a, b) => new Date(b.created).getTime() - new Date(a.created).getTime()) : [];
+  const feed = data ? [
+    ...data.tasks.filter((item) => taskStatus(item) === 'pending' || taskStatus(item) === 'rejected')
+      .map((item) => ({ kind: 'task' as const, pinned: false, created: item.created_at, item })),
+    ...data.events.filter((item) => item.type === 'announcement')
+      .map((item) => ({ kind: 'event' as const, pinned: Boolean(item.is_pinned), created: item.created_at, item })),
+  ].sort((a, b) => Number(b.pinned) - Number(a.pinned) || new Date(b.created).getTime() - new Date(a.created).getTime()) : [];
 
   useEffect(() => {
     const targetId = navState.targetType === 'task' ? Number(navState.targetId) : null;

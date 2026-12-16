@@ -145,7 +145,7 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
       );
       if (download) {
         const link = document.createElement('a');
-        link.href = `${res.url}&download=${encodeURIComponent(res.file_name)}`;
+        link.href = `${res.url}${res.url.includes('?') ? '&' : '?'}download=${encodeURIComponent(res.file_name)}`;
         link.target = '_blank';
         link.rel = 'noreferrer';
         document.body.appendChild(link);

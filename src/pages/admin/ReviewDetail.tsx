@@ -232,7 +232,7 @@ export default function ReviewDetail() {
                     </a>
                   ) : file.url ? (
                     <a
-                      href={`${file.url}&download=${encodeURIComponent(file.file_name)}`}
+                      href={`${file.url}${file.url.includes('?') ? '&' : '?'}download=${encodeURIComponent(file.file_name)}`}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 text-sm font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"

@@ -32,7 +32,7 @@ function SpeakingTopicCard({ event, now, highlighted }: { event: EventItem; now:
       {time ? <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"><Clock3 className="h-3.5 w-3.5" />{time}</span> : null}
     </div>
     <h2 className={`${detail ? 'text-xl sm:text-2xl' : 'text-lg sm:text-xl'} mt-3 break-words font-bold text-gray-900 dark:text-slate-50`}>{event.title}</h2>
-    {event.message ? <div className="mt-3 rounded-xl border border-[#146C38]/35 bg-[#F2F9F4] p-4 text-gray-800 leading-relaxed whitespace-pre-line dark:bg-emerald-950/30 dark:text-slate-200"><FormattedText>{event.message}</FormattedText></div> : null}
+    {event.message ? <div className="mt-3 mb-3 rounded-xl border border-[#146C38]/35 bg-[#F2F9F4] p-3.5 sm:p-4 text-sm text-gray-800 leading-relaxed whitespace-pre-line break-words dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-slate-200"><FormattedText>{event.message}</FormattedText></div> : null}
     {meetingLink ? <div className="mt-4 space-y-2">
       {past ? <button type="button" disabled aria-disabled="true" className="pointer-events-none inline-flex min-h-[44px] cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-gray-300 bg-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-500 opacity-80"><Video className="h-4 w-4" />Join Meeting</button>
         : validMeetingLink ? <a href={meetingLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#146C38] px-4 py-2.5 text-sm font-semibold text-white"><Video className="h-4 w-4" />Join Meeting</a> : null}

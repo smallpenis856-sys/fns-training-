@@ -396,6 +396,7 @@ alter table public.tasks
   add column if not exists send_email_on_publish boolean not null default false,
   add column if not exists email_sent_at timestamptz;
 alter table public.events
+  add column if not exists speaker_name text,
   add column if not exists created_by uuid references public.profiles(id),
   add column if not exists approval_status text not null default 'approved',
   add column if not exists officer_1_id uuid references public.profiles(id),

@@ -99,6 +99,7 @@ export interface EventItem {
   announcement_time?: string | null;
   created_at: string;
   message: string | null;
+  speaker_name?: string | null;
   image_url?: string | null;
   location?: string | null;
   venue?: string | null;

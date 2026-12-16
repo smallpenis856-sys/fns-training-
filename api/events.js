@@ -201,7 +201,7 @@ export default async function handler(req, res) {
       const targetIds = recipientIds.length ? recipientIds : (activeRecipients || []).map((trainee) => trainee.id);
       const { data: event, error } = await supabase
         .from('events')
-        .insert({ type, title, starts_at: startsAt, announcement_date: announcementDate, announcement_time: announcementTime, message, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds, is_pinned: type === 'announcement' && Boolean(body.isPinned), send_email_on_publish: Boolean(body.sendEmailOnPublish), email_sent_at: null, ...await approvalFields(admin.id) })
+        .insert({ type, title, starts_at: startsAt, announcement_date: announcementDate, announcement_time: announcementTime, message, speaker_name: ['learning_session', 'workshop_other'].includes(type) ? String(body.speakerName || '').trim() || null : null, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds, is_pinned: type === 'announcement' && Boolean(body.isPinned), send_email_on_publish: Boolean(body.sendEmailOnPublish), email_sent_at: null, ...await approvalFields(admin.id) })
         .select()
         .single();
       if (error) throw error;
@@ -249,6 +249,7 @@ export default async function handler(req, res) {
       const targetIds = recipientIds.length ? recipientIds : (activeRecipients || []).map((recipient) => recipient.id);
       const { error } = await supabase.from('events').update({
         title, message, starts_at: startsAt, type,
+        speaker_name: ['learning_session', 'workshop_other'].includes(type) ? String(body.speakerName ?? existing.speaker_name ?? '').trim() || null : null,
         announcement_date: announcementDate,
         announcement_time: announcementTime,
         location: String(body.location ?? existing.location ?? '').trim() || null,

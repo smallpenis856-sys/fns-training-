@@ -183,6 +183,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
   const [announcementTime, setAnnouncementTime] = useState('');
   const [isPinned, setIsPinned] = useState(false);
   const [message, setMessage] = useState('');
+  const [sessionBy, setSessionBy] = useState('');
   const [location, setLocation] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [imagePreviewUrl, setImagePreviewUrl] = useState('');
@@ -254,6 +255,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         announcementTime: pageType === 'announcement' ? announcementTime : null,
         isPinned: pageType === 'announcement' ? isPinned : false,
         message,
+        speakerName: pageType === 'session' ? sessionBy.trim() : null,
         imageUrl: submitImageUrl,
         location,
         recipientIds: assignTo === 'individual' ? [selectedRecipientId] : [],
@@ -268,6 +270,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
       setAnnouncementDate('');
       setAnnouncementTime('');
       setMessage('');
+      setSessionBy('');
       setLocation('');
       setImageUrl('');
       setImagePreviewUrl('');
@@ -291,6 +294,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     setAnnouncementTime(event.announcement_time?.slice(0, 5) || '');
     setIsPinned(Boolean(event.is_pinned));
     setMessage(event.message || '');
+    setSessionBy(event.speaker_name || '');
     setLocation(event.meeting_link || event.location || event.venue || '');
     setImageUrl(event.image_url || '');
     setImagePreviewUrl(event.image_url || '');
@@ -379,6 +383,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                       </span>
                     </div>
                     <h2 className="mt-1 break-words text-lg font-bold leading-snug text-gray-900 dark:text-slate-50 sm:text-xl">{event.title}</h2>
+                    {event.speaker_name ? <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Session taken by: <span className="font-semibold">{event.speaker_name}</span></p> : null}
                     {event.approval_status ? <span className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${event.approval_status === 'rejected' ? 'bg-rose-100 text-rose-700' : event.approval_status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>{event.approval_status === 'pending_approval' ? 'Pending approval · 0/2' : event.approval_status === 'rejected' ? 'Rejected' : 'Approved'}</span> : null}
                     {event.rejection_reason ? <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><strong>Rejected By:</strong> {event.rejected_by_name || 'Admin Officer'}<br/><strong>Reason:</strong> {event.rejection_reason}</p> : null}
                     <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -465,6 +470,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
               placeholder="e.g. How to present your work"
             />
           </Field>
+          {pageType === 'session' ? <Field label="Session taken by (optional)"><input className={inputClass} value={sessionBy} onChange={(event) => setSessionBy(event.target.value)} placeholder="Enter the name of the session leader" /></Field> : null}
           {pageType === 'announcement' ? <>
             <Field label="Date (Optional)">
               <input type="date" className={inputClass} value={announcementDate} onChange={(event) => setAnnouncementDate(event.target.value)} />

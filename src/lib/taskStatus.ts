@@ -20,7 +20,14 @@ export function isOverdue(task: Task, now: number): boolean {
 }
 
 export function isPastEvent(event: Pick<EventItem, 'type' | 'starts_at'>, now: number): boolean {
-  if (event.type !== 'professional_visit' || typeof event.starts_at !== 'string' || !event.starts_at.trim()) return false;
+  if (event.type === 'announcement' || typeof event.starts_at !== 'string' || !event.starts_at.trim()) return false;
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(event.starts_at.trim());
+  if (dateOnly) {
+    const itemDate = new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    const startOfToday = new Date(now);
+    startOfToday.setHours(0, 0, 0, 0);
+    return Number.isFinite(itemDate.getTime()) && itemDate.getTime() < startOfToday.getTime();
+  }
   const eventTime = new Date(event.starts_at).getTime();
   return Number.isFinite(eventTime) && eventTime < now;
 }

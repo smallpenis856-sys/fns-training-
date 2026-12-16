@@ -38,7 +38,7 @@ export default function TasksPage() {
         {feed.map((entry) => entry.kind === 'task' ? (
           <TaskCard key={`task-${entry.item.id}`} task={entry.item} now={now} variant="attention" onChanged={load} highlighted={highlightedId === entry.item.id} />
         ) : (
-          <EventFeedCard key={`event-${entry.item.id}`} event={entry.item} />
+          <EventFeedCard key={`event-${entry.item.id}`} event={entry.item} now={now} />
         ))}
         {feed.length === 0 && historyTasks.length === 0 ? <Card className="p-8 text-center"><p className="font-bold text-slate-800 dark:text-slate-100">No updates yet</p></Card> : null}
       </section>

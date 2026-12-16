@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { Button, Card, Skeleton } from '../../components/ui';
 import { EventFeedCard } from '../../components/trainee/EventsSection';
+import { isPastEvent } from '../../lib/taskStatus';
 import type { TraineeOutletContext } from '../TraineeDashboard';
 
 type NavigationState = { targetType?: string; targetId?: number; filter?: 'upcoming' | 'past' };
@@ -24,7 +25,7 @@ export default function SessionsPage() {
     const nextFilter = navState.filter || (queryFilter === 'past' || queryFilter === 'upcoming' ? queryFilter : null);
     if (nextFilter) setFilter(nextFilter);
   }, [navState.filter, queryFilter]);
-  const sessions = data ? data.events.filter((event) => SESSION_TYPES.includes(event.type) && (filter === 'upcoming' ? new Date(event.starts_at).getTime() >= now : new Date(event.starts_at).getTime() < now))
+  const sessions = data ? data.events.filter((event) => SESSION_TYPES.includes(event.type) && (filter === 'upcoming' ? !isPastEvent(event, now) : isPastEvent(event, now)))
     .sort((a, b) => filter === 'upcoming' ? new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime() : new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime()) : [];
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export default function SessionsPage() {
     <div className="inline-flex rounded-full bg-slate-100 p-1 dark:bg-slate-800" role="group" aria-label="Filter sessions by date">
       {(['upcoming', 'past'] as const).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-full px-4 py-2 text-sm font-semibold capitalize transition ${filter === value ? 'bg-white text-teal-700 shadow-sm dark:bg-slate-700 dark:text-teal-200' : 'text-slate-600 dark:text-slate-300'}`}>{value}</button>)}
     </div>
-    {sessions.map((session) => <EventFeedCard key={session.id} event={session} highlighted={highlightedId === session.id} />)}
+    {sessions.map((session) => <EventFeedCard key={session.id} event={session} now={now} highlighted={highlightedId === session.id} />)}
     {sessions.length === 0 ? <Card className="p-8 text-center"><p className="font-bold text-slate-800 dark:text-slate-100">No {filter} sessions</p></Card> : null}
   </section>;
 }

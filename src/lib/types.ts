@@ -10,6 +10,7 @@ export interface Profile {
   batch?: string | null;
   department?: string | null;
   enrollment_status?: 'active' | 'left' | 'removed';
+  is_hidden?: boolean;
 }
 
 export interface PublicSettings {

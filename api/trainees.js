@@ -77,7 +77,8 @@ export default async function handler(req, res) {
       let query = supabase
         .from('profiles')
         .select('id,full_name,username,real_email,roll_number,batch,department,enrollment_status,created_at,is_deleted')
-        .eq('role', 'trainee');
+        .eq('role', 'trainee')
+        .eq('is_hidden', false);
       if (req.query.include_removed !== 'true') query = query.eq('is_deleted', false);
       query = query.order('full_name', { ascending: true });
       if (q) query = query.ilike('full_name', `%${q}%`);

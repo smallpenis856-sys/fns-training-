@@ -69,7 +69,7 @@ export default async function handler(req, res) {
             supabase.from('task_files').select('*'),
             supabase.from('submission_files').select('*'),
             supabase.from('tasks').select('id,title'),
-            supabase.from('profiles').select('id,full_name,is_deleted'),
+            supabase.from('profiles').select('id,full_name,is_deleted').eq('is_hidden', false),
           ]);
         const submissionIds = [...new Set((subFiles || []).map((f) => f.submission_id))];
         const { data: subs } = submissionIds.length

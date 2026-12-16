@@ -22,7 +22,7 @@ async function hydrateForAdmin(submissions) {
   const [{ data: files }, { data: tasks }, { data: profiles }] = await Promise.all([
     supabase.from('submission_files').select('*').in('submission_id', ids).order('id'),
     supabase.from('tasks').select('id,title,deadline').in('id', taskIds),
-    supabase.from('profiles').select('id,full_name,username').in('id', traineeIds),
+    supabase.from('profiles').select('id,full_name,username').in('id', traineeIds).eq('is_hidden', false),
   ]);
   const signed = [];
   for (const f of files || []) {

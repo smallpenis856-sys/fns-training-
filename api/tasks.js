@@ -22,7 +22,8 @@ async function activeTrainees() {
     .select('id,full_name,real_email')
     .eq('role', 'trainee')
     .eq('is_deleted', false)
-    .eq('enrollment_status', 'active');
+    .eq('enrollment_status', 'active')
+    .eq('is_hidden', false);
   return data || [];
 }
 
@@ -110,6 +111,7 @@ export default async function handler(req, res) {
               .from('profiles')
               .select('id,full_name,username,is_deleted')
               .in('id', ids)
+              .eq('is_hidden', false)
           : { data: [] };
         const { data: subs } = await supabase
           .from('submissions')

@@ -16,6 +16,7 @@ create table if not exists public.profiles (
   full_name text,
   enrollment_status text not null default 'active' check (enrollment_status in ('active', 'left', 'removed')),
   is_deleted boolean not null default false,
+  is_hidden boolean not null default false,
   deleted_at timestamptz,
   created_at timestamptz default now(),
   updated_at timestamptz default now()
@@ -343,5 +344,5 @@ create policy admins_update_profiles on public.profiles
   with check (public.is_admin_profile());
 create or replace view public.leaderboard_profiles as
   select id, full_name, case when is_deleted then 'removed' else enrollment_status end as enrollment_status
-  from public.profiles where role = 'trainee';
+  from public.profiles where role = 'trainee' and is_hidden = false;
 grant select on public.leaderboard_profiles to authenticated;

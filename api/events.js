@@ -87,12 +87,13 @@ export default async function handler(req, res) {
         .eq('role', 'trainee')
         .eq('is_deleted', false)
         .eq('enrollment_status', 'active')
+        .eq('is_hidden', false)
         .order('full_name');
       return res.status(200).json({
         events: (events || []).map((e) => ({
           ...e,
           attendance: (attendance || []).filter((a) => a.event_id === e.id),
-          rsvps: (rsvps || []).filter((rsvp) => rsvp.event_id === e.id).map((rsvp) => {
+          rsvps: (rsvps || []).filter((rsvp) => rsvp.event_id === e.id && (trainees || []).some((trainee) => trainee.id === rsvp.trainee_id)).map((rsvp) => {
             const trainee = (trainees || []).find((item) => item.id === rsvp.trainee_id);
             return { ...rsvp, full_name: trainee?.full_name || 'Trainee', roll_number: trainee?.roll_number || null };
           }),
@@ -201,7 +202,8 @@ export default async function handler(req, res) {
         .select('id,full_name,real_email')
         .eq('role', 'trainee')
         .eq('is_deleted', false)
-        .eq('enrollment_status', 'active');
+        .eq('enrollment_status', 'active')
+        .eq('is_hidden', false);
       const targetIds = recipientIds.length ? recipientIds : (activeRecipients || []).map((trainee) => trainee.id);
       const { data: event, error } = await supabase
         .from('events')

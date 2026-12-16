@@ -86,7 +86,8 @@ export async function runReminderSweep({ force = false } = {}) {
     .select('id,full_name,real_email,is_deleted,role')
     .eq('role', 'trainee')
     .eq('is_deleted', false)
-    .eq('enrollment_status', 'active');
+    .eq('enrollment_status', 'active')
+    .eq('is_hidden', false);
 
   const profileById = new Map((profiles || []).map((p) => [p.id, p]));
   const subsByKey = new Map();

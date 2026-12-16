@@ -120,7 +120,7 @@ async function adminView(settings) {
     { data: taskRows },
     { data: profileRows },
   ] = await Promise.all([
-    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'trainee').eq('is_deleted', false),
+    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false),
     supabase.from('tasks').select('id', { count: 'exact', head: true }).gte('deadline', now.toISOString()),
     supabase.from('submissions').select('id,task_id,trainee_id,status,is_late,submitted_at', { count: 'exact' }).eq('status', 'submitted').order('submitted_at', { ascending: true }).limit(8),
     supabase.from('tasks').select('id,title,deadline').gte('deadline', startOfDay).lt('deadline', endOfDay).order('deadline').limit(20),
@@ -128,7 +128,7 @@ async function adminView(settings) {
     supabase.from('task_assignments').select('task_id,trainee_id'),
     supabase.from('submissions').select('task_id,trainee_id'),
     supabase.from('tasks').select('id,title,deadline').lt('deadline', now.toISOString()).limit(1000),
-    supabase.from('profiles').select('id,full_name').eq('is_deleted', false),
+    supabase.from('profiles').select('id,full_name').eq('is_deleted', false).eq('is_hidden', false),
   ]);
 
   const taskById = new Map((taskRows || []).map((task) => [task.id, task]));

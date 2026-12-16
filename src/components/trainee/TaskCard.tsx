@@ -27,6 +27,7 @@ import { GradeChip, LateChip, StatusChip } from '../StatusChip';
 import { FilePreview } from '../FilePreview';
 import type { PreviewFile } from '../FilePreview';
 import { FileUploader } from '../FileUploader';
+import { FormattedText } from '../FormattedText';
 
 interface Props {
   task: Task;
@@ -291,7 +292,7 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
             {task.description ? (
               <div className="rounded-2xl border border-[#146C38]/40 bg-[#F0FDF4]/60 p-4 dark:bg-emerald-950/20">
                 <p className="whitespace-pre-line break-anywhere text-sm leading-relaxed text-gray-800 dark:text-slate-200">
-                  {task.description}
+                  <FormattedText>{task.description}</FormattedText>
                 </p>
               </div>
             ) : null}

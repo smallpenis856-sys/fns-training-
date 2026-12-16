@@ -12,6 +12,7 @@ import {
 } from '../../lib/format';
 import type { AttendanceRow, EventItem, EventType } from '../../lib/types';
 import { uploadEventImage } from '../../lib/upload';
+import { FormattedText } from '../../components/FormattedText';
 import { cropImageSquare } from '../../lib/image';
 import { useToast } from '../../contexts/ToastContext';
 import {
@@ -389,7 +390,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                     </div>
                     {event.message ? (
                       <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 break-anywhere">
-                        {event.message}
+                        <FormattedText>{event.message}</FormattedText>
                       </p>
                     ) : null}
                     {event.type !== 'announcement' ? <>

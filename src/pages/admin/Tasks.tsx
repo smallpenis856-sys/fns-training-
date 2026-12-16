@@ -7,6 +7,7 @@ import type { UploadedFile } from '../../lib/upload';
 import type { AdminTrainee, Task, TaskFile } from '../../lib/types';
 import { useToast } from '../../contexts/ToastContext';
 import { FilePreview } from '../../components/FilePreview';
+import { FormattedText } from '../../components/FormattedText';
 import type { PreviewFile } from '../../components/FilePreview';
 import {
   Button,
@@ -476,7 +477,7 @@ export default function Tasks() {
                   </span>
                   {task.description ? (
                     <p className="mt-2 line-clamp-2 text-sm text-slate-600 dark:text-slate-300">
-                      {task.description}
+                      <FormattedText>{task.description}</FormattedText>
                     </p>
                   ) : null}
                   <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">

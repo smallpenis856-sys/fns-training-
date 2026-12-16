@@ -4,6 +4,7 @@ import { apiGet, apiSend } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { Button, Card, EmptyState, Field, Modal, PageHeader, Skeleton, inputClass } from '../../components/ui';
+import { FormattedText } from '../../components/FormattedText';
 
 type ApprovalItem = {
   id: number;
@@ -85,7 +86,7 @@ export default function Approvals() {
       const assignedToMe = (slot === 1 && item.officer_1_id === profile?.id) || (slot === 2 && item.officer_2_id === profile?.id);
       const canReview = item.approval_status === 'pending_approval' && assignedToMe && myStatus === 'pending';
       return <Card key={`${item.content_type}-${item.id}`} className="p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold capitalize text-slate-700 dark:bg-slate-800 dark:text-slate-200">{item.content_type}</span><h2 className="mt-2 text-lg font-extrabold">{item.title}</h2></div><span className={`rounded-full px-3 py-1 text-xs font-bold ${item.approval_status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'}`}>{item.approval_status === 'rejected' ? 'Rejected' : 'Pending approval'}</span></div>
-        <p className="mt-3 whitespace-pre-line text-sm text-slate-700 dark:text-slate-300">{item.description || item.message || 'No description provided.'}</p>
+        <p className="mt-3 whitespace-pre-line text-sm text-slate-700 dark:text-slate-300"><FormattedText>{item.description || item.message || 'No description provided.'}</FormattedText></p>
         <p className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-bold ${item.send_email_on_publish ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{item.send_email_on_publish ? 'Email trainees after approval' : 'Publish without email'}</p>
         <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2"><p><strong>{item.deadline ? 'Deadline' : 'Date'}:</strong> {item.deadline ? formatDate(item.deadline) : item.starts_at ? formatDateTime(item.starts_at) : '—'}</p><p><strong>Location / Link:</strong> {item.meeting_link || item.location || '—'}</p><p><strong>Created by:</strong> {item.creator_name || 'Admin Officer'}</p><p><strong>Target recipients:</strong> {item.recipient_names?.join(', ') || 'All active trainees'}</p></div>
         {item.attachments?.length ? <div className="mt-3"><p className="text-sm font-bold">Attachments</p><ul className="mt-1 list-inside list-disc text-sm text-slate-600">{item.attachments.map((file, i) => <li key={`${file.file_name}-${i}`}>{file.file_name}</li>)}</ul></div> : null}

@@ -104,66 +104,62 @@ async function traineeView(actor, settings) {
 
 async function adminView(settings) {
   const now = new Date();
+  const today = pktDateString(now);
+  const startOfDay = new Date(`${today}T00:00:00+05:00`).toISOString();
+  const endOfDay = new Date(new Date(startOfDay).getTime() + 86400000).toISOString();
   const [
-    { data: trainees },
-    { data: tasks },
-    { data: submissions },
+    { count: traineeCount },
+    { count: activeTaskCount },
+    { count: pendingCount, data: pending },
+    { data: deadlines },
     { data: events },
-    { data: profiles },
+    { data: assignments },
+    { data: allSubmissions },
+    { data: taskRows },
+    { data: profileRows },
   ] = await Promise.all([
-    supabase.from('profiles').select('id').eq('role', 'trainee').eq('is_deleted', false),
-    supabase.from('tasks').select('*').order('deadline'),
-    supabase.from('submissions').select('id,task_id,trainee_id,status,is_late,submitted_at'),
-    supabase.from('events').select('*').order('starts_at'),
-    supabase.from('profiles').select('id,full_name,username,role').eq('is_deleted', false),
+    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'trainee').eq('is_deleted', false),
+    supabase.from('tasks').select('id', { count: 'exact', head: true }).gte('deadline', now.toISOString()),
+    supabase.from('submissions').select('id,task_id,trainee_id,status,is_late,submitted_at', { count: 'exact' }).eq('status', 'submitted').order('submitted_at', { ascending: true }).limit(8),
+    supabase.from('tasks').select('id,title,deadline').gte('deadline', startOfDay).lt('deadline', endOfDay).order('deadline').limit(20),
+    supabase.from('events').select('id,title,type,starts_at').gte('starts_at', startOfDay).lt('starts_at', endOfDay).order('starts_at').limit(20),
+    supabase.from('task_assignments').select('task_id,trainee_id'),
+    supabase.from('submissions').select('task_id,trainee_id'),
+    supabase.from('tasks').select('id,title,deadline').lt('deadline', now.toISOString()).limit(1000),
+    supabase.from('profiles').select('id,full_name').eq('is_deleted', false),
   ]);
 
-  const pending = (submissions || []).filter((s) => s.status === 'submitted');
-  const submittedKeys = new Set((submissions || []).map((s) => `${s.task_id}:${s.trainee_id}`));
-  const tasksById = new Map((tasks || []).map((task) => [task.id, task]));
-  const { data: assignments } = await supabase.from('task_assignments').select('task_id,trainee_id');
+  const taskById = new Map((taskRows || []).map((task) => [task.id, task]));
+  const pendingTaskIds = [...new Set((pending || []).map((submission) => submission.task_id))];
+  if (pendingTaskIds.length) {
+    const { data: pendingTasks } = await supabase.from('tasks').select('id,title').in('id', pendingTaskIds);
+    (pendingTasks || []).forEach((task) => taskById.set(task.id, task));
+  }
+  const profileById = new Map((profileRows || []).map((profile) => [profile.id, profile.full_name || 'Trainee']));
+  const allSubmitted = new Set((allSubmissions || []).map((s) => `${s.task_id}:${s.trainee_id}`));
   let overdueCount = 0;
-  (assignments || []).forEach((a) => {
-    const task = tasksById.get(a.task_id);
-    if (!task) return;
-    if (new Date(task.deadline) < now && !submittedKeys.has(`${a.task_id}:${a.trainee_id}`)) {
-      overdueCount += 1;
-    }
-  });
-
-  const nameOf = (id) => (profiles || []).find((p) => p.id === id)?.full_name || 'Trainee';
-  const taskOf = (id) => (tasks || []).find((t) => t.id === id);
+  for (const assignment of assignments || []) {
+    const task = taskById.get(assignment.task_id);
+    if (task && !allSubmitted.has(`${assignment.task_id}:${assignment.trainee_id}`)) overdueCount += 1;
+  }
+  const pendingItems = (pending || []).map((s) => ({
+    id: s.id,
+    trainee: profileById.get(s.trainee_id) || 'Trainee',
+    task: taskById.get(s.task_id)?.title || 'Task',
+    submitted_at: s.submitted_at,
+    is_late: s.is_late,
+  }));
 
   return {
     role: 'admin',
     profile: { id: 'admin', full_name: settings.admin_name || 'Admin Officer' },
-    settings: {
-      program_name: settings.program_name,
-      batch_name: settings.batch_name,
-      admin_email: settings.admin_email,
-      admin_whatsapp: settings.admin_whatsapp,
-    },
+    settings: { program_name: settings.program_name, batch_name: settings.batch_name, admin_email: settings.admin_email, admin_whatsapp: settings.admin_whatsapp },
     serverNow: now.toISOString(),
-    counts: {
-      trainees: (trainees || []).length,
-      active_tasks: (tasks || []).filter((t) => new Date(t.deadline) >= now).length,
-      pending_reviews: pending.length,
-      overdue: overdueCount,
-    },
+    counts: { trainees: traineeCount || 0, active_tasks: activeTaskCount || 0, pending_reviews: pendingCount || 0, overdue: overdueCount },
     today: {
-      deadlines: (tasks || [])
-        .filter((t) => isSamePktDay(t.deadline, now))
-        .map((t) => ({ id: t.id, title: t.title, deadline: t.deadline })),
-      pending: pending.slice(0, 8).map((s) => ({
-        id: s.id,
-        trainee: nameOf(s.trainee_id),
-        task: taskOf(s.task_id)?.title || 'Task',
-        submitted_at: s.submitted_at,
-        is_late: s.is_late,
-      })),
-      events: (events || [])
-        .filter((e) => isSamePktDay(e.starts_at, now))
-        .map((e) => ({ id: e.id, title: e.title, type: e.type, starts_at: e.starts_at })),
+      deadlines: deadlines || [],
+      pending: pendingItems,
+      events: events || [],
     },
   };
 }

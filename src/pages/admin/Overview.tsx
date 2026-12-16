@@ -9,8 +9,8 @@ import {
   ArrowRight,
   RefreshCw,
 } from 'lucide-react';
-import { apiGet, apiSend } from '../../lib/api';
-import { eventTypeLabel, formatDateTime, formatBytes } from '../../lib/format';
+import { apiGet } from '../../lib/api';
+import { eventTypeLabel, formatDateTime } from '../../lib/format';
 import type { AdminDashboardData } from '../../lib/types';
 import { Button, Card, PageHeader, Skeleton, StatCard } from '../../components/ui';
 import { LateChip } from '../../components/StatusChip';
@@ -19,14 +19,12 @@ export default function Overview() {
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [supabaseStorageBytes, setSupabaseStorageBytes] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
       setError('');
-      const [dashboard, storage] = await Promise.all([apiGet<AdminDashboardData>('/api/dashboard'), apiGet<{ storage: { supabase_bytes: number } }>('/api/admin?section=storage')]);
+      const dashboard = await apiGet<AdminDashboardData>('/api/dashboard');
       setData(dashboard);
-      setSupabaseStorageBytes(storage.storage.supabase_bytes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the overview.');
     } finally {
@@ -36,17 +34,6 @@ export default function Overview() {
 
   useEffect(() => {
     void load();
-    // Reminders are automatic. When the Admin Officer opens the dashboard we
-    // also nudge the reminder sweep (it runs at most once an hour).
-    try {
-      const last = Number(sessionStorage.getItem('internship.sweep') || 0);
-      if (Date.now() - last > 3600000) {
-        sessionStorage.setItem('internship.sweep', String(Date.now()));
-        void apiSend('/api/admin?action=email-sweep', 'POST', {}).catch(() => {});
-      }
-    } catch {
-      /* ignore */
-    }
   }, [load]);
 
   if (loading) {
@@ -86,8 +73,6 @@ export default function Overview() {
           </Button>
         }
       />
-
-      {supabaseStorageBytes !== null && supabaseStorageBytes >= 800 * 1024 * 1024 ? <Card className="border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-extrabold text-amber-950 dark:text-amber-100">Storage warning: {formatBytes(supabaseStorageBytes)} used of 1 GB</p><p className="text-sm text-amber-900 dark:text-amber-200">Usage has reached 80%. Review stored files to avoid running out of space.</p></div><Link to="/admin/settings?tab=storage" className="rounded-lg bg-amber-700 px-3 py-2 text-sm font-bold text-white">Settings · Storage</Link></div></Card> : null}
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard

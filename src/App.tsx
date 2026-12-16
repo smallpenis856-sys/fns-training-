@@ -1,24 +1,25 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import Login from './pages/Login';
-import TraineeDashboard from './pages/TraineeDashboard';
-import TraineeTasksPage from './pages/trainee/TasksPage';
-import TraineeEventsPage from './pages/trainee/EventsPage';
-import TraineeSessionsPage from './pages/trainee/SessionsPage';
-import TraineeProgressPage from './pages/trainee/ProgressPage';
-import AdminLayout from './pages/admin/AdminLayout';
-import Overview from './pages/admin/Overview';
-import Tasks from './pages/admin/Tasks';
-import TaskStatus from './pages/admin/TaskStatus';
-import Trainees from './pages/admin/Trainees';
-import ReviewQueue from './pages/admin/ReviewQueue';
-import ReviewDetail from './pages/admin/ReviewDetail';
-import Events from './pages/admin/Events';
-import Progress from './pages/admin/Progress';
-import Leaderboard from './pages/admin/Leaderboard';
-import Settings from './pages/admin/Settings';
+const Login = lazy(() => import('./pages/Login'));
+const TraineeDashboard = lazy(() => import('./pages/TraineeDashboard'));
+const TraineeTasksPage = lazy(() => import('./pages/trainee/TasksPage'));
+const TraineeEventsPage = lazy(() => import('./pages/trainee/EventsPage'));
+const TraineeSessionsPage = lazy(() => import('./pages/trainee/SessionsPage'));
+const TraineeProgressPage = lazy(() => import('./pages/trainee/ProgressPage'));
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'));
+const Overview = lazy(() => import('./pages/admin/Overview'));
+const Tasks = lazy(() => import('./pages/admin/Tasks'));
+const TaskStatus = lazy(() => import('./pages/admin/TaskStatus'));
+const Trainees = lazy(() => import('./pages/admin/Trainees'));
+const ReviewQueue = lazy(() => import('./pages/admin/ReviewQueue'));
+const ReviewDetail = lazy(() => import('./pages/admin/ReviewDetail'));
+const Events = lazy(() => import('./pages/admin/Events'));
+const Progress = lazy(() => import('./pages/admin/Progress'));
+const Leaderboard = lazy(() => import('./pages/admin/Leaderboard'));
+const Settings = lazy(() => import('./pages/admin/Settings'));
 import { useAuth } from './contexts/AuthContext';
 import { Spinner } from './components/ui';
 
@@ -40,6 +41,7 @@ export default function App() {
     <AuthProvider>
       <ToastProvider>
         <BrowserRouter>
+          <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><Spinner label="Loading page…" /></div>}>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/" element={<RoleRedirect />} />
@@ -82,6 +84,7 @@ export default function App() {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
       </ToastProvider>
     </AuthProvider>

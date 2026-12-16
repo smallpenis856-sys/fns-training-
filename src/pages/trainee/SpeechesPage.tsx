@@ -14,7 +14,6 @@ type NavigationState = { targetType?: string; targetId?: number; filter?: 'upcom
 
 function SpeakingTopicCard({ event, now, highlighted }: { event: EventItem; now: number; highlighted: boolean }) {
   const { profile, settings } = useAuth();
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const past = isPastEvent(event, now);
   const meetingLink = event.meeting_link || '';
   const validMeetingLink = /^https?:\/\//i.test(meetingLink);
@@ -24,18 +23,17 @@ function SpeakingTopicCard({ event, now, highlighted }: { event: EventItem; now:
   const time = event.starts_at ? formatEventTime(event.starts_at) : '';
   const askHref = whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I have a question about speaking topic: ${event.title}`);
 
-  const detailContent = (detail: boolean) => <>
+  const detailContent = <>
     <div className="flex flex-wrap items-center gap-2">
       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-[#146C38]"><Mic className="h-3.5 w-3.5" />Speaking Topic</span>
       <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"><Clock3 className="h-3.5 w-3.5" />{durationChip}</span>
       {date ? <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"><CalendarDays className="h-3.5 w-3.5" />{date}</span> : null}
       {time ? <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"><Clock3 className="h-3.5 w-3.5" />{time}</span> : null}
     </div>
-    <h2 className={`${detail ? 'text-xl sm:text-2xl' : 'text-lg sm:text-xl'} mt-3 break-words font-bold text-gray-900 dark:text-slate-50`}>{event.title}</h2>
+    <h2 className="mt-3 break-words text-lg font-bold text-gray-900 dark:text-slate-50 sm:text-xl">{event.title}</h2>
     {meetingLink ? <div className="mt-4 space-y-2">
       {past ? <button type="button" disabled aria-disabled="true" className="pointer-events-none inline-flex min-h-[44px] cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-gray-300 bg-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-500 opacity-80"><Video className="h-4 w-4" />Join Meeting</button>
         : validMeetingLink ? <a href={meetingLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#146C38] px-4 py-2.5 text-sm font-semibold text-white"><Video className="h-4 w-4" />Join Meeting</a> : null}
-      {past || !validMeetingLink ? <p className="break-all text-xs text-gray-400">{meetingLink}</p> : null}
     </div> : null}
     {event.message ? <div className="mt-3 mb-3 rounded-xl border border-[#146C38]/35 bg-[#F2F9F4] p-3.5 sm:p-4 text-sm text-gray-800 leading-relaxed whitespace-pre-line break-words dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-slate-200"><FormattedText>{event.message}</FormattedText></div> : null}
     <div className="mt-4 border-t border-gray-100 pt-3 dark:border-slate-800"><a href={askHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 sm:w-auto"><WhatsAppIcon />Ask about this on WhatsApp</a></div>
@@ -43,15 +41,8 @@ function SpeakingTopicCard({ event, now, highlighted }: { event: EventItem; now:
 
   return <>
     <Card id={`event-${event.id}`} className={`p-5 ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
-      <div className="mb-2 flex justify-end"><button type="button" onClick={() => setDetailsOpen(true)} className="text-sm font-semibold text-[#146C38] underline">View details</button></div>
-      {detailContent(false)}
+      {detailContent}
     </Card>
-    {detailsOpen ? <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/60 p-4" role="presentation" onClick={() => setDetailsOpen(false)}>
-      <section role="dialog" aria-modal="true" aria-label={`Speaking Topic: ${event.title}`} className="my-auto w-full max-w-2xl rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900" onClick={(click) => click.stopPropagation()}>
-        <div className="mb-3 flex justify-end"><button type="button" onClick={() => setDetailsOpen(false)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">Close</button></div>
-        {detailContent(true)}
-      </section>
-    </div> : null}
   </>;
 }
 

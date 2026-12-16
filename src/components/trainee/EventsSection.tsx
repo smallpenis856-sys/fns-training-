@@ -14,6 +14,8 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
   const isVisit = event.type === 'professional_visit';
   const isAnnouncement = event.type === 'announcement';
   const venueOrLink = isVisit ? event.location || event.venue || '' : !isAnnouncement ? event.meeting_link || event.location || '' : '';
+  const dateLabel = isAnnouncement ? event.announcement_date ? formatEventDate(`${event.announcement_date}T00:00:00+05:00`) : '' : formatEventDate(event.starts_at);
+  const timeLabel = isAnnouncement ? event.announcement_time ? formatEventTime(`2000-01-01T${event.announcement_time.slice(0, 5)}:00+05:00`) : '' : formatEventTime(event.starts_at);
   const venueIsUrl = /^https?:\/\//i.test(venueOrLink);
   useEffect(() => {
     if (!lightboxOpen) return;
@@ -30,8 +32,8 @@ export function EventFeedCard({ event, highlighted = false }: { event: EventItem
         <h3 className="mt-2 text-base font-bold text-slate-900 dark:text-slate-50">{event.title}</h3>
         <a href={whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I need help with event: ${event.title}`)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:text-emerald-300"><WhatsAppIcon /> Ask about this on WhatsApp</a>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><CalendarDays className="h-3.5 w-3.5" />{formatEventDate(event.starts_at)}</span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><Clock3 className="h-3.5 w-3.5" />{formatEventTime(event.starts_at)}</span>
+          {dateLabel ? <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><CalendarDays className="h-3.5 w-3.5" />{dateLabel}</span> : null}
+          {timeLabel ? <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><Clock3 className="h-3.5 w-3.5" />{timeLabel}</span> : null}
           {venueOrLink ? isVisit
             ? <a href={getGoogleMapsUrl(venueOrLink)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#11592E]"><MapPin className="h-3.5 w-3.5" />Click to open Maps</a>
             : venueIsUrl

@@ -171,6 +171,8 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
   const { type, title: pageTitle, newLabel, titleLabel } = PAGE_CONFIG[pageType];
   const [title, setTitle] = useState('');
   const [when, setWhen] = useState('');
+  const [announcementDate, setAnnouncementDate] = useState('');
+  const [announcementTime, setAnnouncementTime] = useState('');
   const [message, setMessage] = useState('');
   const [location, setLocation] = useState('');
   const [imageUrl, setImageUrl] = useState('');
@@ -213,6 +215,8 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         type,
         title,
         startsAt: when ? pktInputToIso(when) : new Date().toISOString(),
+        announcementDate: pageType === 'announcement' ? announcementDate : null,
+        announcementTime: pageType === 'announcement' ? announcementTime : null,
         message,
         imageUrl,
         location,
@@ -222,6 +226,8 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
       setCreateOpen(false);
       setTitle('');
       setWhen('');
+      setAnnouncementDate('');
+      setAnnouncementTime('');
       setMessage('');
       setLocation('');
       setImageUrl('');
@@ -280,6 +286,8 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
           {pageEvents.map((event) => {
             const present = (event.attendance || []).filter((a) => a.status === 'present').length;
             const venueOrLink = event.meeting_link || event.location || event.venue || '';
+            const dateLabel = event.type === 'announcement' ? event.announcement_date ? formatEventDate(`${event.announcement_date}T00:00:00+05:00`) : '' : formatEventDate(event.starts_at);
+            const timeLabel = event.type === 'announcement' ? event.announcement_time ? formatEventTime(`2000-01-01T${event.announcement_time.slice(0, 5)}:00+05:00`) : '' : formatEventTime(event.starts_at);
             const individualRecipient = event.recipient_ids?.length === 1 ? trainees.find((trainee) => trainee.id === event.recipient_ids?.[0]) : null;
             const venueIsUrl = /^https?:\/\//i.test(venueOrLink);
             return (
@@ -297,8 +305,8 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                       {event.title}
                     </h2>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><CalendarDays className="h-3.5 w-3.5" />{formatEventDate(event.starts_at)}</span>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><Clock3 className="h-3.5 w-3.5" />{formatEventTime(event.starts_at)}</span>
+                      {dateLabel ? <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><CalendarDays className="h-3.5 w-3.5" />{dateLabel}</span> : null}
+                      {timeLabel ? <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><Clock3 className="h-3.5 w-3.5" />{timeLabel}</span> : null}
                       {venueOrLink ? venueIsUrl
                         ? <a href={venueOrLink} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full break-all items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#11592E]"><Video className="h-3.5 w-3.5" />{venueOrLink}</a>
                         : <span className="inline-flex items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs"><MapPin className="h-3.5 w-3.5" />{venueOrLink}</span>
@@ -366,14 +374,21 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
               placeholder="e.g. How to present your work"
             />
           </Field>
-          {pageType !== 'announcement' ? <>
+          {pageType === 'announcement' ? <>
+            <Field label="Date (Optional)">
+              <input type="date" className={inputClass} value={announcementDate} onChange={(event) => setAnnouncementDate(event.target.value)} />
+            </Field>
+            <Field label="Time (Optional)">
+              <input type="time" className={inputClass} value={announcementTime} onChange={(event) => setAnnouncementTime(event.target.value)} />
+            </Field>
+          </> : <>
             <Field label="Date" required error={errors.when}>
               <input type="date" className={inputClass} value={when.split('T')[0] || ''} onChange={(event) => setWhen(`${event.target.value}T${when.split('T')[1] || '09:00'}`)} />
             </Field>
             <Field label="Time" required>
               <input type="time" className={inputClass} value={when.split('T')[1] || ''} onChange={(event) => setWhen(`${when.split('T')[0] || ''}T${event.target.value}`)} />
             </Field>
-          </> : null}
+          </>}
           {pageType !== 'announcement' ? <Field label={pageType === 'event' ? 'Location / Google Maps Link' : 'Meeting Link'} required={false}>
             <div className="relative">
               {pageType === 'event' ? <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /> : <Video className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />}

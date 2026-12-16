@@ -1,10 +1,25 @@
 // Events, announcements and attendance marking (Admin Officer marks attendance).
 import supabase from './db-client.js';
-import { applyCors, formatPkt, handleOptions, BUCKET_TASKS } from '../server/lib/util.js';
+import { applyCors, formatPkt, handleOptions, BUCKET_TASKS, pktDateString } from '../server/lib/util.js';
 import { getActor, logActivity, requireAdmin } from '../server/lib/auth.js';
 import { recomputeEventPoints } from '../server/lib/points.js';
 import { eventEmailHtml, sendEmail } from '../server/lib/email.js';
 import { createEventImageUploadTarget, getEventImageViewUrl } from '../server/lib/upload.js';
+
+function validAnnouncementDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00Z`).getTime());
+}
+
+function validAnnouncementTime(value) {
+  return /^\d{2}:\d{2}$/.test(value) && Number(value.slice(0, 2)) < 24 && Number(value.slice(3, 5)) < 60;
+}
+
+function announcementStartsAt(date, time, fallback) {
+  if (!date && !time) return fallback || new Date().toISOString();
+  const datePart = date || pktDateString(new Date());
+  const timePart = time || '00:00';
+  return new Date(`${datePart}T${timePart}:00+05:00`).toISOString();
+}
 
 export const EVENT_TYPES = [
   'learning_session',
@@ -126,7 +141,13 @@ export default async function handler(req, res) {
       const type = EVENT_TYPES.includes(body.type) ? body.type : 'learning_session';
       const title = String(body.title || '').trim();
       const message = String(body.message || '').trim();
-      const startsAt = body.startsAt ? new Date(body.startsAt).toISOString() : null;
+      const announcementDate = type === 'announcement' && body.announcementDate ? String(body.announcementDate).trim() : null;
+      const announcementTime = type === 'announcement' && body.announcementTime ? String(body.announcementTime).trim() : null;
+      if (announcementDate && !validAnnouncementDate(announcementDate)) return res.status(400).json({ error: 'Enter a valid announcement date.' });
+      if (announcementTime && !validAnnouncementTime(announcementTime)) return res.status(400).json({ error: 'Enter a valid announcement time.' });
+      const startsAt = type === 'announcement'
+        ? announcementStartsAt(announcementDate, announcementTime, body.startsAt ? new Date(body.startsAt).toISOString() : null)
+        : body.startsAt ? new Date(body.startsAt).toISOString() : null;
       const imageUrl = String(body.imageUrl || '').trim();
       const recipientIds = Array.isArray(body.recipientIds) ? [...new Set(body.recipientIds.filter((id) => typeof id === 'string' && id))] : [];
       if (recipientIds.length > 1) return res.status(400).json({ error: 'Choose All Trainees or one individual trainee.' });
@@ -154,7 +175,7 @@ export default async function handler(req, res) {
       const targetIds = recipientIds.length ? recipientIds : (activeRecipients || []).map((trainee) => trainee.id);
       const { data: event, error } = await supabase
         .from('events')
-        .insert({ type, title, starts_at: startsAt, message, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds })
+        .insert({ type, title, starts_at: startsAt, announcement_date: announcementDate, announcement_time: announcementTime, message, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds })
         .select()
         .single();
       if (error) throw error;
@@ -191,11 +212,21 @@ export default async function handler(req, res) {
       if (!existing) return res.status(404).json({ error: 'Event not found.' });
       const title = String(body.title ?? existing.title).trim();
       const message = String(body.message ?? existing.message ?? '').trim();
-      const startsAt = body.startsAt ? new Date(body.startsAt).toISOString() : existing.starts_at;
       const type = EVENT_TYPES.includes(body.type) ? body.type : existing.type;
+      const announcementDate = type === 'announcement'
+        ? body.announcementDate !== undefined ? String(body.announcementDate || '').trim() || null : existing.announcement_date || null
+        : null;
+      const announcementTime = type === 'announcement'
+        ? body.announcementTime !== undefined ? String(body.announcementTime || '').trim() || null : existing.announcement_time || null
+        : null;
+      if (announcementDate && !validAnnouncementDate(announcementDate)) return res.status(400).json({ error: 'Enter a valid announcement date.' });
+      if (announcementTime && !validAnnouncementTime(announcementTime)) return res.status(400).json({ error: 'Enter a valid announcement time.' });
+      const startsAt = type === 'announcement'
+        ? announcementStartsAt(announcementDate, announcementTime, body.startsAt ? new Date(body.startsAt).toISOString() : existing.starts_at)
+        : body.startsAt ? new Date(body.startsAt).toISOString() : existing.starts_at;
       await supabase
         .from('events')
-        .update({ title, message, starts_at: startsAt, type })
+        .update({ title, message, starts_at: startsAt, type, announcement_date: announcementDate, announcement_time: announcementTime })
         .eq('id', id);
       return res.status(200).json({ ok: true });
     }

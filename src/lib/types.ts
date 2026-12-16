@@ -80,6 +80,8 @@ export interface EventItem {
   type: EventType;
   title: string;
   starts_at: string;
+  announcement_date?: string | null;
+  announcement_time?: string | null;
   created_at: string;
   message: string | null;
   image_url?: string | null;

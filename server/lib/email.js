@@ -327,13 +327,18 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
     : isUrl
       ? `<a href="${escapeHtml(rawLocation)}" style="color:#146C38;text-decoration:underline">${escapeHtml(rawLocation)}</a>`
       : escapeHtml(rawLocation);
-  const date = escapeHtml(formatPktDate(event.starts_at));
-  const time = escapeHtml(formatPktTime(event.starts_at));
+  const date = escapeHtml(isAnnouncement
+    ? event.announcement_date ? formatPktDate(`${event.announcement_date}T12:00:00+05:00`) : ''
+    : formatPktDate(event.starts_at));
+  const announcementTime = event.announcement_time ? String(event.announcement_time).slice(0, 5) : '';
+  const time = escapeHtml(isAnnouncement
+    ? announcementTime ? formatPktTime(`2000-01-01T${announcementTime}:00+05:00`) : ''
+    : formatPktTime(event.starts_at));
   const details = event.message
     ? `<p style="margin:0 0 6px;font-size:15px;line-height:1.55;color:#4b5563"><strong>Details:</strong><br /><span style="white-space:pre-line">${escapeHtml(event.message)}</span></p>`
     : '';
   const rows = isAnnouncement
-    ? `${emailLine('Announcement', title)}${details}`
+    ? `${emailLine('Announcement', title)}${emailLine('Date', date)}${emailLine('Time', time)}${details}`
     : `${emailLine(itemLabel, title)}${emailLine('Date', date)}${emailLine('Time', time)}${emailLine(isEvent ? 'Location' : 'Meeting Link', locationValue)}${isAnnouncement ? '' : details}`;
   const baseUrl = String(appUrl || process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app').replace(/\/$/, '');
   const pagePath = isAnnouncement ? '/trainee' : isEvent ? '/trainee/events' : '/trainee/sessions';

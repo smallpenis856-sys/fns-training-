@@ -117,7 +117,7 @@ function TaskForm({
         });
         toast.push('Submitted for Admin Officer approval (0/2 approved).', 'success');
       } else {
-        await apiSend('/api/tasks', 'POST', {
+        const created = await apiSend<{ approvalRequired: boolean }>('/api/tasks', 'POST', {
           title,
           description,
           deadlineDate,
@@ -131,7 +131,7 @@ function TaskForm({
           grade: grade || null,
           pointsAwarded: Number(pointsAwarded || 0),
         });
-        toast.push(markAlreadySubmitted ? 'Created and marked as submitted and approved.' : sendEmailOnPublish ? 'Created with email enabled — submitted for Admin Officer approval.' : 'Created without email — submitted for Admin Officer approval.', 'success');
+        toast.push(markAlreadySubmitted ? 'Created and marked as submitted and approved.' : created.approvalRequired ? sendEmailOnPublish ? 'Created with email enabled — submitted for Admin Officer approval.' : 'Created without email — submitted for Admin Officer approval.' : sendEmailOnPublish ? 'Created and published; email sent to active trainees.' : 'Created and published immediately without email.', 'success');
       }
       await onSaved();
       onClose();

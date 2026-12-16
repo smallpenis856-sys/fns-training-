@@ -37,6 +37,13 @@ create table if not exists public.settings (
   updated_at timestamptz default now()
 );
 
+create table if not exists public.portal_settings (
+  key text primary key,
+  value boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+insert into public.portal_settings (key, value) values ('require_admin_officer_approval', true) on conflict (key) do nothing;
+
 -- ---------------------------------------------------------------- tasks
 create table if not exists public.tasks (
   id serial primary key,
@@ -214,6 +221,7 @@ on conflict (id) do nothing;
 alter table public.profiles enable row level security;
 alter table public.credentials enable row level security;
 alter table public.settings enable row level security;
+alter table public.portal_settings enable row level security;
 alter table public.tasks enable row level security;
 alter table public.task_files enable row level security;
 alter table public.task_assignments enable row level security;
@@ -263,6 +271,12 @@ create policy trainees_read_events on public.events for select using (true);
 -- Admin-only tables are never readable directly by a signed-in user.
 create policy no_direct_access on public.credentials for all using (false);
 create policy no_direct_access on public.settings for all using (false);
+create policy no_direct_access on public.portal_settings for all using (false);
+create policy authenticated_read_approval_setting on public.portal_settings for select to authenticated using (key = 'require_admin_officer_approval');
+create policy admins_update_approval_setting on public.portal_settings for update to authenticated
+  using (key = 'require_admin_officer_approval' and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin' and not p.is_deleted))
+  with check (key = 'require_admin_officer_approval' and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin' and not p.is_deleted));
+grant select, update on public.portal_settings to authenticated;
 create policy no_direct_access on public.email_log for all using (false);
 create policy no_direct_access on public.activity_log for all using (false);
 create policy no_direct_access on public.login_attempts for all using (false);

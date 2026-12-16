@@ -4,7 +4,7 @@ import { applyCors, formatPkt, handleOptions, BUCKET_TASKS, pktDateString } from
 import { getActor, logActivity, requireAdmin } from '../server/lib/auth.js';
 import { recomputeEventPoints } from '../server/lib/points.js';
 import { createEventImageUploadTarget, getEventImageViewUrl } from '../server/lib/upload.js';
-import { approvalFields } from '../server/lib/approval.js';
+import { approvalFields, sendPublishedContentEmails } from '../server/lib/approval.js';
 
 function validAnnouncementDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00Z`).getTime());
@@ -205,6 +205,8 @@ export default async function handler(req, res) {
         .select()
         .single();
       if (error) throw error;
+      const approvalRequired = event.approval_status === 'pending_approval';
+      if (!approvalRequired && event.send_email_on_publish) await sendPublishedContentEmails('event', event);
 
       await logActivity({
         actorId: admin.id,
@@ -212,7 +214,7 @@ export default async function handler(req, res) {
         action: 'event_created',
         detail: `Created ${type.replace(/_/g, ' ')} "${title}" on ${formatPkt(startsAt)}`,
       });
-      return res.status(201).json({ event });
+      return res.status(201).json({ event, approvalRequired });
     }
 
     if (req.method === 'PUT') {
@@ -255,7 +257,7 @@ export default async function handler(req, res) {
         recipient_ids: targetIds,
         send_email_on_publish: body.sendEmailOnPublish === undefined ? Boolean(existing.send_email_on_publish) : Boolean(body.sendEmailOnPublish),
         email_sent_at: existing.email_sent_at || null,
-        ...await approvalFields(admin.id),
+        ...await approvalFields(admin.id, { forceApproval: true }),
         updated_at: new Date().toISOString(),
       }).eq('id', id);
       if (error) throw error;

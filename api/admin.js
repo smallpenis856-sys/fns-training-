@@ -8,6 +8,7 @@ import {
 } from '../server/lib/util.js';
 import { logActivity, requireAdmin } from '../server/lib/auth.js';
 import { getSettings, setSetting } from '../server/lib/settings.js';
+import { approvalWorkflowEnabled } from '../server/lib/approval.js';
 import { runReminderSweep } from '../server/lib/reminders.js';
 import { retryEmail, sendQueuedEmails, smtpConfigured } from '../server/lib/email.js';
 import { driveStatus } from '../server/lib/drive.js';
@@ -47,6 +48,7 @@ export default async function handler(req, res) {
             admin_email: settings.admin_email,
             admin_whatsapp: settings.admin_whatsapp,
             admin_name: settings.admin_name,
+            require_admin_officer_approval: await approvalWorkflowEnabled(),
           },
           smtpConfigured: smtpConfigured(),
           reminderHour: Number(process.env.REMINDER_HOUR_PKT || 9),
@@ -149,6 +151,11 @@ export default async function handler(req, res) {
       const allowed = ['program_name', 'batch_name', 'admin_email', 'admin_whatsapp'];
       for (const key of allowed) {
         if (body[key] !== undefined) await setSetting(key, String(body[key]).trim());
+      }
+      if (body.require_admin_officer_approval !== undefined) {
+        if (typeof body.require_admin_officer_approval !== 'boolean') return res.status(400).json({ error: 'Approval workflow setting must be a boolean.' });
+        const { error } = await supabase.from('portal_settings').upsert({ key: 'require_admin_officer_approval', value: body.require_admin_officer_approval, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+        if (error) throw error;
       }
       await logActivity({
         actorId: admin.id,

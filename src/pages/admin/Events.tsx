@@ -258,8 +258,8 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         recipientIds: assignTo === 'individual' ? [selectedRecipientId] : [],
         sendEmailOnPublish: editingEvent ? Boolean(editingEvent.send_email_on_publish) : sendEmailOnPublish,
       };
-      await apiSend('/api/events', editingEvent ? 'PUT' : 'POST', payload);
-      toast.push(editingEvent ? 'Submitted for Admin Officer approval (0/2 approved).' : sendEmailOnPublish ? 'Created with email enabled — submitted for Admin Officer approval.' : 'Created without email — submitted for Admin Officer approval.', 'success');
+      const result = await apiSend<{ approvalRequired?: boolean }>('/api/events', editingEvent ? 'PUT' : 'POST', payload);
+      toast.push(editingEvent ? 'Submitted for Admin Officer approval (0/2 approved).' : result.approvalRequired ? sendEmailOnPublish ? 'Created with email enabled — submitted for Admin Officer approval.' : 'Created without email — submitted for Admin Officer approval.' : sendEmailOnPublish ? 'Created and published; email sent to active trainees.' : 'Created and published immediately without email.', 'success');
       setCreateOpen(false);
       setEditingEvent(null);
       setTitle('');

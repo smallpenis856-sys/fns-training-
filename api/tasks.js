@@ -12,7 +12,7 @@ import { getActor, logActivity, requireAdmin } from '../server/lib/auth.js';
 import { createTaskUploadTarget } from '../server/lib/upload.js';
 import { skipPastReminders } from '../server/lib/reminders.js';
 import { recomputeTaskPoints } from '../server/lib/points.js';
-import { approvalFields, resetApprovalFields } from '../server/lib/approval.js';
+import { approvalFields, resetApprovalFields, sendPublishedContentEmails } from '../server/lib/approval.js';
 
 const appUrl = () => process.env.APP_URL || process.env.VITE_APP_URL || '';
 
@@ -293,6 +293,9 @@ export default async function handler(req, res) {
         if (ledgerError) throw ledgerError;
       }
 
+      const approvalRequired = task.approval_status === 'pending_approval';
+      if (!markAlreadySubmitted && !approvalRequired && task.send_email_on_publish) await sendPublishedContentEmails('task', task);
+
       await logActivity({
         actorId: admin.id,
         actorName: admin.full_name,
@@ -300,7 +303,7 @@ export default async function handler(req, res) {
         detail: `Created task "${title}" for ${traineeIds.length} trainee(s), deadline ${formatPkt(deadline)}${markAlreadySubmitted ? `; immediately approved, ${isLate ? 'late' : 'on time'}, grade ${grade || 'none'}, ${pointsAwarded} points each` : ''}`,
       });
 
-      return res.status(201).json({ task, message: markAlreadySubmitted ? 'Created and marked as submitted and approved.' : 'Submitted for Admin Officer approval (0/2 approved).' });
+      return res.status(201).json({ task, approvalRequired, message: markAlreadySubmitted ? 'Created and marked as submitted and approved.' : approvalRequired ? 'Submitted for Admin Officer approval (0/2 approved).' : 'Created and published immediately.' });
     }
 
     // ------------------------------------------------------------ PUT
@@ -323,7 +326,7 @@ export default async function handler(req, res) {
 
       await supabase
         .from('tasks')
-        .update({ title, description, deadline, send_email_on_publish: Boolean(existing.send_email_on_publish), email_sent_at: existing.email_sent_at || null, updated_at: new Date().toISOString(), ...await approvalFields(admin.id) })
+        .update({ title, description, deadline, send_email_on_publish: Boolean(existing.send_email_on_publish), email_sent_at: existing.email_sent_at || null, updated_at: new Date().toISOString(), ...await approvalFields(admin.id, { forceApproval: true }) })
         .eq('id', id);
 
       if (Array.isArray(body.addFiles) && body.addFiles.length > 0) {

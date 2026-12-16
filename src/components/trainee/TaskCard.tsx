@@ -207,27 +207,11 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
         : 'border-amber-300 dark:border-amber-900/70'
       : '';
 
-  if (submitted?.is_historical) {
-    return (
-      <Card id={`task-${task.id}`} className={`overflow-hidden rounded-2xl border-emerald-300 dark:border-emerald-900/70 ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
-        <div className="space-y-2 p-3.5">
-          <div className="min-w-0">
-            <h2 className="break-words text-base font-bold leading-snug text-gray-900 dark:text-slate-50">{task.title}</h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Completed {submitted.historical_label || formatDate(submitted.submitted_at)}</p>
-          </div>
-          {task.description ? <div className="rounded-xl border border-[#146C38]/50 bg-[#F0FDF4]/60 px-3 py-2 dark:bg-emerald-950/20"><p className="line-clamp-2 whitespace-pre-line break-anywhere text-xs leading-snug text-gray-800 dark:text-slate-200">{task.description}</p></div> : null}
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#146C38] dark:text-emerald-300"><Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />Submitted</span>
-        </div>
-      </Card>
-    );
-  }
-
   if (submitted) {
     return (
-      <Card id={`task-${task.id}`} className={`overflow-hidden rounded-2xl ${alertTone} ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
-        <div className="space-y-2 p-3.5">
-          <p className="text-base font-bold text-gray-900 dark:text-slate-50">Submitted Assignment</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Submitted {formatDate(submitted.submitted_at)}</p>
+      <Card id={`task-${task.id}`} className={`overflow-hidden rounded-2xl border-emerald-300 dark:border-emerald-900/70 ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
+        <div className="space-y-1 p-3.5">
+          <h2 className="break-words text-base font-bold leading-snug text-gray-900 dark:text-slate-50">{task.title}</h2>
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#146C38] dark:text-emerald-300"><Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />Submitted</span>
         </div>
       </Card>

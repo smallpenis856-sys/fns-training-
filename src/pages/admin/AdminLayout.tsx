@@ -26,7 +26,7 @@ const NAV = [
   { to: '/admin/tasks', label: 'Tasks', icon: ClipboardList },
   { to: '/admin/events', label: 'Events', icon: CalendarDays },
   { to: '/admin/sessions', label: 'Sessions', icon: Presentation },
-  { to: '/admin/speeches', label: 'Speaking Topics', icon: Mic2 },
+  { to: '/admin/speeches', label: 'Debate', icon: Mic2 },
   { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
   { to: '/admin/review', label: 'Review', icon: FileCheck2, badge: true },
   { to: '/admin/trainees', label: 'Trainee Management', icon: Users },

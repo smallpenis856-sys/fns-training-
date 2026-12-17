@@ -54,7 +54,7 @@ type EventPageType = 'event' | 'session' | 'speech' | 'announcement';
 const PAGE_CONFIG: Record<EventPageType, { type: EventType; title: string; newLabel: string; titleLabel: string }> = {
   event: { type: 'professional_visit', title: 'Events', newLabel: 'New Event', titleLabel: 'Event Title' },
   session: { type: 'learning_session', title: 'Learning Sessions', newLabel: 'New Session', titleLabel: 'Session Title' },
-  speech: { type: 'public_speaking_talk', title: 'Speaking Topics', newLabel: 'New Speaking Topic', titleLabel: 'Speaking Topic' },
+  speech: { type: 'public_speaking_talk', title: 'Debate', newLabel: 'New Debate', titleLabel: 'Debate' },
   announcement: { type: 'announcement', title: 'Announcements', newLabel: 'New Announcement', titleLabel: 'Announcement Title' },
 };
 const PAGE_TYPES: Record<EventPageType, EventType[]> = {
@@ -225,7 +225,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
       setTrainees(data.trainees);
       setActiveTraineeCount(data.activeTraineeCount);
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Could not load events.', 'error');
+      toast.push(err instanceof Error ? err.message : pageType === 'speech' ? 'Could not load debates.' : 'Could not load events.', 'error');
     } finally {
       setLoading(false);
     }
@@ -242,10 +242,10 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     setBusy(true);
     try {
       await apiSend('/api/approvals', 'POST', { action: 'send-email', contentType: 'event', id: event.id });
-      toast.push('Email notification sent to active trainees.', 'success');
+      toast.push(pageType === 'speech' ? 'Debate email sent to active trainees.' : 'Email notification sent to active trainees.', 'success');
       await load();
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Could not send event email.', 'error');
+      toast.push(err instanceof Error ? err.message : pageType === 'speech' ? 'Could not send Debate email.' : 'Could not send event email.', 'error');
     } finally { setBusy(false); }
   };
 
@@ -307,7 +307,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
       setErrors({});
       await load();
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Could not create the event.', 'error');
+      toast.push(err instanceof Error ? err.message : pageType === 'speech' ? 'Could not create the debate.' : 'Could not create the event.', 'error');
     } finally {
       setBusy(false);
     }
@@ -354,7 +354,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     setBusy(true);
     try {
       await apiSend('/api/events', 'DELETE', { id: deleting.id });
-      toast.push('Event deleted.', 'success');
+      toast.push(deleting.type === 'public_speaking_talk' ? 'Debate deleted.' : 'Event deleted.', 'success');
       setDeleting(null);
       await load();
     } catch (err) {
@@ -497,10 +497,10 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
               className={inputClass}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder={pageType === 'speech' ? 'Enter the topic students will speak on' : 'e.g. How to present your work'}
+              placeholder={pageType === 'speech' ? 'Enter the debate prompt' : 'e.g. How to present your work'}
             />
           </Field>
-          {pageType === 'speech' ? <Field label="Speaking Duration" required><input className={inputClass} value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="3–5 minutes" /></Field> : null}
+          {pageType === 'speech' ? <Field label="Debate Duration" required><input className={inputClass} value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="3–5 minutes" /></Field> : null}
           {pageType === 'session' ? <Field label="Session taken by (optional)"><input className={inputClass} value={sessionBy} onChange={(event) => setSessionBy(event.target.value)} placeholder="Enter the name of the session leader" /></Field> : null}
           {pageType === 'announcement' ? <>
             <Field label="Date (Optional)">
@@ -527,12 +527,12 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
           </Field> : pageType === 'session' ? <Field label="Meeting Link">
             <div className="relative"><Video className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={`${inputClass} pl-10`} value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Paste meeting link" /></div>
           </Field> : null}
-          <Field label={pageType === 'announcement' ? 'Message / Description' : 'Description'} required error={errors.message}>
+          <Field label={pageType === 'announcement' ? 'Message / Description' : pageType === 'speech' ? 'Debate Details' : 'Description'} required error={errors.message}>
             <textarea
               className={`${inputClass} min-h-24`}
               value={message}
               onChange={(event) => setMessage(event.target.value)}
-              placeholder={pageType === 'announcement' ? 'Write your announcement' : 'Add details for trainees'}
+              placeholder={pageType === 'announcement' ? 'Write your announcement' : pageType === 'speech' ? 'Add debate details for trainees' : 'Add details for trainees'}
             />
           </Field>
           <Field label={pageType === 'event' ? 'Event Picture (Square Crop)' : 'Optional Attachment / Image'} required={false} error={errors.image}>
@@ -594,9 +594,9 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
 
       <ConfirmDialog
         open={Boolean(deleting)}
-        title="Delete this event?"
-        message="Attendance and the points earned from this event will be removed."
-        confirmLabel="Delete event"
+        title={deleting?.type === 'public_speaking_talk' ? 'Delete this debate?' : 'Delete this event?'}
+        message={deleting?.type === 'public_speaking_talk' ? 'The debate and its scores will be removed.' : 'Attendance and the points earned from this event will be removed.'}
+        confirmLabel={deleting?.type === 'public_speaking_talk' ? 'Delete debate' : 'Delete event'}
         danger
         busy={busy}
         onConfirm={remove}

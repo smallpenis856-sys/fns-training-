@@ -126,7 +126,7 @@ export function eventTypeLabel(type: string): string {
     case 'learning_session':
       return 'Learning Session';
     case 'public_speaking_talk':
-      return 'Speaking Topic';
+      return 'Debate';
     case 'professional_visit':
       return 'Professional Visit';
     case 'workshop_other':

@@ -31,11 +31,11 @@ export function SpeakingScoreModal({ event, trainees, onClose, onSaved }: { even
         speechId: event.id,
         records: trainees.map((trainee) => ({ trainee_id: trainee.id, points_awarded: scores[trainee.id] ?? 0, notes: notes[trainee.id] || '' })),
       });
-      toast.push('Speaking Topic scores saved.', 'success');
+      toast.push('Debate scores saved.', 'success');
       await onSaved();
       onClose();
     } catch (error) {
-      toast.push(error instanceof Error ? error.message : 'Could not save Speaking Topic scores.', 'error');
+      toast.push(error instanceof Error ? error.message : 'Could not save Debate scores.', 'error');
     } finally { setBusy(false); }
   };
   return <Modal open onClose={onClose} title={`Score Trainees (0–5 pts) — ${event.title}`} size="lg" footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void save()} loading={busy}>Save Scores</Button></div>}>

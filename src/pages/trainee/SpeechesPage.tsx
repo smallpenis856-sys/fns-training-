@@ -21,11 +21,11 @@ function SpeakingTopicCard({ event, now, highlighted }: { event: EventItem; now:
   const durationChip = duration.replace(/\s*minutes?\s*/i, ' mins');
   const date = event.starts_at ? formatEventDate(event.starts_at) : '';
   const time = event.starts_at ? formatEventTime(event.starts_at) : '';
-  const askHref = whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I have a question about speaking topic: ${event.title}`);
+  const askHref = whatsappLink(settings?.admin_whatsapp || '', `Hi, I am ${profile?.full_name || 'a trainee'} (${profile?.username || ''}). I have a question about the debate: ${event.title}`);
 
   const detailContent = <>
     <div className="flex flex-wrap items-center gap-2">
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-[#146C38]"><Mic className="h-3.5 w-3.5" />Speaking Topic</span>
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-[#146C38]"><Mic className="h-3.5 w-3.5" />Debate</span>
       <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"><Clock3 className="h-3.5 w-3.5" />{durationChip}</span>
       {date ? <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"><CalendarDays className="h-3.5 w-3.5" />{date}</span> : null}
       {time ? <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"><Clock3 className="h-3.5 w-3.5" />{time}</span> : null}
@@ -77,14 +77,14 @@ export default function SpeechesPage() {
   }, [data, location.pathname, navigate, navState.targetId, navState.targetType, queryId, queryParams, topics]);
 
   if (loading) return <Skeleton className="h-64" />;
-  if (error) return <Card className="p-6"><p className="font-bold text-rose-700 dark:text-rose-300">We could not load speaking topics</p><p className="mt-1 text-sm">{error}</p><Button className="mt-4" size="sm" onClick={() => void load()}>Try again</Button></Card>;
+  if (error) return <Card className="p-6"><p className="font-bold text-rose-700 dark:text-rose-300">We could not load debates</p><p className="mt-1 text-sm">{error}</p><Button className="mt-4" size="sm" onClick={() => void load()}>Try again</Button></Card>;
   if (!data) return null;
-  return <section className="space-y-4" aria-label="Speaking Topics">
-    <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-50">Speaking Topics</h1>
-    <div className="inline-flex rounded-full bg-slate-100 p-1 dark:bg-slate-800" role="group" aria-label="Filter speaking topics by date">
+  return <section className="space-y-4" aria-label="Debate">
+    <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-50">Debate</h1>
+    <div className="inline-flex rounded-full bg-slate-100 p-1 dark:bg-slate-800" role="group" aria-label="Filter debates by date">
       {(['upcoming', 'past'] as const).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-full px-4 py-2 text-sm font-semibold capitalize transition ${filter === value ? 'bg-white text-teal-700 shadow-sm dark:bg-slate-700 dark:text-teal-200' : 'text-slate-600 dark:text-slate-300'}`}>{value}</button>)}
     </div>
     {topics.map((topic) => <SpeakingTopicCard key={topic.id} event={topic} now={now} highlighted={highlightedId === topic.id} />)}
-    {topics.length === 0 ? <Card className="p-8 text-center"><p className="font-bold text-slate-800 dark:text-slate-100">{filter === 'upcoming' ? 'No upcoming speaking topics' : 'No past speaking topics'}</p></Card> : null}
+    {topics.length === 0 ? <Card className="p-8 text-center"><p className="font-bold text-slate-800 dark:text-slate-100">{filter === 'upcoming' ? 'No upcoming debates' : 'No past debates'}</p></Card> : null}
   </section>;
 }

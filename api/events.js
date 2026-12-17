@@ -132,10 +132,10 @@ export default async function handler(req, res) {
         const speechId = Number(body.speechId);
         const records = Array.isArray(body.records) ? body.records : [];
         const { data: speech } = await supabase.from('events').select('id,type').eq('id', speechId).maybeSingle();
-        if (!speech || speech.type !== 'public_speaking_talk') return res.status(404).json({ error: 'Speaking Topic not found.' });
+        if (!speech || speech.type !== 'public_speaking_talk') return res.status(404).json({ error: 'Debate not found.' });
         for (const record of records) {
           const points = Number(record.points_awarded);
-          if (!Number.isInteger(points) || points < 0 || points > 5) return res.status(400).json({ error: 'Speaking Topic scores must be whole points from 0 to 5.' });
+          if (!Number.isInteger(points) || points < 0 || points > 5) return res.status(400).json({ error: 'Debate scores must be whole points from 0 to 5.' });
           const traineeId = String(record.trainee_id || '');
           const { error } = await supabase.from('speech_scores').upsert({ speech_id: speechId, trainee_id: traineeId, points_awarded: points, notes: String(record.notes || '').trim().slice(0, 500) || null, marked_by: admin.id, updated_at: new Date().toISOString() }, { onConflict: 'speech_id,trainee_id' });
           if (error) throw error;
@@ -232,7 +232,7 @@ export default async function handler(req, res) {
         actorId: admin.id,
         actorName: admin.full_name,
         action: 'event_created',
-        detail: `Created ${type.replace(/_/g, ' ')} "${title}" on ${formatPkt(startsAt)}`,
+        detail: `Created ${type === 'public_speaking_talk' ? 'Debate' : type.replace(/_/g, ' ')} "${title}" on ${formatPkt(startsAt)}`,
       });
       return res.status(201).json({ event, approvalRequired });
     }

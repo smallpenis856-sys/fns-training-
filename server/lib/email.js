@@ -75,6 +75,22 @@ function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 }
 
+function htmlToPlainText(html = '') {
+  return String(html)
+    .replace(/<\/tr\s*>/gi, '\n')
+    .replace(/<br\s*\/?\s*>/gi, '\n')
+    .replace(/<\/(?:p|div|td|h[1-6])\s*>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function isVercelUrl(value) {
   try {
     const hostname = new URL(String(value || '')).hostname.toLowerCase();
@@ -138,6 +154,7 @@ export async function sendEmail({
     if (existing) return { skipped: true, reason: 'already sent' };
   }
   const body = wrap(subject, html);
+  const plainText = html && typeof html === 'object' && typeof html.text === 'string' ? html.text : htmlToPlainText(body);
   const { data: row, error } = await supabase
     .from('email_log')
     .insert({
@@ -170,6 +187,7 @@ export async function sendEmail({
       to,
       subject,
       html: body,
+      text: plainText,
     });
     await supabase
       .from('email_log')
@@ -217,7 +235,7 @@ export async function sendQueuedEmails({ id = null } = {}) {
     if (!claimed) continue;
     try {
       const { from, user } = smtpConfig();
-      await sendWithRetry(t, { from: from || user, to: row.recipient, subject: row.subject, html: withPublicLogo(row.body_html) });
+      await sendWithRetry(t, { from: from || user, to: row.recipient, subject: row.subject, html: withPublicLogo(row.body_html), text: htmlToPlainText(row.body_html) });
       const { error } = await supabase.from('email_log').update({ status: 'sent', sent_at: new Date().toISOString(), error: null }).eq('id', row.id);
       if (error) throw error;
       sent += 1;
@@ -378,11 +396,11 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
   const isSpeech = event.type === 'public_speaking_talk';
   const isSession = ['learning_session', 'workshop_other'].includes(event.type);
   const isEvent = !isAnnouncement && !isSpeech && !isSession;
-  const itemLabel = isAnnouncement ? 'Announcement' : isSpeech ? 'Speaking Topic' : isSession ? 'Session' : 'Event';
+  const itemLabel = isAnnouncement ? 'Announcement' : isSpeech ? 'Debate' : isSession ? 'Session' : 'Event';
   const intro = isAnnouncement
     ? 'A new announcement has been posted:'
     : isSpeech
-      ? 'A new speaking topic has been scheduled for you!'
+      ? 'A new debate has been scheduled!'
       : isSession
         ? 'A new session has been scheduled for you!'
         : 'A new event has been scheduled for you!';
@@ -458,18 +476,104 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
 </html>`;
     return { fullHtml: html };
   }
-  if (isSpeech || isSession) {
-    const session = isSession;
+  if (isSpeech) {
+    const rawMeetingLink = String(event.meeting_link || '').trim();
+    let meetingUrl = '';
+    try {
+      const parsed = new URL(rawMeetingLink);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') meetingUrl = parsed.href;
+    } catch { /* omit invalid or missing meeting links */ }
+    const descriptionBlock = event.message ? `<tr>
+            <td style="padding:0 0 18px 0; font-size:15px;">
+              <strong>Debate Details:</strong>
+              <div style="margin-top:8px; border:1px solid #A8CBB5; background-color:#F2F9F4; border-radius:12px; padding:14px 16px; font-size:15px; line-height:1.6; color:#1F2937; white-space:pre-line; word-break:break-word;">${escapeHtml(event.message)}</div>
+            </td>
+          </tr>` : '';
+    const duration = event.duration ? `<strong>Duration:</strong> ${escapeHtml(event.duration)}<br />` : '';
+    const meetingButton = meetingUrl ? `<tr>
+            <td style="padding:0;">
+              <a href="${escapeHtml(meetingUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block; background-color:#146C38; color:#FFFFFF; text-decoration:none; font-size:14px; font-weight:600; padding:12px 26px; border-radius:9999px;">Join Meeting</a>
+            </td>
+          </tr>` : '';
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
+  <title>New Debate Scheduled</title>
+</head>
+<body style="margin:0; padding:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height:1.5; color:#1F2937;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; border-collapse:collapse;">
+    <tr>
+      <td align="left" style="padding:24px 20px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; max-width:560px; border-collapse:collapse;">
+          <tr>
+            <td style="padding:0 0 22px 0;">
+              <img src="https://fns-training.vercel.app/email-logo.png" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 0 14px 0; font-size:15px;">Hello ${escapeHtml(traineeName)},</td>
+          </tr>
+          <tr>
+            <td style="padding:0 0 18px 0; font-size:15px;">A new debate has been scheduled!</td>
+          </tr>
+          <tr>
+            <td style="padding:0 0 14px 0; font-size:15px;">
+              <strong>Debate:</strong> ${title}
+            </td>
+          </tr>
+          ${descriptionBlock}
+          <tr>
+            <td style="padding:0 0 22px 0; font-size:15px; line-height:1.7;">
+              ${duration}<strong>Date:</strong> ${date}<br />
+              <strong>Time:</strong> ${time}
+            </td>
+          </tr>
+          ${meetingButton}
+          <tr>
+            <td style="padding:32px 0 0 0;">
+              <div style="border-top:1px solid #D1D5DB; padding-top:16px; font-size:12px; color:#6B7280; line-height:1.6;">
+                <strong style="color:#4B5563;">First Noble Step Private Limited</strong><br />
+                129 CCA-3, Block-X, DHA Phase 7, Lahore, Pakistan<br />
+                <a href="mailto:support@firstnoblestep.com" style="color:#146C38; text-decoration:none;">support@firstnoblestep.com</a> &middot; <a href="https://firstnoblestep.com" target="_blank" rel="noopener noreferrer" style="color:#146C38; text-decoration:none;">firstnoblestep.com</a>
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+    const text = [
+      `Hello ${traineeName},`,
+      '',
+      'A new debate has been scheduled!',
+      '',
+      `Debate: ${event.title || ''}`,
+      event.message ? `Debate Details:\n${event.message}` : '',
+      event.duration ? `Duration: ${event.duration}` : '',
+      `Date: ${date}`,
+      `Time: ${time}`,
+      meetingUrl ? `Join Meeting: ${meetingUrl}` : '',
+    ].filter(Boolean).join('\n');
+    return { fullHtml: html, text };
+  }
+  if (isSession) {
+    const session = true;
     const displayTitle = escapeHtml(event.title);
     const description = event.message ? `<tr>
             <td style="padding:0 0 18px 0; font-size:15px;">
-              <strong>${session ? 'Session' : 'Topic'} Details:</strong>
+              <strong>Session Details:</strong>
               <div style="margin-top:8px; border:1px solid #A8CBB5; background-color:#F2F9F4; border-radius:12px; padding:14px 16px; font-size:15px; line-height:1.6; color:#1F2937; white-space:pre-line; word-break:break-word;">${escapeHtml(event.message)}</div>
             </td>
           </tr>` : '';
     const duration = !session && event.duration ? `<strong>Duration:</strong> ${escapeHtml(event.duration)}<br />\n              ` : '';
     let meetingUrl = '';
-    const rawMeetingLink = String(session ? event.location || event.meeting_link || '' : event.meeting_link || '').trim();
+    const rawMeetingLink = String(event.location || event.meeting_link || '').trim();
     try {
       const parsed = new URL(rawMeetingLink);
       if (parsed.protocol === 'http:' || parsed.protocol === 'https:') meetingUrl = parsed.href;
@@ -486,7 +590,7 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light dark" />
   <meta name="supported-color-schemes" content="light dark" />
-  <title>${session ? 'New Session Scheduled' : 'New Speaking Topic Scheduled'}</title>
+  <title>New Session Scheduled</title>
 </head>
 <body style="margin:0; padding:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height:1.5; color:#1F2937;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; border-collapse:collapse;">
@@ -502,11 +606,11 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
             <td style="padding:0 0 14px 0; font-size:15px;">Hello ${escapeHtml(traineeName)},</td>
           </tr>
           <tr>
-            <td style="padding:0 0 18px 0; font-size:15px;">${session ? 'A new session has been scheduled!' : 'A new speaking topic has been scheduled!'}</td>
+            <td style="padding:0 0 18px 0; font-size:15px;">A new session has been scheduled!</td>
           </tr>
           <tr>
             <td style="padding:0 0 14px 0; font-size:15px;">
-              <strong>${session ? 'Session' : 'Topic'}:</strong> ${displayTitle}
+              <strong>Session:</strong> ${displayTitle}
             </td>
           </tr>
           ${description}
@@ -610,8 +714,6 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
     : '';
   const rows = isAnnouncement
     ? `${emailLine('Announcement', title)}${emailLine('Date', date)}${emailLine('Time', time)}${details}`
-    : isSpeech
-      ? `${emailLine('Topic', title)}${emailLine('Duration', escapeHtml(event.duration || '3–5 minutes'))}${emailLine('Date', date)}${emailLine('Time', time)}${emailLine('Meeting Link', locationValue)}`
       : `${emailLine(itemLabel, title)}${emailLine('Date', date)}${emailLine('Time', time)}${emailLine(isEvent ? 'Location' : 'Meeting Link', locationValue)}${details}`;
   const baseUrl = String(appUrl || process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app').replace(/\/$/, '');
   const pagePath = isAnnouncement ? '/trainee' : isSpeech ? '/trainee/speeches' : isEvent ? '/trainee/events' : '/trainee/sessions';
@@ -621,9 +723,9 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
     : `${baseUrl}${pagePath}?targetType=event&targetId=${encodeURIComponent(event.id)}&filter=${filter}`;
   const meetingUrl = !isEvent && !isAnnouncement && isUrl;
   const ctaUrl = meetingUrl ? rawLocation : portalUrl;
-  const ctaLabel = isSpeech ? meetingUrl ? 'Join Meeting' : 'Open Speaking Topics' : isAnnouncement ? 'Open Portal' : isEvent ? 'Open Event' : meetingUrl ? 'Join Meeting' : 'Open Session';
+  const ctaLabel = isSpeech ? meetingUrl ? 'Join Meeting' : 'Open Debate' : isAnnouncement ? 'Open Portal' : isEvent ? 'Open Event' : meetingUrl ? 'Join Meeting' : 'Open Session';
   const secondaryHtml = meetingUrl
-    ? `<p style="margin:10px 0 0;font-size:13px;line-height:1.5;color:#6b7280"><a href="${escapeHtml(portalUrl)}" style="color:#146C38;text-decoration:underline">${isSpeech ? 'Open Speaking Topics' : 'Open in the trainee portal'}</a></p>`
+    ? `<p style="margin:10px 0 0;font-size:13px;line-height:1.5;color:#6b7280"><a href="${escapeHtml(portalUrl)}" style="color:#146C38;text-decoration:underline">${isSpeech ? 'Open Debate' : 'Open in the trainee portal'}</a></p>`
     : '';
 
   return {

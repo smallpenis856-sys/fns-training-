@@ -28,7 +28,7 @@ export async function sendPublishedContentEmails(type, item) {
     const isTask = type === 'task';
     const result = await sendEmail({
       to: profile.real_email,
-      subject: isTask ? `New task: ${item.title}` : item.type === 'announcement' ? `Announcement: ${item.title}` : `Upcoming event: ${item.title}`,
+      subject: isTask ? `New task: ${item.title}` : item.type === 'announcement' ? `Announcement: ${item.title}` : item.type === 'public_speaking_talk' ? `New Debate Scheduled: ${item.title}` : `Upcoming event: ${item.title}`,
       html: isTask
         ? taskEmailHtml({ traineeName: (profile.full_name || 'Trainee').split(' ')[0], task: item, kind: 'new', appUrl: appUrl() })
         : eventEmailHtml({ traineeName: (profile.full_name || 'Trainee').split(' ')[0], event: item, appUrl: appUrl() }),

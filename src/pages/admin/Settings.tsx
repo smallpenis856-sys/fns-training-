@@ -371,7 +371,7 @@ export default function Settings() {
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <h2 className="text-base font-extrabold">Admin Officer Approval</h2>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{approvalEnabled ? 'Enabled — New Tasks, Events, Sessions, Speaking Topics, and Announcements require approval from both Admin Officers before publishing.' : 'Disabled — New items publish directly to the Student Portal (and send emails immediately if Create & Email is used) without Admin Officer approval.'}</p>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{approvalEnabled ? 'Enabled — New Tasks, Events, Sessions, Debates, and Announcements require approval from both Admin Officers before publishing.' : 'Disabled — New items publish directly to the Student Portal (and send emails immediately if Create & Email is used) without Admin Officer approval.'}</p>
             </div>
             <button type="button" role="switch" aria-checked={approvalEnabled} aria-label="Admin Officer Approval" disabled={busy} onClick={() => void setApprovalWorkflow(!approvalEnabled)} className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:cursor-wait disabled:opacity-60 ${approvalEnabled ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'}`}>
               <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${approvalEnabled ? 'translate-x-6' : 'translate-x-1'}`} />
@@ -381,7 +381,7 @@ export default function Settings() {
         </Card>
         <Card className="max-w-3xl space-y-4 p-5">
           <h2 className="text-base font-extrabold">Two Admin Officer approval slots</h2>
-          <p className="text-sm text-slate-600 dark:text-slate-300">{approvalEnabled ? 'Every new Task, Event, Session, Speaking Topic, and Announcement stays unpublished until both officers approve. Rejections require a reason.' : 'New items publish immediately while this workflow is OFF. Previously pending items remain available in Approvals for review.'}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{approvalEnabled ? 'Every new Task, Event, Session, Debate, and Announcement stays unpublished until both officers approve. Rejections require a reason.' : 'New items publish immediately while this workflow is OFF. Previously pending items remain available in Approvals for review.'}</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Admin Officer 1"><select className={inputClass} value={officer1Id} onChange={(event) => setOfficer1Id(event.target.value)}><option value="">Choose an Admin Officer</option>{officers.map((officer) => <option key={officer.id} value={officer.id}>{officer.full_name} (@{officer.username})</option>)}</select></Field>
             <Field label="Admin Officer 2"><select className={inputClass} value={officer2Id} onChange={(event) => setOfficer2Id(event.target.value)}><option value="">Choose a different Admin Officer</option>{officers.map((officer) => <option key={officer.id} value={officer.id} disabled={officer.id === officer1Id}>{officer.full_name} (@{officer.username})</option>)}</select></Field>

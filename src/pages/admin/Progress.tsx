@@ -102,7 +102,7 @@ export default function Progress() {
             'Task points': row.task_points,
             'Event points': row.event_points,
             'Session points': row.session_points,
-            'Speaking Topic points': row.speaking_topic_points,
+            'Debate points': row.speaking_topic_points,
             'Attendance points': row.attendance_points,
             'Total points': row.total_points,
             Status: row.is_deleted ? 'Deleted' : 'Active',
@@ -238,7 +238,7 @@ export default function Progress() {
                 { label: 'Tasks points', value: detail.summary.task_points },
                 { label: 'Events points', value: detail.summary.event_points },
                 { label: 'Sessions points', value: detail.summary.session_points },
-                { label: 'Speaking Topics points', value: detail.summary.speaking_topic_points },
+                { label: 'Debate points', value: detail.summary.speaking_topic_points },
                 { label: 'Total points', value: detail.summary.total_points },
               ].map((item) => (
                 <div

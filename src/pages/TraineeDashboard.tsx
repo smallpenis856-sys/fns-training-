@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeCheck, LogOut, Menu, X, ClipboardList, CalendarDays, BarChart3, ChevronDown, Video, Mic } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -58,25 +58,51 @@ export default function TraineeDashboard() {
   const [studentNavOpen, setStudentNavOpen] = useState(false);
   const [accountPanel, setAccountPanel] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const dashboardRequest = useRef<Promise<void> | null>(null);
+  const refreshQueued = useRef(false);
+  const lastFocusRefresh = useRef(0);
   const now = useNow(30000);
   const location = useLocation();
   const navigate = useNavigate();
 
-  const load = useCallback(async () => {
-    try {
-      setError('');
-      setData(await apiGet<TraineeDashboardData>('/api/dashboard'));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load your dashboard.');
-    } finally { setLoading(false); }
+  const load = useCallback(() => {
+    if (dashboardRequest.current) {
+      refreshQueued.current = true;
+      return dashboardRequest.current;
+    }
+    const request = (async () => {
+      try {
+        setError('');
+        setData(await apiGet<TraineeDashboardData>('/api/dashboard'));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not load your dashboard.');
+      } finally {
+        setLoading(false);
+        dashboardRequest.current = null;
+        if (refreshQueued.current) {
+          refreshQueued.current = false;
+          void load();
+        }
+      }
+    })();
+    dashboardRequest.current = request;
+    return request;
   }, []);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    const refresh = () => { void load(); };
-    window.addEventListener('focus', refresh);
-    const timer = window.setInterval(refresh, 30_000);
-    return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer); };
+    const refreshOnFocus = () => {
+      const now = Date.now();
+      if (document.hidden || now - lastFocusRefresh.current < 15_000) return;
+      lastFocusRefresh.current = now;
+      void load();
+    };
+    const refreshIfVisible = () => {
+      if (!document.hidden) void load();
+    };
+    window.addEventListener('focus', refreshOnFocus);
+    const timer = window.setInterval(refreshIfVisible, 120_000);
+    return () => { window.removeEventListener('focus', refreshOnFocus); window.clearInterval(timer); };
   }, [load]);
   useScrollLock(studentNavOpen);
 

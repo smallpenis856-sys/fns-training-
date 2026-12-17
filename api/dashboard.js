@@ -18,17 +18,17 @@ async function traineeView(actor, settings) {
     .eq('trainee_id', actor.id);
   const taskIds = (assignments || []).map((a) => a.task_id);
 
-  const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, { data: rsvps }, { data: notificationReads }, { data: eventScores }, { data: sessionScores }, { data: speechScores }, leaderboard, { data: weeklyScores }] =
+  const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, { data: rsvps }, { data: notificationReads }, { data: eventScores }, { data: sessionScores }, { data: speechScores }, leaderboard, { data: weeklyScores }, { data: files }] =
     await Promise.all([
       taskIds.length
-        ? supabase.from('tasks').select('*').in('id', taskIds).order('deadline')
+        ? supabase.from('tasks').select('id,title,description,deadline,default_points').in('id', taskIds).order('deadline')
         : Promise.resolve({ data: [] }),
       supabase
         .from('submissions')
         .select('id,task_id,is_late,status,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
         .eq('trainee_id', actor.id)
         .order('submitted_at', { ascending: false }),
-      supabase.from('events').select('*').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
+      supabase.from('events').select('id,type,title,starts_at,message,meeting_link,venue,image_url,location,recipient_ids,announcement_date,announcement_time,is_pinned,approval_status,speaker_name,duration').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('attendance').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('event_rsvps').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('notification_reads').select('notification_id').eq('trainee_id', actor.id),
@@ -37,16 +37,10 @@ async function traineeView(actor, settings) {
       supabase.from('speech_scores').select('speech_id,points_awarded').eq('trainee_id', actor.id),
       getLeaderboard(),
       supabase.from('points_ledger').select('trainee_id,points,reason').eq('trainee_id', actor.id).like('reason', 'weekly_%_points:%'),
+      taskIds.length
+        ? supabase.from('task_files').select('id,task_id,file_name,storage_path,mime_type,size_bytes,is_main').in('task_id', taskIds).order('id')
+        : Promise.resolve({ data: [] }),
     ]);
-
-  const { data: files } = taskIds.length
-    ? await supabase.from('task_files').select('*').in('task_id', taskIds).order('id')
-    : { data: [] };
-  const { data: ledger } = await supabase
-    .from('points_ledger')
-    .select('*')
-    .eq('trainee_id', actor.id);
-
   const mySubs = submissions || [];
   const enrichedTasks = (tasks || []).map((t) => {
     const taskSubs = mySubs.filter((s) => s.task_id === t.id);
@@ -84,7 +78,6 @@ async function traineeView(actor, settings) {
     total_points: adjustedTaskSession.task_points + adjustedTaskSession.session_points,
     attendance_points: (eventScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
       + (sessionScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
-    points_detail: ledger || [],
   };
 
   return {
@@ -175,8 +168,13 @@ export default async function handler(req, res) {
   applyCors(res);
   if (handleOptions(req, res)) return;
 
+  const requestStarted = performance.now();
+  let authMs = 0;
+  let queryMs = 0;
   try {
+    const authStarted = performance.now();
     const actor = await getActor(req);
+    authMs = performance.now() - authStarted;
     if (!actor) return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
     if (req.method === 'POST' && req.query.part === 'notification-read') {
       if (actor.role !== 'trainee') return res.status(403).json({ error: 'Trainee access required.' });
@@ -201,10 +199,17 @@ export default async function handler(req, res) {
       return res.status(200).json({ pending_reviews: count || 0 });
     }
 
+    const queryStarted = performance.now();
     const settings = await getSettings();
     const payload =
       actor.role === 'admin' ? await adminView(settings) : await traineeView(actor, settings);
-    return res.status(200).json(payload);
+    queryMs = performance.now() - queryStarted;
+    const serializeStarted = performance.now();
+    const body = JSON.stringify(payload);
+    const serializeMs = performance.now() - serializeStarted;
+    const totalMs = performance.now() - requestStarted;
+    res.setHeader('Server-Timing', `auth;dur=${authMs.toFixed(1)}, queries;dur=${queryMs.toFixed(1)}, serialize;dur=${serializeMs.toFixed(1)}, total;dur=${totalMs.toFixed(1)}`);
+    return res.status(200).send(body);
   } catch (err) {
     console.error('dashboard error', err);
     return res.status(500).json({ error: err.message || 'Something went wrong.' });

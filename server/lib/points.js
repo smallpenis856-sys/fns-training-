@@ -1,7 +1,9 @@
 // Unified five-point scoring helpers. Late status is informational only.
 import supabase from '../../api/db-client.js';
+import { calculateTaskSessionPoints, clampTaskPoints, decodeWeeklyLedger } from './weeklyPoints.js';
 
 export const MAX_ITEM_POINTS = 5;
+export const MAX_TASK_POINTS = 5;
 export function clampPoints(value, fallback = 0) {
   const points = Number(value);
   return Number.isInteger(points) ? Math.max(0, Math.min(MAX_ITEM_POINTS, points)) : fallback;
@@ -11,8 +13,8 @@ export function pointsForSubmission(submission, task) {
   const savedPoints = submission.points_awarded ?? submission.awarded_points;
   const points = savedPoints !== null && savedPoints !== undefined
     ? clampPoints(savedPoints)
-    : clampPoints(task?.default_points, MAX_ITEM_POINTS);
-  return { points, reason: `Task points (${points}/5)` };
+    : clampPoints(task?.default_points ?? MAX_TASK_POINTS);
+  return { points, reason: `Task points (${points}/${MAX_TASK_POINTS})` };
 }
 
 export async function recomputeTaskPoints(taskId, traineeId) {
@@ -100,21 +102,23 @@ export async function getLeaderboard() {
     .eq('role', 'trainee')
     .eq('is_hidden', false)
     .eq('leaderboard_hidden', false);
-  const [{ data: taskScores }, { data: eventScores }, { data: sessionScores }, { data: speechScores }] = await Promise.all([
-    supabase.from('submissions').select('trainee_id,points_awarded,awarded_points').eq('status', 'approved'),
+  const [{ data: taskScores }, { data: eventScores }, { data: sessionScores }, { data: speechScores }, { data: tasks }, { data: events }, { data: weeklyScores }] = await Promise.all([
+    supabase.from('submissions').select('trainee_id,task_id,status,points_awarded,awarded_points').in('status', ['approved', 'graded']),
     supabase.from('event_attendance').select('trainee_id,points_awarded'),
-    supabase.from('session_attendance').select('trainee_id,points_awarded'),
+    supabase.from('session_attendance').select('trainee_id,session_id,points_awarded'),
     supabase.from('speech_scores').select('trainee_id,points_awarded'),
+    supabase.from('tasks').select('id,deadline'),
+    supabase.from('events').select('id,starts_at,type').in('type', ['learning_session', 'workshop_other']),
+    supabase.from('points_ledger').select('trainee_id,points,reason').like('reason', 'weekly_%_points:%'),
   ]);
   const totals = new Map();
-  (profiles || []).forEach((p) => totals.set(p.id, 0));
-  const addScores = (scores, pick = (row) => row.points_awarded) => (scores || []).forEach((row) => {
-    if (totals.has(row.trainee_id)) totals.set(row.trainee_id, totals.get(row.trainee_id) + clampPoints(pick(row)));
+  const weeklyOverrides = decodeWeeklyLedger(weeklyScores || []);
+  (profiles || []).forEach((profile) => {
+    const base = calculateTaskSessionPoints({ traineeId: profile.id, submissions: taskScores || [], tasks: tasks || [], sessionScores: sessionScores || [], events: events || [], weeklyScores: weeklyOverrides });
+    const eventPoints = (eventScores || []).filter((row) => row.trainee_id === profile.id).reduce((sum, row) => sum + clampPoints(row.points_awarded), 0);
+    const speechPoints = (speechScores || []).filter((row) => row.trainee_id === profile.id).reduce((sum, row) => sum + clampPoints(row.points_awarded), 0);
+    totals.set(profile.id, base.task_points + base.session_points + eventPoints + speechPoints);
   });
-  addScores(taskScores, (row) => row.points_awarded ?? row.awarded_points);
-  addScores(eventScores);
-  addScores(sessionScores);
-  addScores(speechScores);
   const rows = (profiles || []).map((p) => ({
     trainee_id: p.id,
     full_name: p.full_name,

@@ -5,6 +5,7 @@ import { applyCors, handleOptions, isValidEmail, isValidUsername, normalizeUsern
 import { logActivity, requireAdmin } from '../server/lib/auth.js';
 import { decryptSecret, encryptSecret } from '../server/lib/crypto.js';
 import { recomputeTaskPoints } from '../server/lib/points.js';
+import { calculateTaskSessionPoints, decodeWeeklyLedger, clampTaskPoints, isMondayDate } from '../server/lib/weeklyPoints.js';
 
 async function usernameTaken(username, exceptId = null) {
   const { data } = await supabase
@@ -58,6 +59,17 @@ export default async function handler(req, res) {
     const action = req.query.action;
 
     if (req.method === 'GET') {
+      if (action === 'weekly-points') {
+        const weekStart = String(req.query.weekStart || '');
+        if (!isMondayDate(weekStart)) return res.status(400).json({ error: 'Choose a Monday as the week start.' });
+        const [{ data: trainees, error: traineeError }, { data: saved, error: savedError }] = await Promise.all([
+          supabase.from('profiles').select('id,full_name,username').eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).eq('enrollment_status', 'active').order('full_name'),
+          supabase.from('points_ledger').select('trainee_id,points,reason').like('reason', `weekly_%_points:${weekStart}`),
+        ]);
+        if (traineeError || savedError) throw traineeError || savedError;
+        const byTrainee = new Map(decodeWeeklyLedger(saved || []).map((row) => [row.trainee_id, row]));
+        return res.status(200).json({ week_start: weekStart, entries: (trainees || []).map((trainee) => ({ ...trainee, task_points: byTrainee.get(trainee.id)?.task_points ?? 0, session_points: byTrainee.get(trainee.id)?.session_points ?? 0 })) });
+      }
       if (action === 'password') {
         const id = req.query.id;
         const { data } = await supabase
@@ -109,12 +121,15 @@ export default async function handler(req, res) {
       if (error) throw error;
 
       const ids = (trainees || []).map((t) => t.id);
-      const [{ data: subs }, { data: eventScores }, { data: sessionScores }, { data: speechScores }] = ids.length ? await Promise.all([
-        supabase.from('submissions').select('trainee_id,status,points_awarded,awarded_points').in('trainee_id', ids),
+      const [{ data: subs }, { data: eventScores }, { data: sessionScores }, { data: speechScores }, { data: pointTasks }, { data: sessionEvents }, { data: weeklyScores }] = ids.length ? await Promise.all([
+        supabase.from('submissions').select('trainee_id,task_id,status,points_awarded,awarded_points').in('trainee_id', ids),
         supabase.from('event_attendance').select('trainee_id,points_awarded').in('trainee_id', ids),
-        supabase.from('session_attendance').select('trainee_id,points_awarded').in('trainee_id', ids),
+        supabase.from('session_attendance').select('trainee_id,session_id,points_awarded').in('trainee_id', ids),
         supabase.from('speech_scores').select('trainee_id,points_awarded').in('trainee_id', ids),
-      ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
+        supabase.from('tasks').select('id,deadline'),
+        supabase.from('events').select('id,starts_at,type').in('type', ['learning_session', 'workshop_other']),
+        supabase.from('points_ledger').select('trainee_id,points,reason').in('trainee_id', ids).like('reason', 'weekly_%_points:%'),
+      ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
       const counts = new Map();
       const getStats = (id) => {
         if (!counts.has(id)) counts.set(id, { submitted: 0, approved: 0, rejected: 0, total_points: 0, task_points: 0, event_points: 0, session_points: 0, speaking_topic_points: 0 });
@@ -124,25 +139,54 @@ export default async function handler(req, res) {
         const c = getStats(s.trainee_id);
         if (s.status === 'approved' || s.status === 'graded') {
           c.approved += 1;
-          c.task_points += Math.max(0, Math.min(5, s.points_awarded ?? s.awarded_points ?? 0));
         } else if (s.status === 'rejected') c.rejected += 1;
         else c.submitted += 1;
       });
       (eventScores || []).forEach((row) => { getStats(row.trainee_id).event_points += row.points_awarded || 0; });
       (sessionScores || []).forEach((row) => { getStats(row.trainee_id).session_points += row.points_awarded || 0; });
       (speechScores || []).forEach((row) => { getStats(row.trainee_id).speaking_topic_points += row.points_awarded || 0; });
-      counts.forEach((c) => { c.total_points = c.task_points + c.event_points + c.session_points + c.speaking_topic_points; });
-
       return res.status(200).json(
-        (trainees || []).map((t) => ({
-          ...t,
-          stats: counts.get(t.id) || { submitted: 0, approved: 0, rejected: 0, total_points: 0, task_points: 0, event_points: 0, session_points: 0, speaking_topic_points: 0 },
-        }))
+        (trainees || []).map((t) => {
+          const stats = getStats(t.id);
+          const adjusted = calculateTaskSessionPoints({ traineeId: t.id, submissions: subs || [], tasks: pointTasks || [], sessionScores: sessionScores || [], events: sessionEvents || [], weeklyScores: decodeWeeklyLedger(weeklyScores || []) });
+          stats.task_points = adjusted.task_points;
+          stats.session_points = adjusted.session_points;
+          stats.total_points = stats.task_points + stats.event_points + stats.session_points + stats.speaking_topic_points;
+          return { ...t, stats };
+        })
       );
     }
 
     if (req.method === 'POST') {
       const body = req.body || {};
+
+      if (action === 'weekly-points') {
+        const weekStart = String(body.week_start || '');
+        if (!isMondayDate(weekStart)) return res.status(400).json({ error: 'Choose a Monday as the week start.' });
+        const entries = Array.isArray(body.entries) ? body.entries : [];
+        if (!entries.length) return res.status(400).json({ error: 'No trainee weekly scores were provided.' });
+        const traineeIds = entries.map((entry) => String(entry?.trainee_id || ''));
+        if (traineeIds.some((id) => !id) || new Set(traineeIds).size !== traineeIds.length) return res.status(400).json({ error: 'Trainee rows must have unique trainee IDs.' });
+        const prepared = entries.map((entry) => ({
+          trainee_id: String(entry.trainee_id),
+          task_points: Number(entry.task_points),
+          session_points: Number(entry.session_points),
+        }));
+        if (prepared.some((entry) => !Number.isInteger(entry.task_points) || entry.task_points < 0 || entry.task_points > 10 || !Number.isInteger(entry.session_points) || entry.session_points < 0 || entry.session_points > 5)) return res.status(400).json({ error: 'Task points must be 0–10 and Session points 0–5.' });
+        const { data: active, error: activeError } = await supabase.from('profiles').select('id').in('id', traineeIds).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).eq('enrollment_status', 'active');
+        if (activeError) throw activeError;
+        if ((active || []).length !== traineeIds.length) return res.status(400).json({ error: 'All rows must belong to active trainees.' });
+        const { error: deleteError } = await supabase.from('points_ledger').delete().in('trainee_id', traineeIds).like('reason', `weekly_%_points:${weekStart}`);
+        if (deleteError) throw deleteError;
+        const rows = prepared.flatMap((entry) => [
+          { trainee_id: entry.trainee_id, source_type: 'weekly_task', points: entry.task_points, reason: `weekly_task_points:${weekStart}`, updated_at: new Date().toISOString() },
+          { trainee_id: entry.trainee_id, source_type: 'weekly_session', points: entry.session_points, reason: `weekly_session_points:${weekStart}`, updated_at: new Date().toISOString() },
+        ]);
+        const { error } = await supabase.from('points_ledger').insert(rows);
+        if (error) throw error;
+        await logActivity({ actorId: admin.id, actorName: admin.full_name, action: 'weekly_points_saved', detail: `Updated Task/Session weekly scores for ${rows.length} trainees for week starting ${weekStart}` });
+        return res.status(200).json({ saved: rows.length, week_start: weekStart });
+      }
 
       if (action === 'task-grade') {
         const traineeId = String(body.traineeId || '');

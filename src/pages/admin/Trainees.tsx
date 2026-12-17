@@ -594,6 +594,78 @@ function BulkModal({
   );
 }
 
+type WeeklyPointEntry = { trainee_id: string; full_name: string; username: string; task_points: number; session_points: number };
+
+function getMondayForDate(value: string) {
+  const date = new Date(`${value}T12:00:00`);
+  const weekday = date.getDay();
+  date.setDate(date.getDate() - ((weekday + 6) % 7));
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function todayMonday() {
+  const today = new Date();
+  return getMondayForDate(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`);
+}
+
+function WeeklyPointsModal({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void | Promise<void> }) {
+  const toast = useToast();
+  const [weekStart, setWeekStart] = useState(todayMonday);
+  const [entries, setEntries] = useState<WeeklyPointEntry[]>([]);
+  const [loadingRows, setLoadingRows] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const loadWeek = useCallback(async () => {
+    setLoadingRows(true);
+    try {
+      const result = await apiGet<{ entries: WeeklyPointEntry[] }>(`/api/trainees?action=weekly-points&weekStart=${weekStart}`);
+      setEntries(result.entries);
+    } catch (error) {
+      toast.push(error instanceof Error ? error.message : 'Could not load weekly points.', 'error');
+      setEntries([]);
+    } finally { setLoadingRows(false); }
+  }, [toast, weekStart]);
+
+  useEffect(() => { if (open) void loadWeek(); }, [open, loadWeek]);
+
+  const updateEntry = (id: string, key: 'task_points' | 'session_points', value: string) => {
+    const score = value === '' ? 0 : Number(value);
+    setEntries((current) => current.map((entry) => entry.trainee_id === id ? { ...entry, [key]: score } : entry));
+  };
+
+  const save = async () => {
+    if (!entries.length) return;
+    if (entries.some((entry) => !Number.isInteger(entry.task_points) || entry.task_points < 0 || entry.task_points > 10 || !Number.isInteger(entry.session_points) || entry.session_points < 0 || entry.session_points > 5)) {
+      toast.push('Task points must be 0–10 and Session points 0–5.', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await apiSend<{ saved: number }>('/api/trainees?action=weekly-points', 'POST', { week_start: weekStart, entries });
+      toast.push(`Saved weekly points for ${result.saved} trainees.`, 'success');
+      await onSaved();
+      onClose();
+    } catch (error) {
+      toast.push(error instanceof Error ? error.message : 'Could not save weekly points.', 'error');
+    } finally { setBusy(false); }
+  };
+
+  return <Modal open={open} onClose={onClose} title="Bulk weekly points" size="lg" footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={loadingRows || entries.length === 0} onClick={() => void save()}>Save weekly scores</Button></div>}>
+    <div className="space-y-4">
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100">
+        Scores are per trainee and week. Saving replaces the Task and Session category totals for this week (not added on top): Task 0–10, Session 0–5. Other weeks and Event/Speaking points stay unchanged.
+      </div>
+      <Field label="Week starts (Monday)"><input type="date" className={inputClass} value={weekStart} onChange={(event) => { if (event.target.value) setWeekStart(getMondayForDate(event.target.value)); }} /></Field>
+      {loadingRows ? <Skeleton className="h-40" /> : entries.length === 0 ? <p className="rounded-xl border border-slate-200 p-5 text-center text-sm text-slate-500">No active trainees found.</p> : <div className="max-h-[55vh] overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">
+        <table className="w-full min-w-[560px] text-left text-sm">
+          <thead className="sticky top-0 bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-900"><tr><th className="px-3 py-2">Trainee</th><th className="px-3 py-2">Task / 10</th><th className="px-3 py-2">Session / 5</th></tr></thead>
+          <tbody>{entries.map((entry) => <tr key={entry.trainee_id} className="border-t border-slate-100 dark:border-slate-800"><td className="px-3 py-2"><span className="font-semibold">{entry.full_name}</span><span className="ml-2 text-xs text-slate-400">@{entry.username}</span></td><td className="px-3 py-2"><input aria-label={`Task points for ${entry.full_name}`} className={`${inputClass} w-24`} type="number" min="0" max="10" step="1" value={entry.task_points} onChange={(event) => updateEntry(entry.trainee_id, 'task_points', event.target.value)} /></td><td className="px-3 py-2"><input aria-label={`Session points for ${entry.full_name}`} className={`${inputClass} w-24`} type="number" min="0" max="5" step="1" value={entry.session_points} onChange={(event) => updateEntry(entry.trainee_id, 'session_points', event.target.value)} /></td></tr>)}</tbody>
+        </table>
+      </div>}
+    </div>
+  </Modal>;
+}
+
 export default function Trainees() {
   const toast = useToast();
   const [trainees, setTrainees] = useState<AdminTrainee[]>([]);
@@ -603,6 +675,7 @@ export default function Trainees() {
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [weeklyPointsOpen, setWeeklyPointsOpen] = useState(false);
   const [editing, setEditing] = useState<AdminTrainee | null>(null);
   const [deleting, setDeleting] = useState<AdminTrainee | null>(null);
   const [pastTaskTrainee, setPastTaskTrainee] = useState<AdminTrainee | null>(null);
@@ -697,6 +770,7 @@ export default function Trainees() {
         title="Trainee Management"
         action={
           <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setWeeklyPointsOpen(true)}>Bulk weekly points</Button>
             <Button
               variant="secondary"
               icon={<FileSpreadsheet className="h-5 w-5" />}
@@ -933,6 +1007,7 @@ export default function Trainees() {
       />
 
       <BulkModal open={bulkOpen} onClose={() => setBulkOpen(false)} onSaved={load} />
+      <WeeklyPointsModal open={weeklyPointsOpen} onClose={() => setWeeklyPointsOpen(false)} onSaved={load} />
       <PastTasksModal key={pastTaskTrainee?.id || 'closed'} trainee={pastTaskTrainee} onClose={() => setPastTaskTrainee(null)} onSaved={load} />
 
       <ConfirmDialog

@@ -5,7 +5,7 @@ import { applyCors, handleOptions, isValidEmail, isValidUsername, normalizeUsern
 import { logActivity, requireAdmin } from '../server/lib/auth.js';
 import { decryptSecret, encryptSecret } from '../server/lib/crypto.js';
 import { recomputeTaskPoints } from '../server/lib/points.js';
-import { calculateTaskSessionPoints, decodeWeeklyLedger, isMondayDate, lastSixWeekStarts } from '../server/lib/weeklyPoints.js';
+import { calculateTaskSessionPoints, decodeWeeklyLedger, isValidWeekDate, lastSixWeekStarts } from '../server/lib/weeklyPoints.js';
 
 async function usernameTaken(username, exceptId = null) {
   const { data } = await supabase
@@ -61,7 +61,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       if (action === 'weekly-points') {
         const weekStart = String(req.query.weekStart || '');
-        if (!isMondayDate(weekStart)) return res.status(400).json({ error: 'Choose a Monday as the week start.' });
+        if (!isValidWeekDate(weekStart)) return res.status(400).json({ error: 'Choose a valid week start date.' });
         const [{ data: trainees, error: traineeError }, { data: saved, error: savedError }] = await Promise.all([
           supabase.from('profiles').select('id,full_name,username').eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).eq('enrollment_status', 'active').order('full_name'),
           supabase.from('points_ledger').select('trainee_id,points,reason').like('reason', `weekly_%_points:${weekStart}`),
@@ -162,7 +162,7 @@ export default async function handler(req, res) {
 
       if (action === 'weekly-points') {
         const weekStart = String(body.week_start || '');
-        if (!isMondayDate(weekStart)) return res.status(400).json({ error: 'Choose a Monday as the week start.' });
+        if (!isValidWeekDate(weekStart)) return res.status(400).json({ error: 'Choose a valid week start date.' });
         const entries = Array.isArray(body.entries) ? body.entries : [];
         if (!entries.length) return res.status(400).json({ error: 'No trainee weekly scores were provided.' });
         const traineeIds = entries.map((entry) => String(entry?.trainee_id || ''));

@@ -1,18 +1,14 @@
-export function isMondayDate(value) {
+export function isValidWeekDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return false;
   const date = new Date(`${value}T00:00:00Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value && date.getUTCDay() === 1;
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-export function lastSixWeekStarts(value = new Date()) {
-  const anchor = new Date(value);
-  if (!Number.isFinite(anchor.getTime())) return [];
-  const weekday = anchor.getUTCDay();
-  anchor.setUTCDate(anchor.getUTCDate() - ((weekday + 6) % 7));
-  anchor.setUTCHours(0, 0, 0, 0);
+export function lastSixWeekStarts() {
+  const start = new Date('2026-11-20T00:00:00Z');
   return Array.from({ length: 6 }, (_, index) => {
-    const date = new Date(anchor);
-    date.setUTCDate(anchor.getUTCDate() - (5 - index) * 7);
+    const date = new Date(start);
+    date.setUTCDate(start.getUTCDate() + index * 7);
     return date.toISOString().slice(0, 10);
   });
 }
@@ -23,6 +19,19 @@ export function weekStartFor(value) {
   const weekday = date.getUTCDay();
   date.setUTCDate(date.getUTCDate() - ((weekday + 6) % 7));
   return date.toISOString().slice(0, 10);
+}
+
+function scoreWeekFor(value, weekStarts) {
+  const date = value ? new Date(value) : null;
+  if (!date || !Number.isFinite(date.getTime())) return '';
+  if (!weekStarts) return weekStartFor(date);
+  const timestamp = date.getTime();
+  for (let index = 0; index < weekStarts.length; index += 1) {
+    const start = new Date(`${weekStarts[index]}T00:00:00Z`).getTime();
+    const end = start + 7 * 24 * 60 * 60 * 1000;
+    if (timestamp >= start && timestamp < end) return weekStarts[index];
+  }
+  return '';
 }
 
 export function clampTaskPoints(value) {
@@ -50,7 +59,7 @@ export function calculateTaskSessionPoints({ traineeId, submissions = [], tasks 
   for (const submission of submissions) {
     if (submission.trainee_id !== traineeId || submission.status !== 'approved') continue;
     const task = taskById.get(submission.task_id);
-    const week = weekStartFor(task?.deadline || submission.submitted_at);
+    const week = scoreWeekFor(task?.deadline || submission.submitted_at, weekStarts);
     if (weekStarts && !weekStarts.includes(week)) continue;
     if (week && overrides.has(week)) continue;
     taskPoints += Math.max(0, Math.min(5, Number(submission.points_awarded ?? submission.awarded_points) || 0));
@@ -59,7 +68,7 @@ export function calculateTaskSessionPoints({ traineeId, submissions = [], tasks 
   for (const score of sessionScores) {
     if (score.trainee_id !== traineeId) continue;
     const event = eventById.get(score.session_id);
-    const week = weekStartFor(event?.starts_at);
+    const week = scoreWeekFor(event?.starts_at, weekStarts);
     if (weekStarts && !weekStarts.includes(week)) continue;
     if (week && overrides.has(week)) continue;
     sessionPoints += Math.max(0, Math.min(5, Number(score.points_awarded) || 0));

@@ -61,7 +61,7 @@ export default async function handler(req, res) {
         const taskId = Number(req.query.taskId);
         let query = supabase
           .from('submissions')
-          .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at')
+          .select('id,task_id,is_late,status,submitted_at,reviewed_at')
           .eq('trainee_id', actor.id)
           .order('submitted_at', { ascending: false });
         if (taskId) query = query.eq('task_id', taskId);
@@ -74,7 +74,7 @@ export default async function handler(req, res) {
       if (action === 'pending') {
         const { data: subs } = await supabase
           .from('submissions')
-          .select('*')
+          .select('id,task_id,trainee_id,note,is_late,status,points_awarded,awarded_points,points_is_custom,feedback,submitted_at,reviewed_at,reviewed_by,is_historical,historical_label')
           .eq('status', 'submitted')
           .order('submitted_at', { ascending: false });
         return res.status(200).json({ submissions: await hydrateForAdmin(subs || []) });
@@ -83,14 +83,14 @@ export default async function handler(req, res) {
       if (req.query.id) {
         const { data: sub } = await supabase
           .from('submissions')
-          .select('*')
+          .select('id,task_id,trainee_id,note,is_late,status,points_awarded,awarded_points,points_is_custom,feedback,submitted_at,reviewed_at,reviewed_by,is_historical,historical_label')
           .eq('id', Number(req.query.id))
           .maybeSingle();
         if (!sub) return res.status(404).json({ error: 'Submission not found.' });
         const [hydrated] = await hydrateForAdmin([sub]);
         const { data: siblings } = await supabase
           .from('submissions')
-          .select('*')
+          .select('id,task_id,trainee_id,note,is_late,status,points_awarded,awarded_points,points_is_custom,feedback,submitted_at,reviewed_at,reviewed_by,is_historical,historical_label')
           .eq('task_id', sub.task_id)
           .eq('trainee_id', sub.trainee_id)
           .order('submitted_at', { ascending: false });
@@ -102,7 +102,7 @@ export default async function handler(req, res) {
       }
 
       const taskId = Number(req.query.taskId);
-      let query = supabase.from('submissions').select('*').order('submitted_at', { ascending: false });
+      let query = supabase.from('submissions').select('id,task_id,trainee_id,note,is_late,status,points_awarded,awarded_points,points_is_custom,feedback,submitted_at,reviewed_at,reviewed_by,is_historical,historical_label').order('submitted_at', { ascending: false });
       if (taskId) query = query.eq('task_id', taskId);
       const { data: subs } = await query;
       return res.status(200).json({ submissions: await hydrateForAdmin(subs || []) });
@@ -144,13 +144,10 @@ export default async function handler(req, res) {
         if (!admin) return;
         const submissionId = Number(body.submissionId);
         const decision = body.decision === 'approved' ? 'approved' : 'rejected';
-        const rawGrade = decision === 'approved' ? String(body.grade || '').trim() : '';
-        const grade = rawGrade ? rawGrade.toUpperCase() === 'PASS' ? 'Pass' : rawGrade.toUpperCase() : null;
         const feedback = String(body.feedback || '').trim();
         const pointsAwarded = decision === 'approved' && body.pointsAwarded !== undefined ? Number(body.pointsAwarded) : null;
         const isLate = decision === 'approved' ? Boolean(body.isLate) : false;
 
-        if (grade && !['A+', 'A', 'B', 'C', 'D', 'Pass'].includes(grade)) return res.status(400).json({ error: 'Choose a valid grade.' });
         if (pointsAwarded !== null && (!Number.isInteger(pointsAwarded) || pointsAwarded < 0 || pointsAwarded > 5)) return res.status(400).json({ error: 'Points assigned must be a whole number from 0 to 5.' });
         if (decision === 'rejected' && !feedback) {
           return res.status(400).json({ error: 'Please write feedback so the trainee knows what to improve.' });
@@ -158,7 +155,7 @@ export default async function handler(req, res) {
 
         const { data: sub } = await supabase
           .from('submissions')
-          .select('*')
+          .select('id,task_id,trainee_id,status,is_late,points_awarded,awarded_points,points_is_custom,feedback,is_historical,submitted_at,reviewed_at,reviewed_by')
           .eq('id', submissionId)
           .maybeSingle();
         if (!sub) return res.status(404).json({ error: 'Submission not found.' });
@@ -170,7 +167,6 @@ export default async function handler(req, res) {
           .from('submissions')
           .update({
             status: decision,
-            grade,
             is_late: decision === 'approved' ? isLate : sub.is_late,
             ...(decision === 'approved' ? { points_awarded: awardedPoints, awarded_points: awardedPoints, points_is_custom: pointsAwarded !== null } : { points_is_custom: false }),
             feedback,
@@ -178,7 +174,7 @@ export default async function handler(req, res) {
             reviewed_by: admin.id,
           })
           .eq('id', submissionId)
-          .select()
+          .select('id,task_id,trainee_id,status,is_late,points_awarded,awarded_points,points_is_custom,feedback,submitted_at,reviewed_at')
           .single();
         if (error) throw error;
 
@@ -196,14 +192,14 @@ export default async function handler(req, res) {
           .maybeSingle();
 
         if (trainee?.real_email && task) {
-          await sendDecisionEmail({ trainee, task, decision, grade, feedback, submissionId, reviewedAt });
+          await sendDecisionEmail({ trainee, task, decision, feedback, submissionId, reviewedAt });
         }
 
         await logActivity({
           actorId: admin.id,
           actorName: admin.full_name,
           action: decision === 'approved' ? 'submission_approved' : 'submission_rejected',
-          detail: `${decision === 'approved' ? `Approved with grade ${grade}` : 'Rejected'} the submission of ${
+          detail: `${decision === 'approved' ? 'Approved' : 'Rejected'} the submission of ${
             trainee?.full_name || 'a trainee'
           } for "${task?.title || ''}"`,
         });
@@ -292,7 +288,7 @@ export default async function handler(req, res) {
     // ---------------------------------------------------------- DELETE
     if (req.method === 'DELETE') {
       const id = Number(req.body?.id || req.query.id);
-      const { data: sub } = await supabase.from('submissions').select('*').eq('id', id).maybeSingle();
+      const { data: sub } = await supabase.from('submissions').select('id,task_id,trainee_id,status,is_late,submitted_at,reviewed_at').eq('id', id).maybeSingle();
       if (!sub) return res.status(404).json({ error: 'Submission not found.' });
       if (!isAdmin && sub.trainee_id !== actor.id) {
         return res.status(403).json({ error: 'You can only delete your own submission.' });
@@ -333,23 +329,22 @@ export default async function handler(req, res) {
   }
 }
 
-async function sendDecisionEmail({ trainee, task, decision, grade, feedback, submissionId, reviewedAt }) {
+async function sendDecisionEmail({ trainee, task, decision, feedback, submissionId, reviewedAt }) {
   const { sendEmail } = await import('../server/lib/email.js');
   await sendEmail({
     to: trainee.real_email,
     subject:
       decision === 'approved'
-        ? `Approved: ${task.title}${grade ? ` (Grade ${grade})` : ''}`
+        ? `Approved: ${task.title}`
         : `Feedback on your submission: ${task.title}`,
     html: decisionEmailHtml({
       traineeName: trainee.full_name.split(' ')[0],
       task,
       decision,
-      grade,
       feedback,
       appUrl: appUrl(),
     }),
-    dedupeKey: `decision:${submissionId}:${decision}:${grade || 'none'}:${reviewedAt}`,
+    dedupeKey: `decision:${submissionId}:${decision}:${reviewedAt}`,
     category: 'decision',
     traineeId: trainee.id,
   });

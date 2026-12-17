@@ -46,7 +46,6 @@ export interface Submission {
   note: string | null;
   is_late: boolean;
   status: 'submitted' | 'approved' | 'rejected';
-  grade: 'A' | 'B' | 'C' | null;
   feedback: string | null;
   submitted_at: string;
   reviewed_at: string | null;
@@ -142,9 +141,13 @@ export interface AttendanceRow {
 }
 
 export interface LeaderboardRow {
+  trainee_id: string;
   rank: number;
   full_name: string;
+  roll_number?: string;
   enrollment_status?: 'active' | 'left' | 'removed';
+  task_points: number;
+  session_points: number;
   points: number;
   is_me?: boolean;
 }
@@ -152,7 +155,6 @@ export interface LeaderboardRow {
 export interface ProgressSummary {
   approved_tasks: number;
   late_count: number;
-  grade_counts: Record<string, number>;
   total_points: number;
   task_points: number;
   event_points: number;
@@ -244,7 +246,6 @@ export interface AdminSubmission {
   note: string | null;
   is_late: boolean;
   status: 'submitted' | 'approved' | 'rejected';
-  grade: string | null;
   points_awarded?: number;
   points_is_custom?: boolean;
   feedback: string | null;
@@ -264,7 +265,6 @@ export interface TaskStatusRow {
   overdue: boolean;
   submissions: number;
   last_submitted_at: string | null;
-  grade: string | null;
   points_awarded?: number | null;
   latest_submission_id: number | null;
 }
@@ -281,7 +281,6 @@ export interface SummaryRow {
   late_count: number;
   rejected_count: number;
   pending_count: number;
-  grade_counts: Record<string, number>;
   attendance_present: number;
   task_points: number;
   event_points: number;

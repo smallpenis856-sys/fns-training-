@@ -253,7 +253,7 @@ interface PastTaskRow {
   deadline: string;
   default_points?: number;
   task_points?: number | null;
-  submission: { status: string; submitted_at: string; reviewed_at?: string | null; is_late?: boolean; grade?: string | null; is_historical?: boolean; historical_label: string | null; awarded_points: number; points_awarded?: number; points_is_custom?: boolean } | null;
+  submission: { status: string; submitted_at: string; reviewed_at?: string | null; is_late?: boolean; is_historical?: boolean; historical_label: string | null; awarded_points: number; points_awarded?: number; points_is_custom?: boolean } | null;
 }
 
 function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee | null; onClose: () => void; onSaved: () => void | Promise<void> }) {
@@ -261,10 +261,9 @@ function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee |
   const [tab, setTab] = useState<'existing' | 'quick'>('existing');
   const [tasks, setTasks] = useState<PastTaskRow[]>([]);
   const [assignedTasks, setAssignedTasks] = useState<PastTaskRow[]>([]);
-  const [gradingTaskId, setGradingTaskId] = useState<number | null>(null);
-  const [gradeLate, setGradeLate] = useState(false);
-  const [gradeValue, setGradeValue] = useState('');
-  const [gradePoints, setGradePoints] = useState('0');
+  const [reviewingTaskId, setReviewingTaskId] = useState<number | null>(null);
+  const [reviewLate, setReviewLate] = useState(false);
+  const [reviewPoints, setReviewPoints] = useState('0');
   const [selected, setSelected] = useState<number[]>([]);
   const [completionDate, setCompletionDate] = useState('');
   const [completionLabel, setCompletionLabel] = useState('');
@@ -289,25 +288,24 @@ function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee |
     return () => { active = false; };
   }, [loadPastTasks, push]);
 
-  const saveGrade = async (task: PastTaskRow) => {
+  const saveReview = async (task: PastTaskRow) => {
     if (!trainee) return;
     setBusy(true);
     try {
-      await apiSend('/api/trainees?action=task-grade', 'POST', { traineeId: trainee.id, taskId: task.id, isLate: gradeLate, grade: gradeValue || null, pointsAwarded: Number(gradePoints || 0) });
-      push(`Approved and graded “${task.title}”.`, 'success');
-      setGradingTaskId(null);
+      await apiSend('/api/trainees?action=task-review', 'POST', { traineeId: trainee.id, taskId: task.id, isLate: reviewLate, pointsAwarded: Number(reviewPoints || 0) });
+      push(`Approved “${task.title}”.`, 'success');
+      setReviewingTaskId(null);
       await loadPastTasks();
       await onSaved();
     } catch (error) {
-      push(error instanceof Error ? error.message : 'Could not approve and grade this task.', 'error');
+      push(error instanceof Error ? error.message : 'Could not approve this task.', 'error');
     } finally { setBusy(false); }
   };
 
-  const startGrade = (task: PastTaskRow) => {
-    setGradingTaskId(task.id);
-    setGradeLate(Boolean(task.submission?.is_late));
-    setGradeValue(task.submission?.grade || '');
-    setGradePoints(String(task.submission?.points_is_custom ? task.submission.points_awarded ?? 0 : task.default_points ?? 5));
+  const startReview = (task: PastTaskRow) => {
+    setReviewingTaskId(task.id);
+    setReviewLate(Boolean(task.submission?.is_late));
+    setReviewPoints(String(task.submission?.points_is_custom ? task.submission.points_awarded ?? 0 : task.default_points ?? 5));
   };
 
   const save = async () => {
@@ -340,10 +338,10 @@ function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee |
         <button type="button" className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold ${tab === 'existing' ? 'bg-white text-slate-900 shadow dark:bg-slate-800 dark:text-white' : 'text-slate-500'}`} onClick={() => setTab('existing')}>Select Existing Tasks</button>
         <button type="button" className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold ${tab === 'quick' ? 'bg-white text-slate-900 shadow dark:bg-slate-800 dark:text-white' : 'text-slate-500'}`} onClick={() => setTab('quick')}>Quick-Add Past Task</button>
       </div>
-      {assignedTasks.length ? <div className="space-y-2 rounded-xl border border-emerald-200 p-3 dark:border-emerald-900/60"><h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">Assigned tasks · approve and grade</h3><div className="max-h-64 space-y-2 overflow-y-auto">{assignedTasks.map((task) => {
+      {assignedTasks.length ? <div className="space-y-2 rounded-xl border border-emerald-200 p-3 dark:border-emerald-900/60"><h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">Assigned tasks · approve</h3><div className="max-h-64 space-y-2 overflow-y-auto">{assignedTasks.map((task) => {
         const submission = task.submission;
         const statusLabel = submission?.status === 'approved' ? 'Approved' : submission?.status === 'submitted' ? 'Submitted' : submission?.status === 'rejected' ? 'Rejected' : 'Pending';
-        return <div key={task.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 font-semibold">{task.title}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusLabel === 'Approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{statusLabel}</span>{submission?.is_late ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-800">Late</span> : null}{submission?.grade ? <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold">Grade: {submission.grade}</span> : null}{task.task_points !== null && task.task_points !== undefined ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-800">{task.task_points} pts</span> : null}<Button size="sm" variant="secondary" onClick={() => startGrade(task)}>Approve / Grade</Button></div><p className="mt-1 text-xs text-slate-500">Due {formatDate(task.deadline)}</p>{gradingTaskId === task.id ? <div className="mt-3 grid gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900 sm:grid-cols-4"><label className="flex min-h-10 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-amber-500" checked={gradeLate} onChange={(event) => setGradeLate(event.target.checked)} />Late Submission</label><Field label="Grade"><select className={inputClass} value={gradeValue} onChange={(event) => setGradeValue(event.target.value)}><option value="">None</option>{['A+', 'A', 'B', 'C', 'D', 'Pass'].map((value) => <option key={value} value={value}>{value}</option>)}</select></Field><Field label="Points Assigned"><input type="number" min="0" max="5" step="1" className={inputClass} value={gradePoints} onChange={(event) => setGradePoints(event.target.value)} /></Field><div className="flex items-end gap-2"><Button size="sm" loading={busy} onClick={() => void saveGrade(task)}>Approve &amp; Save</Button><Button size="sm" variant="secondary" disabled={busy} onClick={() => setGradingTaskId(null)}>Cancel</Button></div></div> : null}</div>;
+        return <div key={task.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 font-semibold">{task.title}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusLabel === 'Approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{statusLabel}</span>{submission?.is_late ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-800">Late</span> : null}{task.task_points !== null && task.task_points !== undefined ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-800">{task.task_points} pts</span> : null}<Button size="sm" variant="secondary" onClick={() => startReview(task)}>Approve</Button></div><p className="mt-1 text-xs text-slate-500">Due {formatDate(task.deadline)}</p>{reviewingTaskId === task.id ? <div className="mt-3 grid gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900 sm:grid-cols-4"><label className="flex min-h-10 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-amber-500" checked={reviewLate} onChange={(event) => setReviewLate(event.target.checked)} />Late Submission</label><Field label="Points Assigned"><input type="number" min="0" max="5" step="1" className={inputClass} value={reviewPoints} onChange={(event) => setReviewPoints(event.target.value)} /></Field><div className="flex items-end gap-2"><Button size="sm" loading={busy} onClick={() => void saveReview(task)}>Approve &amp; Save</Button><Button size="sm" variant="secondary" disabled={busy} onClick={() => setReviewingTaskId(null)}>Cancel</Button></div></div> : null}</div>;
       })}</div></div> : null}
       {tab === 'existing' ? <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3 dark:border-slate-800">
         {loading ? <p className="p-3 text-sm text-slate-500">Loading tasks…</p> : tasks.length ? tasks.map((task) => <label key={task.id} className={`flex items-start gap-3 rounded-lg p-3 ${task.submission ? 'bg-emerald-50/70 dark:bg-emerald-950/20' : 'hover:bg-slate-50 dark:hover:bg-slate-900'}`}>
@@ -594,78 +592,6 @@ function BulkModal({
   );
 }
 
-type WeeklyPointEntry = { trainee_id: string; full_name: string; username: string; task_points: number; session_points: number };
-
-function getMondayForDate(value: string) {
-  const date = new Date(`${value}T12:00:00`);
-  const weekday = date.getDay();
-  date.setDate(date.getDate() - ((weekday + 6) % 7));
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-function todayMonday() {
-  const today = new Date();
-  return getMondayForDate(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`);
-}
-
-function WeeklyPointsModal({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void | Promise<void> }) {
-  const toast = useToast();
-  const [weekStart, setWeekStart] = useState(todayMonday);
-  const [entries, setEntries] = useState<WeeklyPointEntry[]>([]);
-  const [loadingRows, setLoadingRows] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  const loadWeek = useCallback(async () => {
-    setLoadingRows(true);
-    try {
-      const result = await apiGet<{ entries: WeeklyPointEntry[] }>(`/api/trainees?action=weekly-points&weekStart=${weekStart}`);
-      setEntries(result.entries);
-    } catch (error) {
-      toast.push(error instanceof Error ? error.message : 'Could not load weekly points.', 'error');
-      setEntries([]);
-    } finally { setLoadingRows(false); }
-  }, [toast, weekStart]);
-
-  useEffect(() => { if (open) void loadWeek(); }, [open, loadWeek]);
-
-  const updateEntry = (id: string, key: 'task_points' | 'session_points', value: string) => {
-    const score = value === '' ? 0 : Number(value);
-    setEntries((current) => current.map((entry) => entry.trainee_id === id ? { ...entry, [key]: score } : entry));
-  };
-
-  const save = async () => {
-    if (!entries.length) return;
-    if (entries.some((entry) => !Number.isInteger(entry.task_points) || entry.task_points < 0 || entry.task_points > 10 || !Number.isInteger(entry.session_points) || entry.session_points < 0 || entry.session_points > 5)) {
-      toast.push('Task points must be 0–10 and Session points 0–5.', 'error');
-      return;
-    }
-    setBusy(true);
-    try {
-      const result = await apiSend<{ saved: number }>('/api/trainees?action=weekly-points', 'POST', { week_start: weekStart, entries });
-      toast.push(`Saved weekly points for ${result.saved} trainees.`, 'success');
-      await onSaved();
-      onClose();
-    } catch (error) {
-      toast.push(error instanceof Error ? error.message : 'Could not save weekly points.', 'error');
-    } finally { setBusy(false); }
-  };
-
-  return <Modal open={open} onClose={onClose} title="Bulk weekly points" size="lg" footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={loadingRows || entries.length === 0} onClick={() => void save()}>Save weekly scores</Button></div>}>
-    <div className="space-y-4">
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100">
-        Scores are per trainee and week. Saving replaces the Task and Session category totals for this week (not added on top): Task 0–10, Session 0–5. Other weeks and Event/Speaking points stay unchanged.
-      </div>
-      <Field label="Week starts (Monday)"><input type="date" className={inputClass} value={weekStart} onChange={(event) => { if (event.target.value) setWeekStart(getMondayForDate(event.target.value)); }} /></Field>
-      {loadingRows ? <Skeleton className="h-40" /> : entries.length === 0 ? <p className="rounded-xl border border-slate-200 p-5 text-center text-sm text-slate-500">No active trainees found.</p> : <div className="max-h-[55vh] overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">
-        <table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="sticky top-0 bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-900"><tr><th className="px-3 py-2">Trainee</th><th className="px-3 py-2">Task / 10</th><th className="px-3 py-2">Session / 5</th></tr></thead>
-          <tbody>{entries.map((entry) => <tr key={entry.trainee_id} className="border-t border-slate-100 dark:border-slate-800"><td className="px-3 py-2"><span className="font-semibold">{entry.full_name}</span><span className="ml-2 text-xs text-slate-400">@{entry.username}</span></td><td className="px-3 py-2"><input aria-label={`Task points for ${entry.full_name}`} className={`${inputClass} w-24`} type="number" min="0" max="10" step="1" value={entry.task_points} onChange={(event) => updateEntry(entry.trainee_id, 'task_points', event.target.value)} /></td><td className="px-3 py-2"><input aria-label={`Session points for ${entry.full_name}`} className={`${inputClass} w-24`} type="number" min="0" max="5" step="1" value={entry.session_points} onChange={(event) => updateEntry(entry.trainee_id, 'session_points', event.target.value)} /></td></tr>)}</tbody>
-        </table>
-      </div>}
-    </div>
-  </Modal>;
-}
-
 export default function Trainees() {
   const toast = useToast();
   const [trainees, setTrainees] = useState<AdminTrainee[]>([]);
@@ -675,7 +601,6 @@ export default function Trainees() {
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [weeklyPointsOpen, setWeeklyPointsOpen] = useState(false);
   const [editing, setEditing] = useState<AdminTrainee | null>(null);
   const [deleting, setDeleting] = useState<AdminTrainee | null>(null);
   const [pastTaskTrainee, setPastTaskTrainee] = useState<AdminTrainee | null>(null);
@@ -770,7 +695,6 @@ export default function Trainees() {
         title="Trainee Management"
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => setWeeklyPointsOpen(true)}>Bulk weekly points</Button>
             <Button
               variant="secondary"
               icon={<FileSpreadsheet className="h-5 w-5" />}
@@ -906,7 +830,7 @@ export default function Trainees() {
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{trainee.batch || '—'}</td>
                       <td className="px-4 py-3">
                         <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">Completed tasks: {trainee.stats.approved}</span>
-                        <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-200">Total: {trainee.stats.total_points} pts · Tasks {trainee.stats.task_points} · Events {trainee.stats.event_points} · Sessions {trainee.stats.session_points} · Speaking {trainee.stats.speaking_topic_points}</p>
+                        <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-200">Tasks {trainee.stats.task_points}/60 · Sessions {trainee.stats.session_points}/30 · Total {trainee.stats.total_points}/90</p>
                         <p className="mt-1 text-xs text-slate-500">{trainee.stats.submitted} awaiting · {trainee.stats.rejected} returned</p>
                       </td>
                       <td className="px-4 py-3">
@@ -1007,7 +931,6 @@ export default function Trainees() {
       />
 
       <BulkModal open={bulkOpen} onClose={() => setBulkOpen(false)} onSaved={load} />
-      <WeeklyPointsModal open={weeklyPointsOpen} onClose={() => setWeeklyPointsOpen(false)} onSaved={load} />
       <PastTasksModal key={pastTaskTrainee?.id || 'closed'} trainee={pastTaskTrainee} onClose={() => setPastTaskTrainee(null)} onSaved={load} />
 
       <ConfirmDialog
@@ -1020,7 +943,7 @@ export default function Trainees() {
               account and the leaderboard entry are removed.
             </p>
             <p className="mt-2">
-              Their past submissions, grades, attendance and points stay in your reports and
+              Their past submissions, attendance and points stay in your reports and
               exports.
             </p>
             <p className="mt-2 text-xs text-amber-800 dark:text-amber-300">

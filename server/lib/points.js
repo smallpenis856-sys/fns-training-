@@ -1,6 +1,6 @@
 // Unified five-point scoring helpers. Late status is informational only.
 import supabase from '../../api/db-client.js';
-import { calculateTaskSessionPoints, clampTaskPoints, decodeWeeklyLedger } from './weeklyPoints.js';
+import { calculateTaskSessionPoints, clampTaskPoints, decodeWeeklyLedger, lastSixWeekStarts } from './weeklyPoints.js';
 
 export const MAX_ITEM_POINTS = 5;
 export const MAX_TASK_POINTS = 5;
@@ -27,7 +27,7 @@ export async function recomputeTaskPoints(taskId, traineeId) {
   if (!task) return;
   const { data: submissions } = await supabase
     .from('submissions')
-    .select('*')
+    .select('id,task_id,trainee_id,status,is_late,submitted_at,points_awarded,awarded_points,points_is_custom,is_historical')
     .eq('task_id', taskId)
     .eq('trainee_id', traineeId)
     .eq('status', 'approved');
@@ -98,33 +98,29 @@ export async function recomputeTrainee(traineeId) {
 export async function getLeaderboard() {
   const { data: profiles } = await supabase
     .from('profiles')
-    .select('id,full_name,enrollment_status,is_deleted,leaderboard_hidden')
+    .select('id,full_name,roll_number,enrollment_status,is_deleted,leaderboard_hidden')
     .eq('role', 'trainee')
     .eq('is_hidden', false)
     .eq('leaderboard_hidden', false);
-  const [{ data: taskScores }, { data: eventScores }, { data: sessionScores }, { data: speechScores }, { data: tasks }, { data: events }, { data: weeklyScores }] = await Promise.all([
-    supabase.from('submissions').select('trainee_id,task_id,status,points_awarded,awarded_points').in('status', ['approved', 'graded']),
-    supabase.from('event_attendance').select('trainee_id,points_awarded'),
+  const [{ data: taskScores }, { data: sessionScores }, { data: tasks }, { data: events }, { data: weeklyScores }] = await Promise.all([
+    supabase.from('submissions').select('trainee_id,task_id,status,points_awarded,awarded_points').eq('status', 'approved'),
     supabase.from('session_attendance').select('trainee_id,session_id,points_awarded'),
-    supabase.from('speech_scores').select('trainee_id,points_awarded'),
     supabase.from('tasks').select('id,deadline'),
     supabase.from('events').select('id,starts_at,type').in('type', ['learning_session', 'workshop_other']),
     supabase.from('points_ledger').select('trainee_id,points,reason').like('reason', 'weekly_%_points:%'),
   ]);
-  const totals = new Map();
-  const weeklyOverrides = decodeWeeklyLedger(weeklyScores || []);
-  (profiles || []).forEach((profile) => {
-    const base = calculateTaskSessionPoints({ traineeId: profile.id, submissions: taskScores || [], tasks: tasks || [], sessionScores: sessionScores || [], events: events || [], weeklyScores: weeklyOverrides });
-    const eventPoints = (eventScores || []).filter((row) => row.trainee_id === profile.id).reduce((sum, row) => sum + clampPoints(row.points_awarded), 0);
-    const speechPoints = (speechScores || []).filter((row) => row.trainee_id === profile.id).reduce((sum, row) => sum + clampPoints(row.points_awarded), 0);
-    totals.set(profile.id, base.task_points + base.session_points + eventPoints + speechPoints);
+  const rows = (profiles || []).map((profile) => {
+    const base = calculateTaskSessionPoints({ traineeId: profile.id, submissions: taskScores || [], tasks: tasks || [], sessionScores: sessionScores || [], events: events || [], weeklyScores: decodeWeeklyLedger(weeklyScores || []), weekStarts: lastSixWeekStarts() });
+    return {
+      trainee_id: profile.id,
+      full_name: profile.full_name,
+      roll_number: profile.roll_number || '',
+      enrollment_status: profile.is_deleted ? 'removed' : profile.enrollment_status || 'active',
+      task_points: base.task_points,
+      session_points: base.session_points,
+      points: base.task_points + base.session_points,
+    };
   });
-  const rows = (profiles || []).map((p) => ({
-    trainee_id: p.id,
-    full_name: p.full_name,
-    enrollment_status: p.is_deleted ? 'removed' : p.enrollment_status || 'active',
-    points: totals.get(p.id) || 0,
-  }));
   rows.sort((a, b) => b.points - a.points || a.full_name.localeCompare(b.full_name));
   let rank = 0;
   let lastPoints = null;

@@ -99,7 +99,7 @@ async function main() {
   const categories = [...new Set(emails.map((e) => e.category))];
   ok('emails are logged (new task, decision, event, deadline)', categories.length >= 4, categories.join(', '));
   const decision = emails.find((e) => e.category === 'decision');
-  ok('decision email contains grade', Boolean(decision && decision.subject.includes('Grade A')), decision?.subject);
+  ok('decision email subject is approval-only', Boolean(decision && decision.subject.startsWith('Approved: ')), decision?.subject);
 
   // --- reminders
   const sweep = await call('/api/admin?action=email-sweep', { method: 'POST', token: adminToken, body: { force: true } });

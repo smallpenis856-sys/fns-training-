@@ -31,6 +31,7 @@ const NAV = [
   { to: '/admin/review', label: 'Review', icon: FileCheck2, badge: true },
   { to: '/admin/trainees', label: 'Trainee Management', icon: Users },
   { to: '/admin/progress', label: 'Progress & reports', icon: BarChart3 },
+  { to: '/admin/scoring', label: 'Scoring', icon: BarChart3 },
   { to: '/admin/leaderboard', label: 'Leaderboard', icon: Trophy },
   { to: '/admin/settings', label: 'Settings', icon: SettingsIcon },
 ];

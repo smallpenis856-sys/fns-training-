@@ -19,6 +19,7 @@ const ReviewQueue = lazy(() => import('./pages/admin/ReviewQueue'));
 const ReviewDetail = lazy(() => import('./pages/admin/ReviewDetail'));
 const Events = lazy(() => import('./pages/admin/Events'));
 const Progress = lazy(() => import('./pages/admin/Progress'));
+const Scoring = lazy(() => import('./pages/admin/Scoring'));
 const Leaderboard = lazy(() => import('./pages/admin/Leaderboard'));
 const Settings = lazy(() => import('./pages/admin/Settings'));
 import { useAuth } from './contexts/AuthContext';
@@ -80,6 +81,7 @@ export default function App() {
               <Route path="speeches" element={<Events pageType="speech" />} />
               <Route path="announcements" element={<Events pageType="announcement" />} />
               <Route path="progress" element={<Progress />} />
+              <Route path="scoring" element={<Scoring />} />
               <Route path="leaderboard" element={<Leaderboard />} />
               <Route path="activity" element={<Navigate to="/admin" replace />} />
               <Route path="settings" element={<Settings />} />

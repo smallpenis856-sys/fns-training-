@@ -20,7 +20,7 @@ export default async function handler(req, res) {
       await Promise.all([
         supabase.from('profiles').select('*').eq('role', 'trainee').eq('is_hidden', false),
         supabase.from('tasks').select('*').order('deadline'),
-        supabase.from('submissions').select('*').order('submitted_at', { ascending: false }),
+        supabase.from('submissions').select('id,task_id,trainee_id,note,is_late,status,feedback,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom').order('submitted_at', { ascending: false }),
         supabase.from('events').select('*').order('starts_at'),
       ]);
     const [{ data: assignments }, { data: attendance }, { data: ledger }, { data: subFiles }, { data: taskFiles }, { data: eventScores }, { data: sessionScores }, { data: speechScores }, { data: weeklyScores }] =
@@ -40,7 +40,6 @@ export default async function handler(req, res) {
     const taskOf = (id) => (tasks || []).find((t) => t.id === id);
     const eventOf = (id) => (events || []).find((e) => e.id === id);
 
-    // Overall grade summary per trainee (used by the Progress tab and reports).
     const summary = (profiles || []).map((p) => {
       const mine = (submissions || []).filter((s) => s.trainee_id === p.id);
       const approved = mine.filter((s) => s.status === 'approved');
@@ -51,10 +50,6 @@ export default async function handler(req, res) {
         (a) => a.trainee_id === p.id && a.status === 'present'
       );
       const approvedTaskIds = new Set(approved.map((s) => s.task_id));
-      const gradeCounts = { 'A+': 0, A: 0, B: 0, C: 0, D: 0, Pass: 0 };
-      approved.forEach((s) => {
-        if (gradeCounts[s.grade] !== undefined) gradeCounts[s.grade] += 1;
-      });
       return {
         trainee_id: p.id,
         full_name: p.full_name,
@@ -67,7 +62,6 @@ export default async function handler(req, res) {
         late_count: mine.filter((s) => s.is_late).length,
         rejected_count: mine.filter((s) => s.status === 'rejected').length,
         pending_count: mine.filter((s) => s.status === 'submitted').length,
-        grade_counts: gradeCounts,
         attendance_present: present.length,
         task_points: adjustedTaskSession.task_points,
         event_points: (eventScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
@@ -118,7 +112,6 @@ export default async function handler(req, res) {
               : tSubs.some((s) => s.status === 'rejected')
               ? 'rejected'
               : 'pending',
-            grade: approvedSub?.grade || null,
             is_late: tSubs.some((s) => s.is_late),
             last_submitted_at: latest?.submitted_at || null,
             points: points?.points || 0,

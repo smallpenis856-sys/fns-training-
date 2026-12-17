@@ -61,7 +61,6 @@ function TaskForm({
   const [defaultPoints, setDefaultPoints] = useState('5');
   const [markAlreadySubmitted, setMarkAlreadySubmitted] = useState(false);
   const [lateSubmission, setLateSubmission] = useState(false);
-  const [grade, setGrade] = useState('');
   const [pointsAwarded, setPointsAwarded] = useState('5');
   const [extraTrainees, setExtraTrainees] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -80,7 +79,6 @@ function TaskForm({
     setDefaultPoints(String(task?.default_points ?? 5));
     setMarkAlreadySubmitted(false);
     setLateSubmission(false);
-    setGrade('');
     setPointsAwarded(String(task?.default_points ?? 5));
     setExtraTrainees([]);
     setErrors({});
@@ -129,7 +127,6 @@ function TaskForm({
           markAlreadySubmitted,
           defaultPoints: Number(defaultPoints || 0),
           isLate: lateSubmission,
-          grade: grade || null,
           pointsAwarded: Number(pointsAwarded || 0),
         });
         toast.push(markAlreadySubmitted ? 'Created and marked as submitted and approved.' : created.approvalRequired ? sendEmailOnPublish ? 'Created with email enabled — submitted for Admin Officer approval.' : 'Created without email — submitted for Admin Officer approval.' : sendEmailOnPublish ? 'Created and published; email sent to active trainees.' : 'Created and published immediately without email.', 'success');
@@ -337,7 +334,6 @@ function TaskForm({
           </label>
           {markAlreadySubmitted ? <div className="grid gap-3 rounded-xl bg-white p-3 dark:bg-slate-900 sm:grid-cols-3">
             <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-amber-500" checked={lateSubmission} onChange={(event) => setLateSubmission(event.target.checked)} />Late Submission</label>
-            <Field label="Grade"><select className={inputClass} value={grade} onChange={(event) => setGrade(event.target.value)}><option value="">None</option>{['A+', 'A', 'B', 'C', 'D', 'Pass'].map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
             <Field label="Points Assigned" error={errors.points}><input type="number" min="0" max="5" step="1" className={inputClass} value={pointsAwarded} onChange={(event) => setPointsAwarded(event.target.value)} /></Field>
           </div> : null}
         </div> : null}
@@ -563,8 +559,8 @@ export default function Tasks() {
         message={
           <>
             <p>
-              <strong>All data of this task will be deleted</strong> — including every submission,
-              grade and the points earned from it. The leaderboard will be recalculated.
+              <strong>All data of this task will be deleted</strong> — including every submission
+              and the points earned from it. The leaderboard will be recalculated.
             </p>
             <p className="mt-2">This cannot be undone.</p>
           </>

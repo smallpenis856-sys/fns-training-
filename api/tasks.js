@@ -93,7 +93,7 @@ export default async function handler(req, res) {
           : { data: [] };
         const { data: subs } = await supabase
           .from('submissions')
-          .select('*')
+          .select('id,task_id,trainee_id,status,is_late,submitted_at,reviewed_at,points_awarded,awarded_points,points_is_custom,is_historical,historical_label')
           .eq('task_id', taskId)
           .order('submitted_at', { ascending: false });
         const { data: taskLedger } = await supabase.from('points_ledger').select('trainee_id,points').eq('task_id', taskId).eq('source_type', 'task');
@@ -104,7 +104,6 @@ export default async function handler(req, res) {
           .map((p) => {
             const mine = (subs || []).filter((s) => s.trainee_id === p.id);
             const latest = mine[0] || null;
-            const latestApproved = mine.find((submission) => submission.status === 'approved') || latest;
             let status = 'pending';
             if (mine.some((s) => s.status === 'approved')) status = 'approved';
             else if (mine.some((s) => s.status === 'submitted')) status = 'submitted';
@@ -119,7 +118,6 @@ export default async function handler(req, res) {
               overdue: overdue && mine.length === 0,
               submissions: mine.length,
               last_submitted_at: latest?.submitted_at || null,
-              grade: latestApproved?.grade || null,
               points_awarded: (taskLedger || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points || 0), 0) || (mine.length ? 0 : null),
               latest_submission_id: latest?.id || null,
             };
@@ -153,7 +151,7 @@ export default async function handler(req, res) {
       const { data: submissions } = ids.length
         ? await supabase
             .from('submissions')
-            .select('id,task_id,trainee_id,status,is_late,grade,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
+            .select('id,task_id,trainee_id,status,is_late,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
             .in('task_id', ids)
         : { data: [] };
 
@@ -211,11 +209,9 @@ export default async function handler(req, res) {
       const markAlreadySubmitted = Boolean(body.markAlreadySubmitted);
       const defaultPoints = Number(body.defaultPoints ?? 5);
       const pointsAwarded = Number(body.pointsAwarded ?? defaultPoints);
-      const grade = body.grade ? String(body.grade).trim() : null;
       const isLate = Boolean(body.isLate);
       if (!Number.isInteger(defaultPoints) || defaultPoints < 0 || defaultPoints > 5) return res.status(400).json({ error: 'Default points must be a whole number from 0 to 5.' });
       if (markAlreadySubmitted && (!Number.isInteger(pointsAwarded) || pointsAwarded < 0 || pointsAwarded > 5)) return res.status(400).json({ error: 'Points assigned must be a whole number from 0 to 5.' });
-      if (grade && !['A+', 'A', 'B', 'C', 'D', 'PASS'].includes(grade.toUpperCase())) return res.status(400).json({ error: 'Choose a valid grade.' });
       if (markAlreadySubmitted && body.assignTo === 'individual' && (!Array.isArray(body.traineeIds) || body.traineeIds.length === 0)) return res.status(400).json({ error: 'Please select at least one trainee.' });
 
       const deadline = deadlineFromDate(deadlineDate);
@@ -270,7 +266,6 @@ export default async function handler(req, res) {
           trainee_id: traineeId,
           status: 'approved',
           is_late: isLate,
-          grade: grade ? (grade.toUpperCase() === 'PASS' ? 'Pass' : grade.toUpperCase()) : null,
           points_awarded: pointsAwarded,
           awarded_points: pointsAwarded,
           points_is_custom: true,
@@ -300,7 +295,7 @@ export default async function handler(req, res) {
         actorId: admin.id,
         actorName: admin.full_name,
         action: 'task_created',
-        detail: `Created task "${title}" for ${traineeIds.length} trainee(s), deadline ${formatPkt(deadline)}${markAlreadySubmitted ? `; immediately approved, ${isLate ? 'late' : 'on time'}, grade ${grade || 'none'}, ${pointsAwarded} points each` : ''}`,
+        detail: `Created task "${title}" for ${traineeIds.length} trainee(s), deadline ${formatPkt(deadline)}${markAlreadySubmitted ? `; immediately approved, ${isLate ? 'late' : 'on time'}, ${pointsAwarded} points each` : ''}`,
       });
 
       return res.status(201).json({ task, approvalRequired, message: markAlreadySubmitted ? 'Created and marked as submitted and approved.' : approvalRequired ? 'Submitted for Admin Officer approval (0/2 approved).' : 'Created and published immediately.' });

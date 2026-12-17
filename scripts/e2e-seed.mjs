@@ -232,11 +232,10 @@ async function main() {
     body: {
       submissionId: submission.submission.id,
       decision: 'approved',
-      grade: 'A',
       feedback: 'Clear, complete and submitted early. Great start, Ali!',
     },
   });
-  log('Ali approved with grade A');
+  log('Ali approved');
 
   // 7. Event + attendance
   const eventStart = new Date(Date.now() + 2 * 86400000);

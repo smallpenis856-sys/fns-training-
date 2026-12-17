@@ -5,7 +5,7 @@ import { getActor } from '../server/lib/auth.js';
 import { getSettings, publicSettings } from '../server/lib/settings.js';
 import { getLeaderboard } from '../server/lib/points.js';
 import { getEventImageViewUrl } from '../server/lib/upload.js';
-import { calculateTaskSessionPoints, decodeWeeklyLedger } from '../server/lib/weeklyPoints.js';
+import { calculateTaskSessionPoints, decodeWeeklyLedger, lastSixWeekStarts } from '../server/lib/weeklyPoints.js';
 
 function isSamePktDay(iso, iso2) {
   return pktDateString(new Date(iso)) === pktDateString(new Date(iso2));
@@ -25,7 +25,7 @@ async function traineeView(actor, settings) {
         : Promise.resolve({ data: [] }),
       supabase
         .from('submissions')
-        .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
+        .select('id,task_id,is_late,status,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
         .eq('trainee_id', actor.id)
         .order('submitted_at', { ascending: false }),
       supabase.from('events').select('*').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
@@ -58,18 +58,14 @@ async function traineeView(actor, settings) {
     description: locked && !historicalSubmission ? null : t.description,
     files: locked ? [] : (files || []).filter((f) => f.task_id === t.id),
     submissions: taskSubs
-      .map(({ id, task_id, status, is_late, grade, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom }) => ({
-        id, task_id, status, is_late, grade, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom, files: [],
+      .map(({ id, task_id, status, is_late, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom }) => ({
+        id, task_id, status, is_late, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom, files: [],
       })),
     };
   });
 
   const approved = mySubs.filter((s) => s.status === 'approved');
-  const adjustedTaskSession = calculateTaskSessionPoints({ traineeId: actor.id, submissions: mySubs, tasks: tasks || [], sessionScores: sessionScores || [], events: events || [], weeklyScores: decodeWeeklyLedger(weeklyScores || []) });
-  const gradeCounts = { 'A+': 0, A: 0, B: 0, C: 0, D: 0, Pass: 0 };
-  approved.forEach((s) => {
-    if (gradeCounts[s.grade] !== undefined) gradeCounts[s.grade] += 1;
-  });
+  const adjustedTaskSession = calculateTaskSessionPoints({ traineeId: actor.id, submissions: mySubs, tasks: tasks || [], sessionScores: sessionScores || [], events: events || [], weeklyScores: decodeWeeklyLedger(weeklyScores || []), weekStarts: lastSixWeekStarts() });
   const approvedTaskIds = new Set(approved.map((s) => s.task_id));
   const studentEvents = await Promise.all((events || []).filter((e) => e.approval_status === 'approved' && (!e.recipient_ids || e.recipient_ids.includes(actor.id))).map(async (event) => ({
     ...event,
@@ -81,14 +77,11 @@ async function traineeView(actor, settings) {
   const progress = {
     approved_tasks: approvedTaskIds.size,
     late_count: mySubs.filter((s) => s.is_late).length,
-    grade_counts: gradeCounts,
     task_points: adjustedTaskSession.task_points,
     event_points: (eventScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
     session_points: adjustedTaskSession.session_points,
     speaking_topic_points: (speechScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
-    total_points: adjustedTaskSession.task_points + adjustedTaskSession.session_points
-      + (eventScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
-      + (speechScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
+    total_points: adjustedTaskSession.task_points + adjustedTaskSession.session_points,
     attendance_points: (eventScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
       + (sessionScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
     points_detail: ledger || [],
@@ -106,7 +99,10 @@ async function traineeView(actor, settings) {
     leaderboard: leaderboard.map((row) => ({
       rank: row.rank,
       full_name: row.full_name,
+      roll_number: row.roll_number,
       enrollment_status: row.enrollment_status,
+      task_points: row.task_points,
+      session_points: row.session_points,
       points: row.points,
       is_me: row.trainee_id === actor.id,
     })),

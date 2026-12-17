@@ -5,7 +5,7 @@ import { applyCors, handleOptions, isValidEmail, isValidUsername, normalizeUsern
 import { logActivity, requireAdmin } from '../server/lib/auth.js';
 import { decryptSecret, encryptSecret } from '../server/lib/crypto.js';
 import { recomputeTaskPoints } from '../server/lib/points.js';
-import { calculateTaskSessionPoints, decodeWeeklyLedger, clampTaskPoints, isMondayDate } from '../server/lib/weeklyPoints.js';
+import { calculateTaskSessionPoints, decodeWeeklyLedger, isMondayDate, lastSixWeekStarts } from '../server/lib/weeklyPoints.js';
 
 async function usernameTaken(username, exceptId = null) {
   const { data } = await supabase
@@ -92,7 +92,7 @@ export default async function handler(req, res) {
         if (!trainee) return res.status(404).json({ error: 'Trainee not found.' });
         const [{ data: tasks, error: taskError }, { data: submissions, error: submissionError }, { data: assignments, error: assignmentError }, { data: ledger, error: ledgerError }] = await Promise.all([
           supabase.from('tasks').select('id,title,description,deadline,approval_status,default_points').eq('approval_status', 'approved').order('deadline', { ascending: false }),
-          supabase.from('submissions').select('id,task_id,status,submitted_at,reviewed_at,is_late,grade,is_historical,historical_label,awarded_points,points_awarded,points_is_custom').eq('trainee_id', traineeId).order('submitted_at', { ascending: false }),
+          supabase.from('submissions').select('id,task_id,status,submitted_at,reviewed_at,is_late,is_historical,historical_label,awarded_points,points_awarded,points_is_custom').eq('trainee_id', traineeId).order('submitted_at', { ascending: false }),
           supabase.from('task_assignments').select('task_id').eq('trainee_id', traineeId),
           supabase.from('points_ledger').select('task_id,points').eq('trainee_id', traineeId).eq('source_type', 'task'),
         ]);
@@ -104,7 +104,7 @@ export default async function handler(req, res) {
           trainee,
           tasks: (tasks || []).map((task) => ({ ...task, submission: byTask.get(task.id) || null })),
           assigned_tasks: (tasks || []).filter((task) => (assignments || []).some((assignment) => assignment.task_id === task.id)).map((task) => ({ ...task, submission: byTask.get(task.id) || null, task_points: pointsByTask.get(task.id) ?? null })),
-          completed_count: (submissions || []).filter((submission) => ['approved', 'graded'].includes(submission.status)).length,
+          completed_count: (submissions || []).filter((submission) => submission.status === 'approved').length,
         });
       }
 
@@ -137,7 +137,7 @@ export default async function handler(req, res) {
       };
       (subs || []).forEach((s) => {
         const c = getStats(s.trainee_id);
-        if (s.status === 'approved' || s.status === 'graded') {
+        if (s.status === 'approved') {
           c.approved += 1;
         } else if (s.status === 'rejected') c.rejected += 1;
         else c.submitted += 1;
@@ -148,10 +148,10 @@ export default async function handler(req, res) {
       return res.status(200).json(
         (trainees || []).map((t) => {
           const stats = getStats(t.id);
-          const adjusted = calculateTaskSessionPoints({ traineeId: t.id, submissions: subs || [], tasks: pointTasks || [], sessionScores: sessionScores || [], events: sessionEvents || [], weeklyScores: decodeWeeklyLedger(weeklyScores || []) });
+          const adjusted = calculateTaskSessionPoints({ traineeId: t.id, submissions: subs || [], tasks: pointTasks || [], sessionScores: sessionScores || [], events: sessionEvents || [], weeklyScores: decodeWeeklyLedger(weeklyScores || []), weekStarts: lastSixWeekStarts() });
           stats.task_points = adjusted.task_points;
           stats.session_points = adjusted.session_points;
-          stats.total_points = stats.task_points + stats.event_points + stats.session_points + stats.speaking_topic_points;
+          stats.total_points = stats.task_points + stats.session_points;
           return { ...t, stats };
         })
       );
@@ -188,15 +188,12 @@ export default async function handler(req, res) {
         return res.status(200).json({ saved: rows.length, week_start: weekStart });
       }
 
-      if (action === 'task-grade') {
+      if (action === 'task-review') {
         const traineeId = String(body.traineeId || '');
         const taskId = Number(body.taskId);
         const points = Number(body.pointsAwarded);
         const isLate = Boolean(body.isLate);
-        const gradeInput = String(body.grade || '').trim();
-        const allowedGrades = ['A+', 'A', 'B', 'C', 'D', 'Pass'];
         if (!traineeId || !Number.isInteger(taskId) || !Number.isInteger(points) || points < 0 || points > 5) return res.status(400).json({ error: 'Choose a task and enter whole points from 0 to 5.' });
-        if (gradeInput && !allowedGrades.includes(gradeInput)) return res.status(400).json({ error: 'Choose a valid grade.' });
         const [{ data: trainee }, { data: task }, { data: assignment }] = await Promise.all([
           supabase.from('profiles').select('id,full_name').eq('id', traineeId).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).maybeSingle(),
           supabase.from('tasks').select('id,title,deadline').eq('id', taskId).eq('approval_status', 'approved').maybeSingle(),
@@ -211,7 +208,6 @@ export default async function handler(req, res) {
           trainee_id: traineeId,
           status: 'approved',
           is_late: isLate,
-          grade: gradeInput || null,
           points_awarded: points,
           awarded_points: points,
           points_is_custom: true,
@@ -225,8 +221,8 @@ export default async function handler(req, res) {
           : await supabase.from('submissions').insert(values).select('id').single();
         if (saveError) throw saveError;
         await recomputeTaskPoints(taskId, traineeId);
-        await logActivity({ actorId: admin.id, actorName: admin.full_name, action: 'submission_approved', detail: `Approved and graded "${task.title}" for ${trainee.full_name}: ${gradeInput || 'no grade'}, ${points} points${isLate ? ', late' : ''}` });
-        return res.status(200).json({ ok: true, status: 'approved', is_late: isLate, grade: gradeInput || null, points_awarded: points, reviewed_at: reviewedAt });
+        await logActivity({ actorId: admin.id, actorName: admin.full_name, action: 'submission_approved', detail: `Approved "${task.title}" for ${trainee.full_name}: ${points} points${isLate ? ', late' : ''}` });
+        return res.status(200).json({ ok: true, status: 'approved', is_late: isLate, points_awarded: points, reviewed_at: reviewedAt });
       }
 
       if (action === 'past-tasks') {
@@ -457,7 +453,7 @@ export default async function handler(req, res) {
         return res.status(404).json({ error: 'Trainee not found.' });
       }
       // Remove the login account and the leaderboard entry, but keep the
-      // historical submissions, grades, attendance and points for reports.
+      // historical submissions, attendance and points for reports.
       await supabase.auth.admin.deleteUser(id).catch(() => {});
       await supabase.from('credentials').delete().eq('profile_id', id);
       const freed = `deleted_${String(id).slice(0, 8)}`;

@@ -3,7 +3,7 @@
 A production-ready progressive web app for an 8-week online internship (~50 trainees per batch).
 
 Every week the **Admin Officer** posts one practical task (a PDF form). **Trainees** submit their
-work, the Admin Officer reviews, grades and approves or rejects it. The app also handles automatic
+work, the Admin Officer reviews and approves or rejects it. The app also handles automatic
 email reminders, events with attendance, a points leaderboard and progress reports.
 
 - English-only, mobile-first, installable PWA with automatic dark mode
@@ -45,7 +45,7 @@ email reminders, events with attendance, a points leaderboard and progress repor
   **encrypted (AES-256-GCM)** in the separate `credentials` table and is only readable by the
   Admin Officer route. Passwords are never emailed.
 - **Delete trainee** removes the login account, the leaderboard entry and the trainee's own views,
-  while historical submissions, grades, attendance and points stay in the Admin Officer's reports
+  while historical submissions, attendance and points stay in the Admin Officer's reports
   and exports. There is no deactivate feature.
 
 ---
@@ -60,7 +60,7 @@ email reminders, events with attendance, a points leaderboard and progress repor
 | `tasks`             | Weekly task (title, description, deadline)                             |
 | `task_files`        | PDF form + extra files (private Supabase Storage)                      |
 | `task_assignments`  | Which trainee sees which task                                          |
-| `submissions`       | One row per submission (unlimited per task), note, `is_late`, status, grade, feedback |
+| `submissions`       | One row per submission (unlimited per task), note, `is_late`, status and feedback |
 | `submission_files`  | Uploaded files (Supabase Storage or Google Drive)                      |
 | `events`            | Learning Session / Speaking Topic / Professional Visit / Announcement |
 | `attendance`        | Present / Absent per trainee per event                                 |
@@ -73,18 +73,9 @@ Row Level Security is enabled on every table. Policies only allow a signed-in tr
 **their own** rows; everything else is denied. All traffic goes through the API routes, which check
 the caller's role on every request, so no route can leak another trainee's data.
 
-### Points
+### Six-week scoring
 
-| Rule                                              | Points |
-| ------------------------------------------------- | ------ |
-| Grade A / B / C (approved submission)             | 3 / 2 / 1 |
-| Submitted before the deadline                     | +1     |
-| Submitted at least 2 days before the deadline     | +2 (instead of +1) |
-| Submitted after the deadline (Late)               | −1     |
-| Present at a Session, Talk or Visit               | +1 each |
-
-Only the **best approved submission per task** counts. The leaderboard ranks trainees by total
-points and shows names, rank and points only.
+The Admin Officer records one Task score (0–10) and one Session score (0–5) per trainee, per week, in `/admin/scoring`. The six-week maximum is Tasks /60, Sessions /30 and Total /90. Weekly manual scores replace task and session-attendance points for the same week. The leaderboard ranks by six-week Total /90.
 
 ---
 
@@ -160,7 +151,7 @@ same email can never be sent twice. Every email ends with:
 2. Reminder — 1 day before the deadline (~9:00 AM Asia/Karachi)
 3. Reminder — on the deadline day
 4. Overdue — **once**, the day after the deadline
-5. Decision (approve with grade + feedback, or reject with feedback)
+5. Decision (approve or reject with feedback)
 6. Deadline changed
 7. Events and announcements
 
@@ -229,7 +220,7 @@ While Drive is not connected, videos and large files fall back to Supabase Stora
 **Settings → Storage** shows the Supabase Storage and database usage and lets the Admin Officer
 delete old files by task or by trainee. Files stay in storage until they are deleted there.
 
-**Settings → Export** produces an Excel workbook (trainees, tasks, submissions, grades, attendance,
+**Settings → Export** produces an Excel workbook (trainees, tasks, submissions, attendance,
 points, summary, leaderboard), a ZIP of every file in Supabase Storage, and — when Google Drive is
 connected — the same export as a Google Sheet. Exports are manual; nothing is backed up
 automatically.

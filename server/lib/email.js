@@ -89,6 +89,7 @@ function withoutVercelAnchors(html = '') {
 }
 
 function wrap(subject, content) {
+  if (content && typeof content === 'object' && content.fullHtml) return content.fullHtml;
   const structured = content && typeof content === 'object' && !Array.isArray(content);
   const template = structured ? content : {
     lead: subject,
@@ -255,11 +256,12 @@ export async function notifyAdmin({ subject, html, dedupeKey, category = 'admin'
 // ---------------------------------------------------------------- templates
 
 function withPublicLogo(html) {
-  return String(html || '').replace(/<img\b[^>]*>/gi, (image) =>
-    /alt=(['"])First Noble Step\1/i.test(image)
+  return String(html || '').replace(/<img\b[^>]*>/gi, (image) => {
+    if (/src=(['"])https:\/\/fns-training\.vercel\.app\/email-logo\.png\1/i.test(image)) return image;
+    return /alt=(['"])First Noble Step\1/i.test(image)
       ? `<img src="${escapeHtml(emailLogoUrl())}" alt="First Noble Step" height="52" style="display:block;height:52px;width:auto;border:0" />`
-      : image
-  );
+      : image;
+  });
 }
 
 function emailLine(label, value) {
@@ -268,6 +270,62 @@ function emailLine(label, value) {
 }
 
 export function taskEmailHtml({ traineeName, task, kind, appUrl }) {
+  if (kind === 'new') {
+    const taskNo = task.id == null || task.id === '' ? '' : `<br />\n              <strong>Task No:</strong> ${escapeHtml(task.id)}`;
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
+  <title>New Task Assigned</title>
+</head>
+<body style="margin:0; padding:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height:1.5; color:#1F2937;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; border-collapse:collapse;">
+    <tr>
+      <td align="left" style="padding:24px 20px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; max-width:560px; border-collapse:collapse;">
+          <tr>
+            <td style="padding:0 0 22px 0;">
+              <img src="https://fns-training.vercel.app/email-logo.png" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 0 14px 0; font-size:15px;">Hello ${escapeHtml(traineeName)},</td>
+          </tr>
+          <tr>
+            <td style="padding:0 0 18px 0; font-size:15px;">A new task has been assigned to you!</td>
+          </tr>
+          <tr>
+            <td style="padding:0 0 18px 0; font-size:15px;">
+              <strong>Task Details:</strong>
+              <div style="margin-top:8px; border:1px solid #A8CBB5; background-color:#F2F9F4; border-radius:12px; padding:14px 16px; font-size:15px; line-height:1.6; color:#1F2937; white-space:pre-line; word-break:break-word;">${escapeHtml(task.description)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0; font-size:15px; line-height:1.7;">
+              <strong>Task:</strong> ${escapeHtml(task.title)}${taskNo}<br />
+              <strong>Deadline:</strong> ${escapeHtml(formatPktDate(task.deadline))}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px 0 0 0;">
+              <div style="border-top:1px solid #D1D5DB; padding-top:16px; font-size:12px; color:#6B7280; line-height:1.6;">
+                <strong style="color:#4B5563;">First Noble Step Private Limited</strong><br />
+                129 CCA-3, Block-X, DHA Phase 7, Lahore, Pakistan<br />
+                <a href="mailto:support@firstnoblestep.com" style="color:#146C38; text-decoration:none;">support@firstnoblestep.com</a> &middot; <a href="https://firstnoblestep.com" target="_blank" rel="noopener noreferrer" style="color:#146C38; text-decoration:none;">firstnoblestep.com</a>
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+    return { fullHtml: html };
+  }
   const title = escapeHtml(task.title);
   const deadline = escapeHtml(formatPktDate(task.deadline));
   const description = task.description ? emailLine('Details', escapeHtml(task.description).replace(/\\n/g, '<br />')) : '';

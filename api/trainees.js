@@ -68,7 +68,7 @@ export default async function handler(req, res) {
         ]);
         if (traineeError || savedError) throw traineeError || savedError;
         const byTrainee = new Map(decodeWeeklyLedger(saved || []).map((row) => [row.trainee_id, row]));
-        return res.status(200).json({ week_start: weekStart, entries: (trainees || []).map((trainee) => ({ ...trainee, task_points: byTrainee.get(trainee.id)?.task_points ?? 0, session_points: byTrainee.get(trainee.id)?.session_points ?? 0 })) });
+        return res.status(200).json({ week_start: weekStart, entries: (trainees || []).map((trainee) => ({ trainee_id: trainee.id, full_name: trainee.full_name, username: trainee.username, task_points: byTrainee.get(trainee.id)?.task_points ?? 0, session_points: byTrainee.get(trainee.id)?.session_points ?? 0 })) });
       }
       if (action === 'password') {
         const id = req.query.id;

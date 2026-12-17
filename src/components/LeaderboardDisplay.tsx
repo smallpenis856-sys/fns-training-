@@ -1,4 +1,4 @@
-import { Crown, Gift, Trophy } from 'lucide-react';
+import { Crown, Trophy } from 'lucide-react';
 import type { LeaderboardRow } from '../lib/types';
 
 function initials(name: string) {
@@ -18,9 +18,6 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
     ...activeRows.slice(3).map((row, index) => ({ row, rank: index + 4 })),
     ...inactiveRows.map((row) => ({ row, rank: null as number | null })),
   ];
-  const currentRank = activeRows.findIndex((row) => row.is_me) + 1;
-  const currentRow = rows.find((row) => row.is_me);
-  const isCurrentWinner = currentRank === 1 && (currentRow?.points ?? 0) > 0;
   const maxPoints = Math.max(1, ...activeRows.map((row) => Math.max(0, row.points)));
 
   return (
@@ -35,14 +32,6 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Active team standings · ranked by points</p>
           </div>
         </header>
-
-        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs font-medium text-amber-950 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
-          <Gift className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
-          <p>{isCurrentWinner
-            ? <>Congratulations, <strong>{currentRow?.full_name?.split(/\s+/)[0]}</strong>! You’re leading the active leaderboard. Keep it up—the First Noble Step gift is waiting for our top performer.</>
-            : <><span className="font-bold">Top Performer Reward:</span> The active trainee in first place will receive a special gift from First Noble Step.</>}
-          </p>
-        </div>
 
         {activeRows.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-10 text-center dark:border-white/10 dark:bg-white/[0.03]">

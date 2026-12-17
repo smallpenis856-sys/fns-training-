@@ -23,7 +23,7 @@ export function reminderHour() {
 }
 
 export function appUrl() {
-  return process.env.APP_URL || process.env.VITE_APP_URL || '';
+  return process.env.APP_URL || process.env.VITE_APP_URL || 'https://www.fnstraining.online';
 }
 
 function reminderPlan(deadlineIso) {

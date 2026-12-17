@@ -1,7 +1,7 @@
 import supabase from '../../api/db-client.js';
 import { sendEmail, taskEmailHtml, eventEmailHtml } from './email.js';
 
-const appUrl = () => process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app';
+const appUrl = () => process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://www.fnstraining.online';
 
 export async function approvalWorkflowEnabled() {
   const { data, error } = await supabase.from('portal_settings').select('value').eq('key', 'require_admin_officer_approval').maybeSingle();

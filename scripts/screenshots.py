@@ -2,7 +2,7 @@ import asyncio
 import os
 from playwright.async_api import async_playwright
 
-BASE = "https://q45s5c.vercel.app"
+BASE = "https://www.fnstraining.online"
 OUT = "/tmp/shots"
 os.makedirs(OUT, exist_ok=True)
 

@@ -14,7 +14,7 @@ import { skipPastReminders } from '../server/lib/reminders.js';
 import { recomputeTaskPoints } from '../server/lib/points.js';
 import { approvalFields, resetApprovalFields, sendPublishedContentEmails } from '../server/lib/approval.js';
 
-const appUrl = () => process.env.APP_URL || process.env.VITE_APP_URL || '';
+const appUrl = () => process.env.APP_URL || process.env.VITE_APP_URL || 'https://www.fnstraining.online';
 
 async function activeTrainees() {
   const { data } = await supabase

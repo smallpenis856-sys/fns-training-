@@ -12,7 +12,7 @@ import { recomputeTaskPoints } from '../server/lib/points.js';
 import { decisionEmailHtml, notifyAdmin } from '../server/lib/email.js';
 import { isDriveReady } from '../server/lib/drive.js';
 
-const appUrl = () => process.env.APP_URL || process.env.VITE_APP_URL || '';
+const appUrl = () => process.env.APP_URL || process.env.VITE_APP_URL || 'https://www.fnstraining.online';
 
 async function hydrateForAdmin(submissions) {
   if (!submissions || submissions.length === 0) return [];

@@ -22,7 +22,7 @@ select cron.schedule(
   '5 * * * *',
   $$
   select net.http_post(
-    url := 'https://YOUR-APP.vercel.app/api/admin?action=email-sweep',
+    url := 'https://www.fnstraining.online/api/admin?action=email-sweep',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'x-cron-secret', 'YOUR_CRON_SECRET'

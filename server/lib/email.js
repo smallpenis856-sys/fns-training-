@@ -8,7 +8,7 @@ import { getSettings } from './settings.js';
 import { formatPktDate } from './util.js';
 
 function emailLogoUrl() {
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app').replace(/\/$/, '');
+  const baseUrl = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://www.fnstraining.online').replace(/\/$/, '');
   return `${baseUrl}/email-logo.png`;
 }
 
@@ -275,7 +275,6 @@ export async function notifyAdmin({ subject, html, dedupeKey, category = 'admin'
 
 function withPublicLogo(html) {
   return String(html || '').replace(/<img\b[^>]*>/gi, (image) => {
-    if (/src=(['"])https:\/\/fns-training\.vercel\.app\/email-logo\.png\1/i.test(image)) return image;
     return /alt=(['"])First Noble Step\1/i.test(image)
       ? `<img src="${escapeHtml(emailLogoUrl())}" alt="First Noble Step" height="52" style="display:block;height:52px;width:auto;border:0" />`
       : image;
@@ -305,7 +304,7 @@ export function taskEmailHtml({ traineeName, task, kind, appUrl }) {
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; max-width:560px; border-collapse:collapse;">
           <tr>
             <td style="padding:0 0 22px 0;">
-              <img src="https://fns-training.vercel.app/email-logo.png" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
+              <img src="${escapeHtml(emailLogoUrl())}" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
             </td>
           </tr>
           <tr>
@@ -390,7 +389,7 @@ function formatPktTime(iso) {
   }).format(new Date(iso));
 }
 
-export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app' }) {
+export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://www.fnstraining.online' }) {
   const title = escapeHtml(event.title);
   const isAnnouncement = event.type === 'announcement';
   const isSpeech = event.type === 'public_speaking_talk';
@@ -451,7 +450,7 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; max-width:560px; border-collapse:collapse;">
           <tr>
             <td style="padding:0 0 22px 0;">
-              <img src="https://fns-training.vercel.app/email-logo.png" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
+              <img src="${escapeHtml(emailLogoUrl())}" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
             </td>
           </tr>
           <tr>
@@ -511,7 +510,7 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; max-width:560px; border-collapse:collapse;">
           <tr>
             <td style="padding:0 0 22px 0;">
-              <img src="https://fns-training.vercel.app/email-logo.png" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
+              <img src="${escapeHtml(emailLogoUrl())}" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
             </td>
           </tr>
           <tr>
@@ -599,7 +598,7 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; max-width:560px; border-collapse:collapse;">
           <tr>
             <td style="padding:0 0 22px 0;">
-              <img src="https://fns-training.vercel.app/email-logo.png" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
+              <img src="${escapeHtml(emailLogoUrl())}" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
             </td>
           </tr>
           <tr>
@@ -674,7 +673,7 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; max-width:560px; border-collapse:collapse;">
           <tr>
             <td style="padding:0 0 22px 0;">
-              <img src="https://fns-training.vercel.app/email-logo.png" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
+              <img src="${escapeHtml(emailLogoUrl())}" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
             </td>
           </tr>
           <tr>
@@ -715,7 +714,7 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
   const rows = isAnnouncement
     ? `${emailLine('Announcement', title)}${emailLine('Date', date)}${emailLine('Time', time)}${details}`
       : `${emailLine(itemLabel, title)}${emailLine('Date', date)}${emailLine('Time', time)}${emailLine(isEvent ? 'Location' : 'Meeting Link', locationValue)}${details}`;
-  const baseUrl = String(appUrl || process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app').replace(/\/$/, '');
+  const baseUrl = String(appUrl || process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://www.fnstraining.online').replace(/\/$/, '');
   const pagePath = isAnnouncement ? '/trainee' : isSpeech ? '/trainee/speeches' : isEvent ? '/trainee/events' : '/trainee/sessions';
   const filter = new Date(event.starts_at).getTime() >= Date.now() ? 'upcoming' : 'past';
   const portalUrl = isAnnouncement || isSpeech

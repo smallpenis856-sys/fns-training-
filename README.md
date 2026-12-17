@@ -110,7 +110,7 @@ vercel deploy --prod
 ```
 
 Set every variable from `.env.example` in the Vercel project settings. `APP_URL` must be the public
-URL (it is used in email links and the Google Drive OAuth redirect).
+URL (it is used in email links and as the Google Drive OAuth callback base).
 
 ---
 
@@ -191,7 +191,7 @@ Google account** with OAuth.
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID** → type *Web
    application*.
 5. Add an **Authorized redirect URI**:
-   `https://YOUR-APP.vercel.app/api/drive?action=callback`
+   `https://www.fnstraining.online/api/drive?action=callback`
 6. Copy the **Client ID** and **Client secret**.
 
 ### 7.2 Connect the account

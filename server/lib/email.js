@@ -271,7 +271,6 @@ function emailLine(label, value) {
 
 export function taskEmailHtml({ traineeName, task, kind, appUrl }) {
   if (kind === 'new') {
-    const taskNo = task.id == null || task.id === '' ? '' : `<br />\n              <strong>Task No:</strong> ${escapeHtml(task.id)}`;
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -305,7 +304,7 @@ export function taskEmailHtml({ traineeName, task, kind, appUrl }) {
           </tr>
           <tr>
             <td style="padding:0; font-size:15px; line-height:1.7;">
-              <strong>Task:</strong> ${escapeHtml(task.title)}${taskNo}<br />
+              <strong>Task:</strong> ${escapeHtml(task.title)}<br />
               <strong>Deadline:</strong> ${escapeHtml(formatPktDate(task.deadline))}
             </td>
           </tr>
@@ -407,12 +406,11 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
     ? announcementTime ? formatPktTime(`2000-01-01T${announcementTime}:00+05:00`) : ''
     : formatPktTime(event.starts_at));
   if (isAnnouncement) {
-    const headingBlock = event.title ? `<tr>
+    const headingBlock = `<tr>
             <td style="padding:0 0 18px 0;">
               <div style="font-size:22px; font-weight:700; color:#146C38; line-height:1.3;">Announcement</div>
-              <div style="margin-top:4px; font-size:16px; font-weight:600; color:#1F2937; line-height:1.4;">${escapeHtml(event.title)}</div>
             </td>
-          </tr>` : '';
+          </tr>`;
     const descriptionBlock = event.message ? `<tr>
             <td style="padding:0; font-size:15px;">
               <strong>Announcement Details:</strong>
@@ -471,8 +469,9 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
           </tr>` : '';
     const duration = !session && event.duration ? `<strong>Duration:</strong> ${escapeHtml(event.duration)}<br />\n              ` : '';
     let meetingUrl = '';
+    const rawMeetingLink = String(session ? event.location || event.meeting_link || '' : event.meeting_link || '').trim();
     try {
-      const parsed = new URL(String(event.meeting_link || ''));
+      const parsed = new URL(rawMeetingLink);
       if (parsed.protocol === 'http:' || parsed.protocol === 'https:') meetingUrl = parsed.href;
     } catch { /* omit invalid or missing meeting links */ }
     const meetingButton = meetingUrl ? `<tr>
@@ -543,6 +542,7 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
             </td>
           </tr>` : '';
     const address = String(rawLocation || '').trim();
+    const locationLine = address && !isUrl ? `<strong>Location:</strong> ${escapeHtml(address)}` : '';
     const mapCandidate = address ? (isUrl ? address : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`) : '';
     let safeMapsUrl = '';
     try {
@@ -584,8 +584,7 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
             <td style="padding:0 0 22px 0; font-size:15px; line-height:1.7;">
               <strong>Event:</strong> ${escapeHtml(event.title)}<br />
               <strong>Date:</strong> ${date}<br />
-              <strong>Time:</strong> ${time}<br />
-              <strong>Location:</strong> ${escapeHtml(address)}
+              <strong>Time:</strong> ${time}${locationLine ? `<br />\n              ${locationLine}` : ''}
             </td>
           </tr>
           ${locationButton}

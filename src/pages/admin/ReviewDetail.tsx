@@ -30,7 +30,6 @@ export default function ReviewDetail() {
   const [error, setError] = useState('');
   const [decision, setDecision] = useState<'approved' | 'rejected'>('approved');
   const [lateSubmission, setLateSubmission] = useState(false);
-  const [pointsAwarded, setPointsAwarded] = useState('0');
   const [feedback, setFeedback] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<PreviewFile | null>(null);
@@ -46,7 +45,6 @@ export default function ReviewDetail() {
       setHistory(data.history);
       setDecision(data.submission.status === 'rejected' ? 'rejected' : 'approved');
       setLateSubmission(Boolean(data.submission.is_late));
-      setPointsAwarded(String(data.submission.points_is_custom ? data.submission.points_awarded ?? 0 : data.submission.task?.default_points ?? 5));
       setFeedback(data.submission.feedback || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load this submission.');
@@ -72,12 +70,12 @@ export default function ReviewDetail() {
         submissionId: submission.id,
         decision,
         isLate: decision === 'approved' ? lateSubmission : submission.is_late,
-        pointsAwarded: decision === 'approved' ? Number(pointsAwarded || 0) : null,
+        pointsAwarded: decision === 'approved' ? (submission.points_is_custom ? submission.points_awarded ?? 0 : submission.task?.default_points ?? 5) : null,
         feedback,
       });
       toast.push(
         decision === 'approved'
-          ? `Approved and awarded ${pointsAwarded} points. The trainee has been emailed.`
+          ? 'Approved. The trainee has been emailed.'
           : 'Rejected. The trainee has been emailed your feedback.',
         'success'
       );
@@ -293,9 +291,8 @@ export default function ReviewDetail() {
           </button>
         </div>
 
-        {decision === 'approved' ? <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        {decision === 'approved' ? <div className="mt-4">
           <label className="flex min-h-12 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-amber-500" checked={lateSubmission} onChange={(event) => setLateSubmission(event.target.checked)} />Late Submission</label>
-          <Field label="Points Assigned"><input type="number" min="0" max="5" step="1" className={inputClass} value={pointsAwarded} onChange={(event) => setPointsAwarded(event.target.value)} /></Field>
         </div> : null}
 
         <div className="mt-4">

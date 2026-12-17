@@ -17,7 +17,7 @@ async function usernameTaken(username, exceptId = null) {
   return data.id !== exceptId;
 }
 
-async function createTrainee({ fullName, realEmail, username, password, rollNumber = '', batch = '', department = '' }) {
+async function createTrainee({ fullName, realEmail, username, password, rollNumber = '', department = '' }) {
   const authEmail = authEmailFor(username);
   const { data: created, error } = await supabase.auth.admin.createUser({
     email: authEmail,
@@ -35,7 +35,6 @@ async function createTrainee({ fullName, realEmail, username, password, rollNumb
     real_email: realEmail,
     full_name: fullName,
     roll_number: rollNumber,
-    batch,
     department,
   });
   if (profileError) {
@@ -46,7 +45,7 @@ async function createTrainee({ fullName, realEmail, username, password, rollNumb
     profile_id: created.user.id,
     encrypted_password: encryptSecret(password),
   });
-  return { id: created.user.id, full_name: fullName, real_email: realEmail, username, roll_number: rollNumber, batch, department };
+  return { id: created.user.id, full_name: fullName, real_email: realEmail, username, roll_number: rollNumber, department };
 }
 
 export default async function handler(req, res) {
@@ -111,7 +110,7 @@ export default async function handler(req, res) {
       const q = String(req.query.q || '').trim();
       let query = supabase
         .from('profiles')
-        .select('id,full_name,username,real_email,roll_number,batch,department,enrollment_status,created_at,is_deleted')
+        .select('id,full_name,username,real_email,roll_number,department,enrollment_status,created_at,is_deleted')
         .eq('role', 'trainee')
         .eq('is_hidden', false);
       if (req.query.include_removed !== 'true') query = query.eq('is_deleted', false);
@@ -313,7 +312,7 @@ export default async function handler(req, res) {
           }
           seen.add(username);
           try {
-            const trainee = await createTrainee({ fullName, realEmail, username, password, rollNumber: String(row.roll_number || '').trim(), batch: String(row.batch || row.section || '').trim(), department: String(row.department || '').trim() });
+            const trainee = await createTrainee({ fullName, realEmail, username, password, rollNumber: String(row.roll_number || '').trim(), department: String(row.department || '').trim() });
             created.push({ ...trainee, password });
           } catch (err) {
             errors.push({ row: label, name: fullName, reason: err.message });
@@ -347,7 +346,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: `Username "${username}" is already taken.` });
       }
 
-      const trainee = await createTrainee({ fullName, realEmail, username, password, rollNumber: String(body.roll_number || '').trim(), batch: String(body.batch || body.section || '').trim(), department: String(body.department || '').trim() });
+      const trainee = await createTrainee({ fullName, realEmail, username, password, rollNumber: String(body.roll_number || '').trim(), department: String(body.department || '').trim() });
       await logActivity({
         actorId: admin.id,
         actorName: admin.full_name,
@@ -369,7 +368,7 @@ export default async function handler(req, res) {
         if (error) throw error;
         return res.status(200).json({ ok: true });
       }
-      const { data: existing } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle();
+      const { data: existing } = await supabase.from('profiles').select('id,role,is_deleted,full_name,real_email,username,roll_number,department').eq('id', id).maybeSingle();
       if (!existing || existing.role !== 'trainee' || existing.is_deleted) {
         return res.status(404).json({ error: 'Trainee not found.' });
       }
@@ -410,7 +409,6 @@ export default async function handler(req, res) {
           full_name: fullName,
           real_email: realEmail,
           roll_number: String(body.roll_number ?? existing.roll_number ?? '').trim(),
-          batch: String(body.batch ?? existing.batch ?? body.section ?? existing.section ?? '').trim(),
           department: String(body.department ?? existing.department ?? '').trim(),
           username,
           auth_email: authEmailFor(username),
@@ -448,7 +446,7 @@ export default async function handler(req, res) {
     if (req.method === 'DELETE') {
       const id = req.body?.id || req.query.id;
       if (!id) return res.status(400).json({ error: 'Missing trainee id.' });
-      const { data: existing } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle();
+      const { data: existing } = await supabase.from('profiles').select('id,role,is_deleted,full_name,real_email,username,roll_number,department').eq('id', id).maybeSingle();
       if (!existing || existing.role !== 'trainee') {
         return res.status(404).json({ error: 'Trainee not found.' });
       }

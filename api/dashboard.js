@@ -160,7 +160,7 @@ async function adminView(settings) {
   return {
     role: 'admin',
     profile: { id: 'admin', full_name: settings.admin_name || 'Admin Officer' },
-    settings: { program_name: settings.program_name, batch_name: settings.batch_name, admin_email: settings.admin_email, admin_whatsapp: settings.admin_whatsapp },
+    settings: { program_name: settings.program_name, admin_email: settings.admin_email, admin_whatsapp: settings.admin_whatsapp },
     serverNow: now.toISOString(),
     counts: { trainees: traineeCount || 0, active_tasks: activeTaskCount || 0, pending_reviews: pendingCount || 0, overdue: overdueCount },
     today: {

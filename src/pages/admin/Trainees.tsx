@@ -61,7 +61,6 @@ function TraineeForm({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [rollNumber, setRollNumber] = useState('');
-  const [batch, setBatch] = useState('');
   const [department, setDepartment] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -74,7 +73,6 @@ function TraineeForm({
     setFullName(trainee?.full_name || '');
     setEmail(trainee?.real_email || '');
     setRollNumber(trainee?.roll_number || '');
-    setBatch(trainee?.batch || '');
     setDepartment(trainee?.department || '');
     setUsername(trainee?.username || '');
     setPassword(trainee ? '' : randomPassword());
@@ -105,7 +103,6 @@ function TraineeForm({
           full_name: fullName,
           real_email: email,
           roll_number: rollNumber,
-          batch,
           department,
           username,
           password: password.trim() || undefined,
@@ -116,7 +113,6 @@ function TraineeForm({
           full_name: fullName,
           real_email: email,
           roll_number: rollNumber,
-          batch,
           department,
           username,
           password,
@@ -173,9 +169,6 @@ function TraineeForm({
         </Field>
         <Field label="Roll Number">
           <input className={inputClass} value={rollNumber} onChange={(event) => setRollNumber(event.target.value)} placeholder="e.g. FNS-024" />
-        </Field>
-        <Field label="Batch / Section">
-          <input className={inputClass} value={batch} onChange={(event) => setBatch(event.target.value)} placeholder="e.g. Batch 2026 · Section A" />
         </Field>
         <Field label="Department">
           <input className={inputClass} value={department} onChange={(event) => setDepartment(event.target.value)} placeholder="e.g. Computer Science" />
@@ -400,7 +393,6 @@ function BulkModal({
           username: row.username || row.user || '',
           password: row.password || '',
           roll_number: row.roll_number || row['roll number'] || row.roll_no || row['roll no'] || row['registration number'] || '',
-          batch: row.batch || row.section || row['batch / section'] || row.batch_section || '',
           department: row.department || '',
         }))
         .filter((row) => row.name || row.username || row.email);
@@ -416,7 +408,7 @@ function BulkModal({
   };
 
   const downloadTemplate = () => {
-    const csv = 'name,email,username,password,roll_number,batch,department\nAli Khan,ali@example.com,ali,,FNS-024,Batch 2026,Computer Science\n';
+    const csv = 'name,email,username,password,roll_number,department\nAli Khan,ali@example.com,ali,,FNS-024,Computer Science\n';
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
@@ -428,7 +420,7 @@ function BulkModal({
   const submit = async () => {
     setBusy(true);
     try {
-      const res = await apiSend<BulkResult>('/api/trainees?action=bulk', 'POST', { rows });
+      const res = await apiSend<BulkResult>('/api/trainees?action=bulk', 'POST', { rows: rows.map(({ name, email, username, password, roll_number, department }) => ({ name, email, username, password, roll_number, department })) });
       setResult(res);
       if (res.created.length > 0) {
         toast.push(`${res.created.length} trainee account(s) created.`, 'success');
@@ -479,10 +471,10 @@ function BulkModal({
             Upload an Excel or CSV file with these columns:
           </p>
           <p className="mt-1 font-mono text-xs text-slate-600 dark:text-slate-300">
-            name, email, username, password, roll_number, batch, department
+            name, email, username, password, roll_number, department
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Roll number and batch/section are imported too. Passwords may be blank (they will be generated); invalid rows are skipped.
+            Roll number and department are imported too. Passwords may be blank (they will be generated); invalid rows are skipped.
           </p>
           <Button className="mt-3" variant="secondary" size="sm" icon={<FileSpreadsheet className="h-4 w-4" />} onClick={downloadTemplate}>
             Download CSV template
@@ -519,7 +511,6 @@ function BulkModal({
                   <th className="px-3 py-2">Username</th>
                   <th className="px-3 py-2">Password</th>
                   <th className="px-3 py-2">Roll number</th>
-                  <th className="px-3 py-2">Batch / section</th>
                   <th className="px-3 py-2">Department</th>
                 </tr>
               </thead>
@@ -531,7 +522,6 @@ function BulkModal({
                     <td className="px-3 py-2">{row.username || '—'}</td>
                     <td className="px-3 py-2">{row.password || '(generated)'}</td>
                     <td className="px-3 py-2">{row.roll_number || '—'}</td>
-                    <td className="px-3 py-2">{row.batch || '—'}</td>
                     <td className="px-3 py-2">{row.department || '—'}</td>
                   </tr>
                 ))}
@@ -629,7 +619,7 @@ export default function Trainees() {
         trainee.username.toLowerCase().includes(q) ||
         trainee.real_email.toLowerCase().includes(q) ||
         (trainee.roll_number || '').toLowerCase().includes(q) ||
-        (trainee.batch || '').toLowerCase().includes(q);
+        (trainee.roll_number || '').toLowerCase().includes(q);
       const activity = trainee.stats.approved + trainee.stats.submitted + trainee.stats.rejected;
       const matchesActivity =
         activityFilter === 'all' ||
@@ -796,14 +786,13 @@ export default function Trainees() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] text-left text-sm">
+              <table className="w-full min-w-[860px] text-left text-sm">
                 <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
                   <tr>
                     <th className="px-4 py-3">Trainee</th>
                     <th className="px-4 py-3">Email</th>
                     <th className="px-4 py-3">Roll number</th>
-                    <th className="px-4 py-3">Batch / section</th>
-                    <th className="px-4 py-3">Progress</th>
+                      <th className="px-4 py-3">Progress</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Joined</th>
                     <th className="px-4 py-3 text-right">Actions</th>
@@ -827,7 +816,6 @@ export default function Trainees() {
                       </td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{trainee.real_email || '—'}</td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{trainee.roll_number || '—'}</td>
-                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{trainee.batch || '—'}</td>
                       <td className="px-4 py-3">
                         <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">Completed tasks: {trainee.stats.approved}</span>
                         <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-200">Tasks {trainee.stats.task_points}/60 · Sessions {trainee.stats.session_points}/30 · Total {trainee.stats.total_points}/90</p>

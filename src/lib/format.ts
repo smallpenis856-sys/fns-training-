@@ -177,7 +177,7 @@ export function activityLabel(action: string): string {
     settings_updated: 'Settings updated',
     storage_cleanup: 'Storage cleanup',
     drive_export: 'Drive export',
-    reset: 'Batch reset',
+    reset: 'Data reset',
   };
   return map[action] || action;
 }

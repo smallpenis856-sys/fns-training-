@@ -66,7 +66,7 @@ export default function Overview() {
     <div className="space-y-6">
       <PageHeader
         title="Overview"
-        subtitle={`${data.settings.program_name} · ${data.settings.batch_name}`}
+        subtitle={data.settings.program_name}
         action={
           <Button variant="secondary" size="sm" icon={<RefreshCw className="h-4 w-4" />} onClick={() => void load()}>
             Refresh

@@ -29,7 +29,6 @@ import {
 interface SettingsResponse {
   settings: {
     program_name: string;
-    batch_name: string;
     admin_email: string;
     admin_whatsapp: string;
     admin_name: string;
@@ -122,7 +121,6 @@ export default function Settings() {
   const [adminEmail, setAdminEmail] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [programName, setProgramName] = useState('');
-  const [batchName, setBatchName] = useState('');
 
   const [zipProgress, setZipProgress] = useState<number | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
@@ -151,7 +149,6 @@ export default function Settings() {
       const localDigits = savedWhatsApp.replace(/\D/g, '').replace(/^92/, '').replace(/^0/, '');
       setWhatsapp(localDigits);
       setProgramName(settingsRes.settings.program_name || '');
-      setBatchName(settingsRes.settings.batch_name || '');
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not load settings.', 'error');
     } finally {
@@ -180,7 +177,6 @@ export default function Settings() {
         admin_email: adminEmail,
         admin_whatsapp: whatsapp.replace(/\D/g, '') ? `+92${whatsapp.replace(/\D/g, '')}` : '',
         program_name: programName,
-        batch_name: batchName,
       });
       toast.push('Settings saved.', 'success');
       await load();
@@ -324,7 +320,7 @@ export default function Settings() {
     try {
       await exportAll();
       await apiSend('/api/admin?action=reset', 'POST', { confirm: 'RESET' });
-      toast.push('Batch data reset. Your export was downloaded first.', 'success');
+      toast.push('Training data reset. Your export was downloaded first.', 'success');
       setResetOpen(false);
       await load();
     } catch (err) {
@@ -426,9 +422,6 @@ export default function Settings() {
           </Field>
           <Field label="Program name">
             <input className={inputClass} value={programName} onChange={(event) => setProgramName(event.target.value)} />
-          </Field>
-          <Field label="Batch name">
-            <input className={inputClass} value={batchName} onChange={(event) => setBatchName(event.target.value)} />
           </Field>
           <Button onClick={saveContact} loading={busy}>
             Save settings
@@ -748,7 +741,7 @@ export default function Settings() {
         <Card className="max-w-2xl space-y-3 border-rose-200 p-5 dark:border-rose-900/60">
           <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300">
             <AlertTriangle className="h-5 w-5" />
-            <h2 className="text-base font-extrabold">Reset for a new batch</h2>
+            <h2 className="text-base font-extrabold">Reset training data</h2>
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-300">
             This wipes tasks, submissions, attendance, points, events, emails and the
@@ -756,15 +749,15 @@ export default function Settings() {
             Excel first.
           </p>
           <Button variant="danger" onClick={() => setResetOpen(true)}>
-            Reset batch data
+            Reset training data
           </Button>
         </Card>
       ) : null}
 
       <ConfirmDialog
         open={resetOpen}
-        title="Reset batch data?"
-        message="Your full Excel export will download first, then all batch data will be deleted. Supabase Storage files are not deleted."
+        title="Reset training data?"
+        message="Your full Excel export will download first, then all training data will be deleted. Supabase Storage files are not deleted."
         confirmLabel="Export and reset"
         danger
         requireText="RESET"

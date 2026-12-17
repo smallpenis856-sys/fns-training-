@@ -2,7 +2,6 @@ import supabase from '../../api/db-client.js';
 
 const DEFAULTS = {
   program_name: process.env.PROGRAM_NAME || 'E Training Program',
-  batch_name: process.env.BATCH_NAME || 'Current Batch',
   admin_email: process.env.ADMIN_OFFICER_EMAIL || '',
   admin_whatsapp: process.env.ADMIN_OFFICER_WHATSAPP || '',
   admin_name: process.env.ADMIN_OFFICER_NAME || 'Admin Officer',
@@ -10,7 +9,7 @@ const DEFAULTS = {
 };
 
 export async function getSettings() {
-  const { data } = await supabase.from('settings').select('key,value');
+  const { data } = await supabase.from('settings').select('key,value').in('key', Object.keys(DEFAULTS));
   const map = { ...DEFAULTS };
   (data || []).forEach((row) => {
     if (row.key && row.value !== null && row.value !== undefined) map[row.key] = row.value;
@@ -38,7 +37,6 @@ export async function setSetting(key, value) {
 export function publicSettings(settings) {
   return {
     program_name: settings.program_name,
-    batch_name: settings.batch_name,
     admin_whatsapp: settings.admin_whatsapp,
     admin_name: settings.admin_name,
   };

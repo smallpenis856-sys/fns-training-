@@ -12,7 +12,7 @@ export async function getActor(req) {
   if (!token) return null;
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data?.user) return null;
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
+  const { data: profile } = await supabase.from('profiles').select('id,role,username,full_name,real_email,roll_number,department,enrollment_status,officer_slot,is_deleted').eq('id', data.user.id).maybeSingle();
   if (!profile || profile.is_deleted) return null;
   return profile;
 }
@@ -37,5 +37,5 @@ export async function requireAdmin(req, res) {
 }
 
 export function publicProfile(p) {
-  return { id: p.id, role: p.role, username: p.username, full_name: p.full_name, real_email: p.real_email || '', roll_number: p.roll_number || '', batch: p.batch || '', department: p.department || '', enrollment_status: p.enrollment_status || 'active', officer_slot: p.officer_slot || null };
+  return { id: p.id, role: p.role, username: p.username, full_name: p.full_name, real_email: p.real_email || '', roll_number: p.roll_number || '', department: p.department || '', enrollment_status: p.enrollment_status || 'active', officer_slot: p.officer_slot || null };
 }

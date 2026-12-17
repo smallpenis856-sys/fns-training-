@@ -44,7 +44,6 @@ export default async function handler(req, res) {
         return res.status(200).json({
           settings: {
             program_name: settings.program_name,
-            batch_name: settings.batch_name,
             admin_email: settings.admin_email,
             admin_whatsapp: settings.admin_whatsapp,
             admin_name: settings.admin_name,
@@ -148,7 +147,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'PUT') {
       const body = req.body || {};
-      const allowed = ['program_name', 'batch_name', 'admin_email', 'admin_whatsapp'];
+      const allowed = ['program_name', 'admin_email', 'admin_whatsapp'];
       for (const key of allowed) {
         if (body[key] !== undefined) await setSetting(key, String(body[key]).trim());
       }
@@ -254,7 +253,7 @@ export default async function handler(req, res) {
         if (String(body.confirm || '') !== 'RESET') {
           return res.status(400).json({ error: 'Please type RESET to confirm.' });
         }
-        // Wipe batch data for a new batch. Supabase Storage files are NOT deleted.
+        // Wipe training data. Supabase Storage files are NOT deleted.
         await supabase.from('submission_files').delete().neq('id', 0);
         await supabase.from('submissions').delete().neq('id', 0);
         await supabase.from('points_ledger').delete().neq('id', 0);
@@ -269,7 +268,7 @@ export default async function handler(req, res) {
           actorId: admin.id,
           actorName: admin.full_name,
           action: 'reset',
-          detail: 'Reset batch data for a new batch (storage files kept)',
+          detail: 'Reset training data (storage files kept)',
         });
         return res.status(200).json({ ok: true });
       }

@@ -18,7 +18,7 @@ export default async function handler(req, res) {
 
     const [{ data: profiles }, { data: tasks }, { data: submissions }, { data: events }] =
       await Promise.all([
-        supabase.from('profiles').select('*').eq('role', 'trainee').eq('is_hidden', false),
+        supabase.from('profiles').select('id,full_name,username,real_email,is_deleted,created_at').eq('role', 'trainee').eq('is_hidden', false),
         supabase.from('tasks').select('*').order('deadline'),
         supabase.from('submissions').select('id,task_id,trainee_id,note,is_late,status,feedback,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom').order('submitted_at', { ascending: false }),
         supabase.from('events').select('*').order('starts_at'),

@@ -7,7 +7,6 @@ export interface Profile {
   full_name: string;
   real_email: string;
   roll_number?: string | null;
-  batch?: string | null;
   department?: string | null;
   enrollment_status?: 'active' | 'left' | 'removed';
   is_hidden?: boolean;
@@ -16,7 +15,6 @@ export interface Profile {
 
 export interface PublicSettings {
   program_name: string;
-  batch_name: string;
   admin_whatsapp: string;
   admin_name: string;
 }
@@ -179,8 +177,7 @@ export interface AdminDashboardData {
   role: 'admin';
   settings: {
     program_name: string;
-    batch_name: string;
-    admin_email: string;
+      admin_email: string;
     admin_whatsapp: string;
   };
   serverNow: string;
@@ -217,7 +214,6 @@ export interface AdminTrainee {
   username: string;
   real_email: string;
   roll_number?: string | null;
-  batch?: string | null;
   department?: string | null;
   enrollment_status?: 'active' | 'left' | 'removed';
   created_at: string;

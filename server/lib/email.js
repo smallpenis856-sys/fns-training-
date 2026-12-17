@@ -460,6 +460,81 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
 </html>`;
     return { fullHtml: html };
   }
+  if (isSpeech || isSession) {
+    const session = isSession;
+    const displayTitle = escapeHtml(event.title);
+    const description = event.message ? `<tr>
+            <td style="padding:0 0 18px 0; font-size:15px;">
+              <strong>${session ? 'Session' : 'Topic'} Details:</strong>
+              <div style="margin-top:8px; border:1px solid #A8CBB5; background-color:#F2F9F4; border-radius:12px; padding:14px 16px; font-size:15px; line-height:1.6; color:#1F2937; white-space:pre-line; word-break:break-word;">${escapeHtml(event.message)}</div>
+            </td>
+          </tr>` : '';
+    const duration = !session && event.duration ? `<strong>Duration:</strong> ${escapeHtml(event.duration)}<br />\n              ` : '';
+    let meetingUrl = '';
+    try {
+      const parsed = new URL(String(event.meeting_link || ''));
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') meetingUrl = parsed.href;
+    } catch { /* omit invalid or missing meeting links */ }
+    const meetingButton = meetingUrl ? `<tr>
+            <td style="padding:0;">
+              <a href="${escapeHtml(meetingUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block; background-color:#146C38; color:#FFFFFF; text-decoration:none; font-size:14px; font-weight:600; padding:12px 26px; border-radius:9999px;">Join Meeting</a>
+            </td>
+          </tr>` : '';
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
+  <title>${session ? 'New Session Scheduled' : 'New Speaking Topic Scheduled'}</title>
+</head>
+<body style="margin:0; padding:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height:1.5; color:#1F2937;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; border-collapse:collapse;">
+    <tr>
+      <td align="left" style="padding:24px 20px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; max-width:560px; border-collapse:collapse;">
+          <tr>
+            <td style="padding:0 0 22px 0;">
+              <img src="https://fns-training.vercel.app/email-logo.png" alt="First Noble Step" height="52" style="display:block; height:52px; width:auto; border:0;" />
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 0 14px 0; font-size:15px;">Hello ${escapeHtml(traineeName)},</td>
+          </tr>
+          <tr>
+            <td style="padding:0 0 18px 0; font-size:15px;">${session ? 'A new session has been scheduled!' : 'A new speaking topic has been scheduled!'}</td>
+          </tr>
+          <tr>
+            <td style="padding:0 0 14px 0; font-size:15px;">
+              <strong>${session ? 'Session' : 'Topic'}:</strong> ${displayTitle}
+            </td>
+          </tr>
+          ${description}
+          <tr>
+            <td style="padding:0 0 22px 0; font-size:15px; line-height:1.7;">
+              ${duration}<strong>Date:</strong> ${date}<br />
+              <strong>Time:</strong> ${time}
+            </td>
+          </tr>
+          ${meetingButton}
+          <tr>
+            <td style="padding:32px 0 0 0;">
+              <div style="border-top:1px solid #D1D5DB; padding-top:16px; font-size:12px; color:#6B7280; line-height:1.6;">
+                <strong style="color:#4B5563;">First Noble Step Private Limited</strong><br />
+                129 CCA-3, Block-X, DHA Phase 7, Lahore, Pakistan<br />
+                <a href="mailto:support@firstnoblestep.com" style="color:#146C38; text-decoration:none;">support@firstnoblestep.com</a> &middot; <a href="https://firstnoblestep.com" target="_blank" rel="noopener noreferrer" style="color:#146C38; text-decoration:none;">firstnoblestep.com</a>
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+    return { fullHtml: html };
+  }
   if (isEvent) {
     const description = event.message ? `<tr>
             <td style="padding:0 0 18px 0; font-size:15px;">

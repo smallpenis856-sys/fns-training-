@@ -2,7 +2,6 @@
 import supabase from './db-client.js';
 import { applyCors, formatPkt, handleOptions, BUCKET_TASKS, pktDateString } from '../server/lib/util.js';
 import { getActor, logActivity, requireAdmin } from '../server/lib/auth.js';
-import { recomputeEventPoints } from '../server/lib/points.js';
 import { createEventImageUploadTarget, getEventImageViewUrl } from '../server/lib/upload.js';
 import { approvalFields, sendPublishedContentEmails } from '../server/lib/approval.js';
 
@@ -75,12 +74,9 @@ export default async function handler(req, res) {
       }
 
       const ids = (events || []).map((e) => e.id);
-      const [{ data: attendance }, { data: rsvps }, { data: eventScores }, { data: sessionScores }, { data: speechScores }] = await Promise.all([
+      const [{ data: attendance }, { data: rsvps }] = await Promise.all([
         ids.length ? supabase.from('attendance').select('*').in('event_id', ids) : Promise.resolve({ data: [] }),
         ids.length ? supabase.from('event_rsvps').select('*').in('event_id', ids) : Promise.resolve({ data: [] }),
-        ids.length ? supabase.from('event_attendance').select('*').in('event_id', ids) : Promise.resolve({ data: [] }),
-        ids.length ? supabase.from('session_attendance').select('*').in('session_id', ids) : Promise.resolve({ data: [] }),
-        ids.length ? supabase.from('speech_scores').select('*').in('speech_id', ids) : Promise.resolve({ data: [] }),
       ]);
       const { data: trainees } = await supabase
         .from('profiles')
@@ -94,9 +90,6 @@ export default async function handler(req, res) {
         events: (events || []).map((e) => ({
           ...e,
           attendance: (attendance || []).filter((a) => a.event_id === e.id),
-          event_attendance: (eventScores || []).filter((a) => a.event_id === e.id),
-          session_attendance: (sessionScores || []).filter((a) => a.session_id === e.id),
-          speech_scores: (speechScores || []).filter((a) => a.speech_id === e.id),
           rsvps: (rsvps || []).filter((rsvp) => rsvp.event_id === e.id && (trainees || []).some((trainee) => trainee.id === rsvp.trainee_id)).map((rsvp) => ({ ...rsvp, full_name: (trainees || []).find((trainee) => trainee.id === rsvp.trainee_id)?.full_name || 'Trainee', roll_number: (trainees || []).find((trainee) => trainee.id === rsvp.trainee_id)?.roll_number || null })),
         })),
         activeTraineeCount: (trainees || []).length,
@@ -128,22 +121,6 @@ export default async function handler(req, res) {
         return res.status(200).json({ url: await getEventImageViewUrl(url) });
       }
 
-      if (req.query.action === 'speech-score') {
-        const speechId = Number(body.speechId);
-        const records = Array.isArray(body.records) ? body.records : [];
-        const { data: speech } = await supabase.from('events').select('id,type').eq('id', speechId).maybeSingle();
-        if (!speech || speech.type !== 'public_speaking_talk') return res.status(404).json({ error: 'Debate not found.' });
-        for (const record of records) {
-          const points = Number(record.points_awarded);
-          if (!Number.isInteger(points) || points < 0 || points > 5) return res.status(400).json({ error: 'Debate scores must be whole points from 0 to 5.' });
-          const traineeId = String(record.trainee_id || '');
-          const { error } = await supabase.from('speech_scores').upsert({ speech_id: speechId, trainee_id: traineeId, points_awarded: points, notes: String(record.notes || '').trim().slice(0, 500) || null, marked_by: admin.id, updated_at: new Date().toISOString() }, { onConflict: 'speech_id,trainee_id' });
-          if (error) throw error;
-          await recomputeEventPoints(speechId, traineeId);
-        }
-        return res.status(200).json({ ok: true });
-      }
-
       if (req.query.action === 'attendance') {
         const eventId = Number(body.eventId);
         const records = Array.isArray(body.records) ? body.records : [];
@@ -164,7 +141,7 @@ export default async function handler(req, res) {
           const attended = record.status === 'present';
           const updatedAt = new Date().toISOString();
           const { error: scoreError } = await supabase.from(table).upsert({
-            [key]: eventId, trainee_id: traineeId, attended, points_awarded: attended ? 5 : 0,
+            [key]: eventId, trainee_id: traineeId, attended,
             marked_by: admin.id, updated_at: updatedAt,
           }, { onConflict: `${key},trainee_id` });
           if (scoreError) throw scoreError;
@@ -173,7 +150,6 @@ export default async function handler(req, res) {
             ? await supabase.from('attendance').update({ status: attended ? 'present' : 'absent', marked_at: updatedAt }).eq('id', legacy.id)
             : await supabase.from('attendance').insert({ event_id: eventId, trainee_id: traineeId, status: attended ? 'present' : 'absent', marked_at: updatedAt });
           if (legacyWrite.error) throw legacyWrite.error;
-          await recomputeEventPoints(eventId, traineeId);
         }
         await logActivity({
           actorId: admin.id,
@@ -294,7 +270,6 @@ export default async function handler(req, res) {
       const { data: existing } = await supabase.from('events').select('*').eq('id', id).maybeSingle();
       if (!existing) return res.status(404).json({ error: 'Event not found.' });
       await supabase.from('attendance').delete().eq('event_id', id);
-      await supabase.from('points_ledger').delete().in('source_type', ['attendance', 'event', 'session', 'speaking_topic']).eq('event_id', id);
       await supabase.from('events').delete().eq('id', id);
       await logActivity({
         actorId: admin.id,

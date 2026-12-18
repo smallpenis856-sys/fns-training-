@@ -33,8 +33,6 @@ interface ProgressDetail {
     status: 'pending' | 'submitted' | 'approved' | 'rejected';
     is_late: boolean;
     last_submitted_at: string | null;
-    points: number;
-    points_reason: string;
   }[];
   attendance: { event_id: number; title: string; type: string; starts_at: string; status: string }[];
 }
@@ -99,12 +97,9 @@ export default function Progress() {
             Late: row.late_count,
             Rejected: row.rejected_count,
             'Events attended': row.attendance_present,
-            'Task points': row.task_points,
-            'Event points': row.event_points,
-            'Session points': row.session_points,
-            'Debate points': row.speaking_topic_points,
-            'Attendance points': row.attendance_points,
-            'Total points': row.total_points,
+            'Tasks /60': row.task_points,
+            'Sessions /30': row.session_points,
+            'Total /90': row.total_points,
             Status: row.is_deleted ? 'Deleted' : 'Active',
           })),
         },
@@ -235,11 +230,9 @@ export default function Progress() {
                 { label: 'Approved', value: detail.summary.approved_tasks },
                 { label: 'Late', value: detail.summary.late_count },
                 { label: 'Events attended', value: detail.summary.attendance_present },
-                { label: 'Tasks points', value: detail.summary.task_points },
-                { label: 'Events points', value: detail.summary.event_points },
-                { label: 'Sessions points', value: detail.summary.session_points },
-                { label: 'Debate points', value: detail.summary.speaking_topic_points },
-                { label: 'Total points', value: detail.summary.total_points },
+                { label: 'Tasks /60', value: detail.summary.task_points },
+                { label: 'Sessions /30', value: detail.summary.session_points },
+                { label: 'Total /90', value: detail.summary.total_points },
               ].map((item) => (
                 <div
                   key={item.label}
@@ -261,7 +254,6 @@ export default function Progress() {
                     <tr>
                       <th className="px-3 py-2">Task</th>
                       <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2">Points</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -278,14 +270,6 @@ export default function Progress() {
                             <StatusChip status={task.status} size="sm" />
                             {task.is_late ? <LateChip size="sm" /> : null}
                           </div>
-                        </td>
-                        <td className="px-3 py-2">
-                          <span className="font-bold">{task.points}</span>
-                          {task.points_reason ? (
-                            <span className="block text-[11px] text-slate-500">
-                              {task.points_reason}
-                            </span>
-                          ) : null}
                         </td>
                       </tr>
                     ))}

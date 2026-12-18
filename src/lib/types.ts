@@ -49,9 +49,6 @@ export interface Submission {
   reviewed_at: string | null;
   is_historical?: boolean;
   historical_label?: string | null;
-  awarded_points?: number;
-  points_awarded?: number;
-  points_is_custom?: boolean;
   files: SubmissionFileMeta[];
 }
 
@@ -62,7 +59,6 @@ export interface Task {
   title: string;
   description: string | null;
   deadline: string;
-  default_points?: number;
   created_at: string;
   files: TaskFile[];
   submissions: Submission[];
@@ -116,9 +112,6 @@ export interface EventItem {
   duration?: string;
   rsvps?: EventRsvpRow[];
   attendance?: AttendanceRow[];
-  event_attendance?: { trainee_id: string; attended: boolean; points_awarded: number }[];
-  session_attendance?: { trainee_id: string; attended: boolean; points_awarded: number }[];
-  speech_scores?: { trainee_id: string; points_awarded: number; notes?: string | null }[];
 }
 
 export interface EventRsvpRow {
@@ -155,10 +148,7 @@ export interface ProgressSummary {
   late_count: number;
   total_points: number;
   task_points: number;
-  event_points: number;
   session_points: number;
-  speaking_topic_points: number;
-  attendance_points: number;
 }
 
 export interface TraineeDashboardData {
@@ -218,7 +208,7 @@ export interface AdminTrainee {
   enrollment_status?: 'active' | 'left' | 'removed';
   created_at: string;
   is_deleted: boolean;
-  stats: { submitted: number; approved: number; rejected: number; total_points: number; task_points: number; event_points: number; session_points: number; speaking_topic_points: number };
+  stats: { submitted: number; approved: number; rejected: number; total_points: number; task_points: number; session_points: number };
 }
 
 export interface HydratedSubmissionFile {
@@ -242,13 +232,11 @@ export interface AdminSubmission {
   note: string | null;
   is_late: boolean;
   status: 'submitted' | 'approved' | 'rejected';
-  points_awarded?: number;
-  points_is_custom?: boolean;
   feedback: string | null;
   submitted_at: string;
   reviewed_at: string | null;
   files: HydratedSubmissionFile[];
-  task: { id: number; title: string; deadline: string; description?: string | null; default_points?: number } | null;
+  task: { id: number; title: string; deadline: string; description?: string | null } | null;
   trainee: { id: string; full_name: string; username: string } | null;
 }
 
@@ -261,7 +249,6 @@ export interface TaskStatusRow {
   overdue: boolean;
   submissions: number;
   last_submitted_at: string | null;
-  points_awarded?: number | null;
   latest_submission_id: number | null;
 }
 
@@ -279,10 +266,7 @@ export interface SummaryRow {
   pending_count: number;
   attendance_present: number;
   task_points: number;
-  event_points: number;
   session_points: number;
-  speaking_topic_points: number;
-  attendance_points: number;
   total_points: number;
 }
 

@@ -70,7 +70,6 @@ export default function ReviewDetail() {
         submissionId: submission.id,
         decision,
         isLate: decision === 'approved' ? lateSubmission : submission.is_late,
-        pointsAwarded: decision === 'approved' ? (submission.points_is_custom ? submission.points_awarded ?? 0 : submission.task?.default_points ?? 5) : null,
         feedback,
       });
       toast.push(

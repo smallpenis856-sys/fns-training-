@@ -18,23 +18,20 @@ async function traineeView(actor, settings) {
     .eq('trainee_id', actor.id);
   const taskIds = (assignments || []).map((a) => a.task_id);
 
-  const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, { data: rsvps }, { data: notificationReads }, { data: eventScores }, { data: sessionScores }, { data: speechScores }, leaderboard, { data: weeklyScores }, { data: files }] =
+  const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, { data: rsvps }, { data: notificationReads }, leaderboard, { data: weeklyScores }, { data: files }] =
     await Promise.all([
       taskIds.length
-        ? supabase.from('tasks').select('id,title,description,deadline,default_points').in('id', taskIds).order('deadline')
+        ? supabase.from('tasks').select('id,title,description,deadline').in('id', taskIds).order('deadline')
         : Promise.resolve({ data: [] }),
       supabase
         .from('submissions')
-        .select('id,task_id,is_late,status,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
+        .select('id,task_id,is_late,status,submitted_at,reviewed_at,is_historical,historical_label')
         .eq('trainee_id', actor.id)
         .order('submitted_at', { ascending: false }),
       supabase.from('events').select('id,type,title,starts_at,message,meeting_link,venue,image_url,location,recipient_ids,announcement_date,announcement_time,is_pinned,approval_status,speaker_name,duration').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('attendance').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('event_rsvps').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('notification_reads').select('notification_id').eq('trainee_id', actor.id),
-      supabase.from('event_attendance').select('event_id,points_awarded').eq('trainee_id', actor.id),
-      supabase.from('session_attendance').select('session_id,points_awarded').eq('trainee_id', actor.id),
-      supabase.from('speech_scores').select('speech_id,points_awarded').eq('trainee_id', actor.id),
       getLeaderboard(),
       supabase.from('points_ledger').select('trainee_id,points,reason').eq('trainee_id', actor.id).like('reason', 'weekly_%_points:%'),
       taskIds.length
@@ -52,14 +49,14 @@ async function traineeView(actor, settings) {
     description: locked && !historicalSubmission ? null : t.description,
     files: locked ? [] : (files || []).filter((f) => f.task_id === t.id),
     submissions: taskSubs
-      .map(({ id, task_id, status, is_late, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom }) => ({
-        id, task_id, status, is_late, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom, files: [],
+      .map(({ id, task_id, status, is_late, submitted_at, reviewed_at, is_historical, historical_label }) => ({
+        id, task_id, status, is_late, submitted_at, reviewed_at, is_historical, historical_label, files: [],
       })),
     };
   });
 
   const approved = mySubs.filter((s) => s.status === 'approved');
-  const adjustedTaskSession = calculateTaskSessionPoints({ traineeId: actor.id, submissions: mySubs, tasks: tasks || [], sessionScores: sessionScores || [], events: events || [], weeklyScores: decodeWeeklyLedger(weeklyScores || []), weekStarts: lastSixWeekStarts() });
+  const adjustedTaskSession = calculateTaskSessionPoints({ traineeId: actor.id, weeklyScores: decodeWeeklyLedger(weeklyScores || []), weekStarts: lastSixWeekStarts() });
   const approvedTaskIds = new Set(approved.map((s) => s.task_id));
   const studentEvents = await Promise.all((events || []).filter((e) => e.approval_status === 'approved' && (!e.recipient_ids || e.recipient_ids.includes(actor.id))).map(async (event) => ({
     ...event,
@@ -72,12 +69,8 @@ async function traineeView(actor, settings) {
     approved_tasks: approvedTaskIds.size,
     late_count: mySubs.filter((s) => s.is_late).length,
     task_points: adjustedTaskSession.task_points,
-    event_points: (eventScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
     session_points: adjustedTaskSession.session_points,
-    speaking_topic_points: (speechScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
     total_points: adjustedTaskSession.task_points + adjustedTaskSession.session_points,
-    attendance_points: (eventScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
-      + (sessionScores || []).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
   };
 
   return {

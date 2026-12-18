@@ -8,7 +8,6 @@ import {
 } from '../server/lib/util.js';
 import { getActor, logActivity, requireAdmin } from '../server/lib/auth.js';
 import { createSubmissionUploadTarget } from '../server/lib/upload.js';
-import { recomputeTaskPoints } from '../server/lib/points.js';
 import { decisionEmailHtml, notifyAdmin } from '../server/lib/email.js';
 import { isDriveReady } from '../server/lib/drive.js';
 
@@ -74,7 +73,7 @@ export default async function handler(req, res) {
       if (action === 'pending') {
         const { data: subs } = await supabase
           .from('submissions')
-          .select('id,task_id,trainee_id,note,is_late,status,points_awarded,awarded_points,points_is_custom,feedback,submitted_at,reviewed_at,reviewed_by,is_historical,historical_label')
+          .select('id,task_id,trainee_id,note,is_late,status,feedback,submitted_at,reviewed_at,reviewed_by,is_historical,historical_label')
           .eq('status', 'submitted')
           .order('submitted_at', { ascending: false });
         return res.status(200).json({ submissions: await hydrateForAdmin(subs || []) });
@@ -83,14 +82,14 @@ export default async function handler(req, res) {
       if (req.query.id) {
         const { data: sub } = await supabase
           .from('submissions')
-          .select('id,task_id,trainee_id,note,is_late,status,points_awarded,awarded_points,points_is_custom,feedback,submitted_at,reviewed_at,reviewed_by,is_historical,historical_label')
+          .select('id,task_id,trainee_id,note,is_late,status,feedback,submitted_at,reviewed_at,reviewed_by,is_historical,historical_label')
           .eq('id', Number(req.query.id))
           .maybeSingle();
         if (!sub) return res.status(404).json({ error: 'Submission not found.' });
         const [hydrated] = await hydrateForAdmin([sub]);
         const { data: siblings } = await supabase
           .from('submissions')
-          .select('id,task_id,trainee_id,note,is_late,status,points_awarded,awarded_points,points_is_custom,feedback,submitted_at,reviewed_at,reviewed_by,is_historical,historical_label')
+          .select('id,task_id,trainee_id,note,is_late,status,feedback,submitted_at,reviewed_at,reviewed_by,is_historical,historical_label')
           .eq('task_id', sub.task_id)
           .eq('trainee_id', sub.trainee_id)
           .order('submitted_at', { ascending: false });
@@ -102,7 +101,7 @@ export default async function handler(req, res) {
       }
 
       const taskId = Number(req.query.taskId);
-      let query = supabase.from('submissions').select('id,task_id,trainee_id,note,is_late,status,points_awarded,awarded_points,points_is_custom,feedback,submitted_at,reviewed_at,reviewed_by,is_historical,historical_label').order('submitted_at', { ascending: false });
+      let query = supabase.from('submissions').select('id,task_id,trainee_id,note,is_late,status,feedback,submitted_at,reviewed_at,reviewed_by,is_historical,historical_label').order('submitted_at', { ascending: false });
       if (taskId) query = query.eq('task_id', taskId);
       const { data: subs } = await query;
       return res.status(200).json({ submissions: await hydrateForAdmin(subs || []) });
@@ -145,40 +144,34 @@ export default async function handler(req, res) {
         const submissionId = Number(body.submissionId);
         const decision = body.decision === 'approved' ? 'approved' : 'rejected';
         const feedback = String(body.feedback || '').trim();
-        const pointsAwarded = decision === 'approved' && body.pointsAwarded !== undefined ? Number(body.pointsAwarded) : null;
         const isLate = decision === 'approved' ? Boolean(body.isLate) : false;
 
-        if (pointsAwarded !== null && (!Number.isInteger(pointsAwarded) || pointsAwarded < 0 || pointsAwarded > 5)) return res.status(400).json({ error: 'Points assigned must be a whole number from 0 to 5.' });
         if (decision === 'rejected' && !feedback) {
           return res.status(400).json({ error: 'Please write feedback so the trainee knows what to improve.' });
         }
 
         const { data: sub } = await supabase
           .from('submissions')
-          .select('id,task_id,trainee_id,status,is_late,points_awarded,awarded_points,points_is_custom,feedback,is_historical,submitted_at,reviewed_at,reviewed_by')
+          .select('id,task_id,trainee_id,status,is_late,feedback,is_historical,submitted_at,reviewed_at,reviewed_by')
           .eq('id', submissionId)
           .maybeSingle();
         if (!sub) return res.status(404).json({ error: 'Submission not found.' });
 
-        const { data: taskForScore } = await supabase.from('tasks').select('default_points').eq('id', sub.task_id).maybeSingle();
-        const awardedPoints = decision === 'approved' ? Math.max(0, Math.min(5, pointsAwarded ?? taskForScore?.default_points ?? 5)) : null;
         const reviewedAt = new Date().toISOString();
         const { data: updated, error } = await supabase
           .from('submissions')
           .update({
             status: decision,
             is_late: decision === 'approved' ? isLate : sub.is_late,
-            ...(decision === 'approved' ? { points_awarded: awardedPoints, awarded_points: awardedPoints, points_is_custom: pointsAwarded !== null } : { points_is_custom: false }),
             feedback,
             reviewed_at: reviewedAt,
             reviewed_by: admin.id,
           })
           .eq('id', submissionId)
-          .select('id,task_id,trainee_id,status,is_late,points_awarded,awarded_points,points_is_custom,feedback,submitted_at,reviewed_at')
+          .select('id,task_id,trainee_id,status,is_late,feedback,submitted_at,reviewed_at')
           .single();
         if (error) throw error;
 
-        await recomputeTaskPoints(sub.task_id, sub.trainee_id);
 
         const { data: task } = await supabase
           .from('tasks')
@@ -311,7 +304,6 @@ export default async function handler(req, res) {
       }
       await supabase.from('submission_files').delete().eq('submission_id', id);
       await supabase.from('submissions').delete().eq('id', id);
-      await recomputeTaskPoints(sub.task_id, sub.trainee_id);
 
       await logActivity({
         actorId: actor.id,

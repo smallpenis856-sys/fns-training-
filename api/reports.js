@@ -20,19 +20,16 @@ export default async function handler(req, res) {
       await Promise.all([
         supabase.from('profiles').select('id,full_name,username,real_email,is_deleted,created_at').eq('role', 'trainee').eq('is_hidden', false),
         supabase.from('tasks').select('*').order('deadline'),
-        supabase.from('submissions').select('id,task_id,trainee_id,note,is_late,status,feedback,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom').order('submitted_at', { ascending: false }),
+        supabase.from('submissions').select('id,task_id,trainee_id,note,is_late,status,feedback,submitted_at,reviewed_at,is_historical,historical_label').order('submitted_at', { ascending: false }),
         supabase.from('events').select('*').order('starts_at'),
       ]);
-    const [{ data: assignments }, { data: attendance }, { data: ledger }, { data: subFiles }, { data: taskFiles }, { data: eventScores }, { data: sessionScores }, { data: speechScores }, { data: weeklyScores }] =
+    const [{ data: assignments }, { data: attendance }, { data: ledger }, { data: subFiles }, { data: taskFiles }, { data: weeklyScores }] =
       await Promise.all([
         supabase.from('task_assignments').select('*'),
         supabase.from('attendance').select('*'),
-        supabase.from('points_ledger').select('*'),
+        type === 'full' ? supabase.from('points_ledger').select('*') : Promise.resolve({ data: [] }),
         supabase.from('submission_files').select('id,submission_id,file_name,size_bytes,provider,storage_path,uploaded_at'),
         supabase.from('task_files').select('*'),
-        supabase.from('event_attendance').select('trainee_id,attended,points_awarded'),
-        supabase.from('session_attendance').select('trainee_id,session_id,attended,points_awarded'),
-        supabase.from('speech_scores').select('trainee_id,points_awarded'),
         supabase.from('points_ledger').select('trainee_id,points,reason').like('reason', 'weekly_%_points:%'),
       ]);
 
@@ -43,7 +40,7 @@ export default async function handler(req, res) {
     const summary = (profiles || []).map((p) => {
       const mine = (submissions || []).filter((s) => s.trainee_id === p.id);
       const approved = mine.filter((s) => s.status === 'approved');
-      const adjustedTaskSession = calculateTaskSessionPoints({ traineeId: p.id, submissions: submissions || [], tasks: tasks || [], sessionScores: sessionScores || [], events: events || [], weeklyScores: decodeWeeklyLedger(weeklyScores || []) });
+      const adjustedTaskSession = calculateTaskSessionPoints({ traineeId: p.id, weeklyScores: decodeWeeklyLedger(weeklyScores || []) });
       const myLedger = (ledger || []).filter((l) => l.trainee_id === p.id);
       const assigned = (assignments || []).filter((a) => a.trainee_id === p.id);
       const present = (attendance || []).filter(
@@ -64,14 +61,8 @@ export default async function handler(req, res) {
         pending_count: mine.filter((s) => s.status === 'submitted').length,
         attendance_present: present.length,
         task_points: adjustedTaskSession.task_points,
-        event_points: (eventScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
         session_points: adjustedTaskSession.session_points,
-        speaking_topic_points: (speechScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
-        attendance_points: (eventScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
-          + (sessionScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
-        total_points: adjustedTaskSession.task_points + adjustedTaskSession.session_points
-          + (eventScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0)
-          + (speechScores || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points_awarded || 0), 0),
+        total_points: adjustedTaskSession.task_points + adjustedTaskSession.session_points,
       };
     });
 
@@ -97,9 +88,6 @@ export default async function handler(req, res) {
           const tSubs = mine.filter((s) => s.task_id === t.id);
           const approvedSub = tSubs.find((s) => s.status === 'approved');
           const latest = tSubs[0] || null;
-          const points = (ledger || []).find(
-            (l) => l.trainee_id === traineeId && l.source_type === 'task' && l.task_id === t.id
-          );
           return {
             task_id: t.id,
             title: t.title,
@@ -114,8 +102,6 @@ export default async function handler(req, res) {
               : 'pending',
             is_late: tSubs.some((s) => s.is_late),
             last_submitted_at: latest?.submitted_at || null,
-            points: points?.points || 0,
-            points_reason: points?.reason || '',
           };
         });
       const attendanceDetail = (attendance || [])
@@ -139,7 +125,6 @@ export default async function handler(req, res) {
         summary: summary.find((s) => s.trainee_id === traineeId),
         tasks: tasksDetail,
         attendance: attendanceDetail,
-        points: (ledger || []).filter((l) => l.trainee_id === traineeId),
         submissions: mine.map((s) => ({
           ...s,
           task_title: taskOf(s.task_id)?.title || '',

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Check, Clock3, Mail, MapPin, Mic2, Pin, Plus, Trash2, Users, Video, XCircle } from 'lucide-react';
+import { CalendarDays, Check, Clock3, Mail, MapPin, Pin, Plus, Trash2, Users, Video, XCircle } from 'lucide-react';
 import { apiGet, apiSend } from '../../lib/api';
 import {
   eventTypeEmoji,
@@ -14,7 +14,6 @@ import type { AttendanceRow, EventItem, EventType } from '../../lib/types';
 import { uploadEventImage } from '../../lib/upload';
 import { FormattedText } from '../../components/FormattedText';
 import { cropImageSquare } from '../../lib/image';
-import { SpeakingScoreModal } from './SpeakingScoreModal';
 import { useToast } from '../../contexts/ToastContext';
 import {
   Button,
@@ -101,7 +100,7 @@ function AttendanceModal({
         status: marks[t.id] || 'absent',
       }));
       await apiSend('/api/events?action=attendance', 'POST', { eventId: event.id, records });
-      toast.push('Attendance saved and points updated.', 'success');
+      toast.push('Attendance saved.', 'success');
       await onSaved();
       onClose();
     } catch (err) {
@@ -115,7 +114,7 @@ function AttendanceModal({
     <Modal
       open
       onClose={onClose}
-      title={`Mark Attendance (5 pts) — ${event.title}`}
+      title={`Mark Attendance — ${event.title}`}
       size="lg"
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
@@ -130,7 +129,7 @@ function AttendanceModal({
               setMarks(next);
             }}
           >
-            {event.type === 'professional_visit' ? 'Mark All "Going" as Attended' : 'Mark All Attended (5 pts)'}
+            {event.type === 'professional_visit' ? 'Mark All "Going" as Attended' : 'Mark All Attended'}
           </Button>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button variant="secondary" onClick={onClose} disabled={busy}>
@@ -144,7 +143,6 @@ function AttendanceModal({
       }
     >
       <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-        {event.type === 'professional_visit' ? 'Going is only an RSVP; mark attendance separately to award 5 points.' : 'Attended awards 5 points; Absent awards 0 points.'}
       </p>
       <input autoFocus className={`${inputClass} mb-3 min-h-12 text-base`} placeholder="Search trainee" value={traineeSearch} onChange={(e) => setTraineeSearch(e.target.value)} />
       <ul className="max-h-[60vh] space-y-2 overflow-y-auto">
@@ -168,7 +166,7 @@ function AttendanceModal({
                       : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                   }`}
                 >
-                  {status === 'present' ? 'Attended (5 pts)' : 'Absent (0 pts)'}
+                  {status === 'present' ? 'Attended' : 'Absent'}
                 </button>
               ))}
             </div>
@@ -190,7 +188,6 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
   const [listFilter, setListFilter] = useState<'all' | 'returned'>('all');
   const [attendanceEvent, setAttendanceEvent] = useState<EventItem | null>(null);
-  const [scoreEvent, setScoreEvent] = useState<EventItem | null>(null);
   const [deleting, setDeleting] = useState<EventItem | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -429,9 +426,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                       </div>
                     ) : null}
                     {event.type !== 'announcement' ? <>
-                      {event.type === 'public_speaking_talk'
-                        ? <p className="mt-2 text-xs font-semibold text-teal-700 dark:text-teal-300">{(event.speech_scores || []).length} trainees scored · {(event.speech_scores || []).reduce((sum, score) => sum + score.points_awarded, 0)} points total</p>
-                        : <p className="mt-2 text-xs font-semibold text-teal-700 dark:text-teal-300">{present} attended · {(event.attendance || []).length} marked</p>}
+                      <p className="mt-2 text-xs font-semibold text-teal-700 dark:text-teal-300">{present} attended · {(event.attendance || []).length} marked</p>
                       {pageType === 'event' ? (() => {
                         const activeIds = new Set(trainees.map((trainee) => trainee.id));
                         const validRsvps = (event.rsvps || []).filter((rsvp) => activeIds.has(rsvp.trainee_id));
@@ -455,11 +450,8 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                     <Button size="sm" variant="secondary" onClick={() => openEdit(event)}>Edit &amp; Resubmit</Button>
                     {['event', 'session'].includes(pageType) && event.type !== 'announcement' ? (
                       <Button size="sm" variant="secondary" icon={<Users className="h-4 w-4" />} onClick={() => setAttendanceEvent(event)}>
-                        Mark Attendance (5 pts)
+                        Mark Attendance
                       </Button>
-                    ) : null}
-                    {pageType === 'speech' && event.type === 'public_speaking_talk' ? (
-                      <Button size="sm" variant="secondary" icon={<Mic2 className="h-4 w-4" />} onClick={() => setScoreEvent(event)}>Score Trainees (0–5 pts)</Button>
                     ) : null}
                     <Button
                       size="sm"
@@ -590,12 +582,11 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         onSaved={load}
       />
 
-      <SpeakingScoreModal event={scoreEvent} trainees={trainees} onClose={() => setScoreEvent(null)} onSaved={load} />
 
       <ConfirmDialog
         open={Boolean(deleting)}
         title={deleting?.type === 'public_speaking_talk' ? 'Delete this debate?' : 'Delete this event?'}
-        message={deleting?.type === 'public_speaking_talk' ? 'The debate and its scores will be removed.' : 'Attendance and the points earned from this event will be removed.'}
+        message={deleting?.type === 'public_speaking_talk' ? 'The debate and its attendance records will be removed.' : 'Attendance records for this event will be removed.'}
         confirmLabel={deleting?.type === 'public_speaking_talk' ? 'Delete debate' : 'Delete event'}
         danger
         busy={busy}

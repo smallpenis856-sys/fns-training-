@@ -58,10 +58,8 @@ function TaskForm({
   const [removedFileIds, setRemovedFileIds] = useState<number[]>([]);
   const [assignTo, setAssignTo] = useState<'all' | 'individual'>('all');
   const [selected, setSelected] = useState<string[]>([]);
-  const [defaultPoints, setDefaultPoints] = useState('5');
   const [markAlreadySubmitted, setMarkAlreadySubmitted] = useState(false);
   const [lateSubmission, setLateSubmission] = useState(false);
-  const [pointsAwarded, setPointsAwarded] = useState('5');
   const [extraTrainees, setExtraTrainees] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -76,10 +74,8 @@ function TaskForm({
     setFiles([]);
     setAssignTo('all');
     setSelected([]);
-    setDefaultPoints(String(task?.default_points ?? 5));
     setMarkAlreadySubmitted(false);
     setLateSubmission(false);
-    setPointsAwarded(String(task?.default_points ?? 5));
     setExtraTrainees([]);
     setErrors({});
   }, [open, task, nextTitle]);
@@ -96,8 +92,6 @@ function TaskForm({
     if (!task && assignTo === 'individual' && selected.length === 0) {
       nextErrors.trainees = 'Please select at least one trainee.';
     }
-    if (!Number.isInteger(Number(defaultPoints)) || Number(defaultPoints) < 0 || Number(defaultPoints) > 5) nextErrors.points = 'Default points must be a whole number from 0 to 5.';
-    if (markAlreadySubmitted && (!Number.isInteger(Number(pointsAwarded)) || Number(pointsAwarded) < 0 || Number(pointsAwarded) > 5)) nextErrors.points = 'Points assigned must be a whole number from 0 to 5.';
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       return;
@@ -125,9 +119,7 @@ function TaskForm({
           traineeIds: selected,
           sendEmailOnPublish: markAlreadySubmitted ? false : sendEmailOnPublish,
           markAlreadySubmitted,
-          defaultPoints: Number(defaultPoints || 0),
           isLate: lateSubmission,
-          pointsAwarded: Number(pointsAwarded || 0),
         });
         toast.push(markAlreadySubmitted ? 'Created and marked as submitted and approved.' : created.approvalRequired ? sendEmailOnPublish ? 'Created with email enabled — submitted for Admin Officer approval.' : 'Created without email — submitted for Admin Officer approval.' : sendEmailOnPublish ? 'Created and published; email sent to active trainees.' : 'Created and published immediately without email.', 'success');
       }
@@ -325,17 +317,11 @@ function TaskForm({
           </div>
         )}
         {!task ? <div className="space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
-          <Field label="Default points for this task" error={errors.points} hint="Used to prefill the points award when marking this task approved.">
-            <input type="number" min="0" max="5" step="1" className={inputClass} value={defaultPoints} onChange={(event) => { setDefaultPoints(event.target.value); if (markAlreadySubmitted) setPointsAwarded(event.target.value); }} />
-          </Field>
           <label className="flex min-h-12 items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-[#146C38] dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#146C38]" checked={markAlreadySubmitted} onChange={(event) => { setMarkAlreadySubmitted(event.target.checked); if (event.target.checked) setPointsAwarded(defaultPoints); }} />
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#146C38]" checked={markAlreadySubmitted} onChange={(event) => setMarkAlreadySubmitted(event.target.checked)} />
             <span>Already Submitted <span className="block text-xs font-normal">Mark as Submitted &amp; Approved immediately (no email or officer approval)</span></span>
           </label>
-          {markAlreadySubmitted ? <div className="grid gap-3 rounded-xl bg-white p-3 dark:bg-slate-900 sm:grid-cols-3">
-            <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-amber-500" checked={lateSubmission} onChange={(event) => setLateSubmission(event.target.checked)} />Late Submission</label>
-            <Field label="Points Assigned" error={errors.points}><input type="number" min="0" max="5" step="1" className={inputClass} value={pointsAwarded} onChange={(event) => setPointsAwarded(event.target.value)} /></Field>
-          </div> : null}
+          {markAlreadySubmitted ? <label className="flex min-h-11 items-center gap-2 rounded-xl bg-white p-3 text-sm font-semibold dark:bg-slate-900"><input type="checkbox" className="h-4 w-4 accent-amber-500" checked={lateSubmission} onChange={(event) => setLateSubmission(event.target.checked)} />Late Submission</label> : null}
         </div> : null}
       </div>
     </Modal>
@@ -559,8 +545,8 @@ export default function Tasks() {
         message={
           <>
             <p>
-              <strong>All data of this task will be deleted</strong> — including every submission
-              and the points earned from it. The leaderboard will be recalculated.
+              <strong>This task and its related submission records will be deleted.</strong>
+              Weekly scoring records remain unchanged.
             </p>
             <p className="mt-2">This cannot be undone.</p>
           </>

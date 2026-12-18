@@ -11,7 +11,6 @@ import {
 import { getActor, logActivity, requireAdmin } from '../server/lib/auth.js';
 import { createTaskUploadTarget } from '../server/lib/upload.js';
 import { skipPastReminders } from '../server/lib/reminders.js';
-import { recomputeTaskPoints } from '../server/lib/points.js';
 import { approvalFields, resetApprovalFields, sendPublishedContentEmails } from '../server/lib/approval.js';
 
 const appUrl = () => process.env.APP_URL || process.env.VITE_APP_URL || 'https://www.fnstraining.online';
@@ -93,10 +92,9 @@ export default async function handler(req, res) {
           : { data: [] };
         const { data: subs } = await supabase
           .from('submissions')
-          .select('id,task_id,trainee_id,status,is_late,submitted_at,reviewed_at,points_awarded,awarded_points,points_is_custom,is_historical,historical_label')
+          .select('id,task_id,trainee_id,status,is_late,submitted_at,reviewed_at,is_historical,historical_label')
           .eq('task_id', taskId)
           .order('submitted_at', { ascending: false });
-        const { data: taskLedger } = await supabase.from('points_ledger').select('trainee_id,points').eq('task_id', taskId).eq('source_type', 'task');
         const now = Date.now();
         const overdue = new Date(task.deadline).getTime() < now;
         const rows = (profiles || [])
@@ -118,7 +116,6 @@ export default async function handler(req, res) {
               overdue: overdue && mine.length === 0,
               submissions: mine.length,
               last_submitted_at: latest?.submitted_at || null,
-              points_awarded: (taskLedger || []).filter((row) => row.trainee_id === p.id).reduce((sum, row) => sum + (row.points || 0), 0) || (mine.length ? 0 : null),
               latest_submission_id: latest?.id || null,
             };
           })
@@ -151,7 +148,7 @@ export default async function handler(req, res) {
       const { data: submissions } = ids.length
         ? await supabase
             .from('submissions')
-            .select('id,task_id,trainee_id,status,is_late,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
+            .select('id,task_id,trainee_id,status,is_late,submitted_at,reviewed_at,is_historical,historical_label')
             .in('task_id', ids)
         : { data: [] };
 
@@ -207,11 +204,7 @@ export default async function handler(req, res) {
       }
 
       const markAlreadySubmitted = Boolean(body.markAlreadySubmitted);
-      const defaultPoints = Number(body.defaultPoints ?? 5);
-      const pointsAwarded = Number(body.pointsAwarded ?? defaultPoints);
       const isLate = Boolean(body.isLate);
-      if (!Number.isInteger(defaultPoints) || defaultPoints < 0 || defaultPoints > 5) return res.status(400).json({ error: 'Default points must be a whole number from 0 to 5.' });
-      if (markAlreadySubmitted && (!Number.isInteger(pointsAwarded) || pointsAwarded < 0 || pointsAwarded > 5)) return res.status(400).json({ error: 'Points assigned must be a whole number from 0 to 5.' });
       if (markAlreadySubmitted && body.assignTo === 'individual' && (!Array.isArray(body.traineeIds) || body.traineeIds.length === 0)) return res.status(400).json({ error: 'Please select at least one trainee.' });
 
       const deadline = deadlineFromDate(deadlineDate);
@@ -221,7 +214,6 @@ export default async function handler(req, res) {
           title,
           description,
           deadline,
-          default_points: defaultPoints,
           send_email_on_publish: markAlreadySubmitted ? false : Boolean(body.sendEmailOnPublish),
           email_sent_at: null,
           ...(markAlreadySubmitted ? { created_by: admin.id, approval_status: 'approved' } : await approvalFields(admin.id)),
@@ -266,26 +258,13 @@ export default async function handler(req, res) {
           trainee_id: traineeId,
           status: 'approved',
           is_late: isLate,
-          points_awarded: pointsAwarded,
-          awarded_points: pointsAwarded,
-          points_is_custom: true,
           is_historical: false,
           submitted_at: reviewedAt,
           reviewed_at: reviewedAt,
           reviewed_by: admin.id,
         }));
-        const { data: insertedSubmissions, error: submissionError } = await supabase.from('submissions').insert(submissionRows).select('id,trainee_id');
+        const { error: submissionError } = await supabase.from('submissions').insert(submissionRows);
         if (submissionError) throw submissionError;
-        const { error: ledgerError } = await supabase.from('points_ledger').insert((insertedSubmissions || []).map((submission) => ({
-          trainee_id: submission.trainee_id,
-          source_type: 'task',
-          task_id: task.id,
-          submission_id: submission.id,
-          points: pointsAwarded,
-          reason: `Admin assigned ${pointsAwarded} task points${isLate ? ' · late submission' : ''}`,
-          updated_at: reviewedAt,
-        })));
-        if (ledgerError) throw ledgerError;
       }
 
       const approvalRequired = task.approval_status === 'pending_approval';
@@ -295,7 +274,7 @@ export default async function handler(req, res) {
         actorId: admin.id,
         actorName: admin.full_name,
         action: 'task_created',
-        detail: `Created task "${title}" for ${traineeIds.length} trainee(s), deadline ${formatPkt(deadline)}${markAlreadySubmitted ? `; immediately approved, ${isLate ? 'late' : 'on time'}, ${pointsAwarded} points each` : ''}`,
+        detail: `Created task "${title}" for ${traineeIds.length} trainee(s), deadline ${formatPkt(deadline)}${markAlreadySubmitted ? `; immediately approved, ${isLate ? 'late' : 'on time'}` : ''}`,
       });
 
       return res.status(201).json({ task, approvalRequired, message: markAlreadySubmitted ? 'Created and marked as submitted and approved.' : approvalRequired ? 'Submitted for Admin Officer approval (0/2 approved).' : 'Created and published immediately.' });
@@ -389,7 +368,6 @@ export default async function handler(req, res) {
         await supabase.from('submission_files').delete().in('submission_id', subIds);
       }
       await supabase.from('submissions').delete().eq('task_id', id);
-      await supabase.from('points_ledger').delete().eq('source_type', 'task').eq('task_id', id);
       await supabase.from('task_assignments').delete().eq('task_id', id);
       await supabase.from('task_files').delete().eq('task_id', id);
       await supabase.from('tasks').delete().eq('id', id);
@@ -398,7 +376,7 @@ export default async function handler(req, res) {
         actorId: admin.id,
         actorName: admin.full_name,
         action: 'task_deleted',
-        detail: `Deleted task "${existing.title}" with ${subIds.length} submission(s) and recalculated points`,
+        detail: `Deleted task "${existing.title}" with ${subIds.length} submission(s)`,
       });
       return res.status(200).json({ ok: true });
     }
@@ -409,6 +387,3 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: err.message || 'Something went wrong.' });
   }
 }
-
-// Recompute helper kept for future bulk operations.
-export { recomputeTaskPoints };

@@ -4,7 +4,6 @@ import supabase from './db-client.js';
 import { applyCors, handleOptions, isValidEmail, isValidUsername, normalizeUsername, randomPassword, authEmailFor } from '../server/lib/util.js';
 import { logActivity, requireAdmin } from '../server/lib/auth.js';
 import { decryptSecret, encryptSecret } from '../server/lib/crypto.js';
-import { recomputeTaskPoints } from '../server/lib/points.js';
 import { calculateTaskSessionPoints, decodeWeeklyLedger, isValidWeekDate, lastSixWeekStarts } from '../server/lib/weeklyPoints.js';
 
 async function usernameTaken(username, exceptId = null) {
@@ -89,20 +88,17 @@ export default async function handler(req, res) {
         const traineeId = String(req.query.traineeId || '');
         const { data: trainee } = await supabase.from('profiles').select('id,full_name').eq('id', traineeId).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).maybeSingle();
         if (!trainee) return res.status(404).json({ error: 'Trainee not found.' });
-        const [{ data: tasks, error: taskError }, { data: submissions, error: submissionError }, { data: assignments, error: assignmentError }, { data: ledger, error: ledgerError }] = await Promise.all([
-          supabase.from('tasks').select('id,title,description,deadline,approval_status,default_points').eq('approval_status', 'approved').order('deadline', { ascending: false }),
-          supabase.from('submissions').select('id,task_id,status,submitted_at,reviewed_at,is_late,is_historical,historical_label,awarded_points,points_awarded,points_is_custom').eq('trainee_id', traineeId).order('submitted_at', { ascending: false }),
+        const [{ data: tasks, error: taskError }, { data: submissions, error: submissionError }, { data: assignments, error: assignmentError }] = await Promise.all([
+          supabase.from('tasks').select('id,title,description,deadline,approval_status').eq('approval_status', 'approved').order('deadline', { ascending: false }),
+          supabase.from('submissions').select('id,task_id,status,submitted_at,reviewed_at,is_late,is_historical,historical_label').eq('trainee_id', traineeId).order('submitted_at', { ascending: false }),
           supabase.from('task_assignments').select('task_id').eq('trainee_id', traineeId),
-          supabase.from('points_ledger').select('task_id,points').eq('trainee_id', traineeId).eq('source_type', 'task'),
         ]);
-        if (taskError || submissionError || assignmentError || ledgerError) throw taskError || submissionError || assignmentError || ledgerError;
+        if (taskError || submissionError || assignmentError) throw taskError || submissionError || assignmentError;
         const byTask = new Map((submissions || []).map((submission) => [submission.task_id, submission]));
-        const pointsByTask = new Map();
-        (ledger || []).forEach((row) => pointsByTask.set(row.task_id, (pointsByTask.get(row.task_id) || 0) + (row.points || 0)));
         return res.status(200).json({
           trainee,
           tasks: (tasks || []).map((task) => ({ ...task, submission: byTask.get(task.id) || null })),
-          assigned_tasks: (tasks || []).filter((task) => (assignments || []).some((assignment) => assignment.task_id === task.id)).map((task) => ({ ...task, submission: byTask.get(task.id) || null, task_points: pointsByTask.get(task.id) ?? null })),
+          assigned_tasks: (tasks || []).filter((task) => (assignments || []).some((assignment) => assignment.task_id === task.id)).map((task) => ({ ...task, submission: byTask.get(task.id) || null })),
           completed_count: (submissions || []).filter((submission) => submission.status === 'approved').length,
         });
       }
@@ -120,18 +116,13 @@ export default async function handler(req, res) {
       if (error) throw error;
 
       const ids = (trainees || []).map((t) => t.id);
-      const [{ data: subs }, { data: eventScores }, { data: sessionScores }, { data: speechScores }, { data: pointTasks }, { data: sessionEvents }, { data: weeklyScores }] = ids.length ? await Promise.all([
-        supabase.from('submissions').select('trainee_id,task_id,status,points_awarded,awarded_points').in('trainee_id', ids),
-        supabase.from('event_attendance').select('trainee_id,points_awarded').in('trainee_id', ids),
-        supabase.from('session_attendance').select('trainee_id,session_id,points_awarded').in('trainee_id', ids),
-        supabase.from('speech_scores').select('trainee_id,points_awarded').in('trainee_id', ids),
-        supabase.from('tasks').select('id,deadline'),
-        supabase.from('events').select('id,starts_at,type').in('type', ['learning_session', 'workshop_other']),
+      const [{ data: subs }, { data: weeklyScores }] = ids.length ? await Promise.all([
+        supabase.from('submissions').select('trainee_id,status').in('trainee_id', ids),
         supabase.from('points_ledger').select('trainee_id,points,reason').in('trainee_id', ids).like('reason', 'weekly_%_points:%'),
-      ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
+      ]) : [{ data: [] }, { data: [] }];
       const counts = new Map();
       const getStats = (id) => {
-        if (!counts.has(id)) counts.set(id, { submitted: 0, approved: 0, rejected: 0, total_points: 0, task_points: 0, event_points: 0, session_points: 0, speaking_topic_points: 0 });
+        if (!counts.has(id)) counts.set(id, { submitted: 0, approved: 0, rejected: 0, total_points: 0, task_points: 0, session_points: 0 });
         return counts.get(id);
       };
       (subs || []).forEach((s) => {
@@ -141,13 +132,10 @@ export default async function handler(req, res) {
         } else if (s.status === 'rejected') c.rejected += 1;
         else c.submitted += 1;
       });
-      (eventScores || []).forEach((row) => { getStats(row.trainee_id).event_points += row.points_awarded || 0; });
-      (sessionScores || []).forEach((row) => { getStats(row.trainee_id).session_points += row.points_awarded || 0; });
-      (speechScores || []).forEach((row) => { getStats(row.trainee_id).speaking_topic_points += row.points_awarded || 0; });
       return res.status(200).json(
         (trainees || []).map((t) => {
           const stats = getStats(t.id);
-          const adjusted = calculateTaskSessionPoints({ traineeId: t.id, submissions: subs || [], tasks: pointTasks || [], sessionScores: sessionScores || [], events: sessionEvents || [], weeklyScores: decodeWeeklyLedger(weeklyScores || []), weekStarts: lastSixWeekStarts() });
+          const adjusted = calculateTaskSessionPoints({ traineeId: t.id, weeklyScores: decodeWeeklyLedger(weeklyScores || []), weekStarts: lastSixWeekStarts() });
           stats.task_points = adjusted.task_points;
           stats.session_points = adjusted.session_points;
           stats.total_points = stats.task_points + stats.session_points;
@@ -190,9 +178,8 @@ export default async function handler(req, res) {
       if (action === 'task-review') {
         const traineeId = String(body.traineeId || '');
         const taskId = Number(body.taskId);
-        const points = Number(body.pointsAwarded);
         const isLate = Boolean(body.isLate);
-        if (!traineeId || !Number.isInteger(taskId) || !Number.isInteger(points) || points < 0 || points > 5) return res.status(400).json({ error: 'Choose a task and enter whole points from 0 to 5.' });
+        if (!traineeId || !Number.isInteger(taskId)) return res.status(400).json({ error: 'Choose a trainee and task.' });
         const [{ data: trainee }, { data: task }, { data: assignment }] = await Promise.all([
           supabase.from('profiles').select('id,full_name').eq('id', traineeId).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).maybeSingle(),
           supabase.from('tasks').select('id,title,deadline').eq('id', taskId).eq('approval_status', 'approved').maybeSingle(),
@@ -207,9 +194,6 @@ export default async function handler(req, res) {
           trainee_id: traineeId,
           status: 'approved',
           is_late: isLate,
-          points_awarded: points,
-          awarded_points: points,
-          points_is_custom: true,
           is_historical: Boolean(previous?.is_historical),
           submitted_at: reviewedAt,
           reviewed_at: reviewedAt,
@@ -219,9 +203,8 @@ export default async function handler(req, res) {
           ? await supabase.from('submissions').update(values).eq('id', previous.id).select('id').single()
           : await supabase.from('submissions').insert(values).select('id').single();
         if (saveError) throw saveError;
-        await recomputeTaskPoints(taskId, traineeId);
-        await logActivity({ actorId: admin.id, actorName: admin.full_name, action: 'submission_approved', detail: `Approved "${task.title}" for ${trainee.full_name}: ${points} points${isLate ? ', late' : ''}` });
-        return res.status(200).json({ ok: true, status: 'approved', is_late: isLate, points_awarded: points, reviewed_at: reviewedAt });
+        await logActivity({ actorId: admin.id, actorName: admin.full_name, action: 'submission_approved', detail: `Approved "${task.title}" for ${trainee.full_name}${isLate ? ', late' : ''}` });
+        return res.status(200).json({ ok: true, status: 'approved', is_late: isLate, reviewed_at: reviewedAt });
       }
 
       if (action === 'past-tasks') {
@@ -237,8 +220,6 @@ export default async function handler(req, res) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(completionDate) || Number.isNaN(new Date(`${completionDate}T00:00:00Z`).getTime())) return res.status(400).json({ error: 'Enter a valid completion date.' });
         const submittedAt = new Date(`${completionDate}T12:00:00+05:00`).toISOString();
         const completionLabel = String(body.completionLabel || '').trim().slice(0, 80) || null;
-        const points = Number(body.points ?? 0);
-        if (!Number.isInteger(points) || points < 0 || points > 5) return res.status(400).json({ error: 'Points must be a whole number from 0 to 5.' });
         let tasksToRecord = [];
         if (quickAdd) {
           tasksToRecord = [{ id: null, title, description: String(body.description || '').trim() || null }];
@@ -260,7 +241,7 @@ export default async function handler(req, res) {
             p_description: task.id === null ? task.description || null : null,
             p_submitted_at: submittedAt,
             p_historical_label: completionLabel,
-            p_awarded_points: points,
+            p_awarded_points: 0,
           });
           if (error) throw error;
           if (result?.skipped) skipped.push(task.title);

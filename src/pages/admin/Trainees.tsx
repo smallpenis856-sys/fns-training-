@@ -244,9 +244,7 @@ interface PastTaskRow {
   title: string;
   description: string | null;
   deadline: string;
-  default_points?: number;
-  task_points?: number | null;
-  submission: { status: string; submitted_at: string; reviewed_at?: string | null; is_late?: boolean; is_historical?: boolean; historical_label: string | null; awarded_points: number; points_awarded?: number; points_is_custom?: boolean } | null;
+  submission: { status: string; submitted_at: string; reviewed_at?: string | null; is_late?: boolean; is_historical?: boolean; historical_label: string | null } | null;
 }
 
 function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee | null; onClose: () => void; onSaved: () => void | Promise<void> }) {
@@ -256,11 +254,9 @@ function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee |
   const [assignedTasks, setAssignedTasks] = useState<PastTaskRow[]>([]);
   const [reviewingTaskId, setReviewingTaskId] = useState<number | null>(null);
   const [reviewLate, setReviewLate] = useState(false);
-  const [reviewPoints, setReviewPoints] = useState('0');
   const [selected, setSelected] = useState<number[]>([]);
   const [completionDate, setCompletionDate] = useState('');
   const [completionLabel, setCompletionLabel] = useState('');
-  const [points, setPoints] = useState('0');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(true);
@@ -285,7 +281,7 @@ function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee |
     if (!trainee) return;
     setBusy(true);
     try {
-      await apiSend('/api/trainees?action=task-review', 'POST', { traineeId: trainee.id, taskId: task.id, isLate: reviewLate, pointsAwarded: Number(reviewPoints || 0) });
+      await apiSend('/api/trainees?action=task-review', 'POST', { traineeId: trainee.id, taskId: task.id, isLate: reviewLate });
       push(`Approved “${task.title}”.`, 'success');
       setReviewingTaskId(null);
       await loadPastTasks();
@@ -298,7 +294,6 @@ function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee |
   const startReview = (task: PastTaskRow) => {
     setReviewingTaskId(task.id);
     setReviewLate(Boolean(task.submission?.is_late));
-    setReviewPoints(String(task.submission?.points_is_custom ? task.submission.points_awarded ?? 0 : task.default_points ?? 5));
   };
 
   const save = async () => {
@@ -313,7 +308,6 @@ function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee |
         description,
         completionDate,
         completionLabel,
-        points: Number(points || 0),
       });
       push(`${result.recorded.length} past task(s) recorded${result.skipped.length ? `; ${result.skipped.length} already recorded` : ''}.`, 'success');
       await onSaved();
@@ -334,7 +328,7 @@ function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee |
       {assignedTasks.length ? <div className="space-y-2 rounded-xl border border-emerald-200 p-3 dark:border-emerald-900/60"><h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">Assigned tasks · approve</h3><div className="max-h-64 space-y-2 overflow-y-auto">{assignedTasks.map((task) => {
         const submission = task.submission;
         const statusLabel = submission?.status === 'approved' ? 'Approved' : submission?.status === 'submitted' ? 'Submitted' : submission?.status === 'rejected' ? 'Rejected' : 'Pending';
-        return <div key={task.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 font-semibold">{task.title}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusLabel === 'Approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{statusLabel}</span>{submission?.is_late ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-800">Late</span> : null}{task.task_points !== null && task.task_points !== undefined ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-800">{task.task_points} pts</span> : null}<Button size="sm" variant="secondary" onClick={() => startReview(task)}>Approve</Button></div><p className="mt-1 text-xs text-slate-500">Due {formatDate(task.deadline)}</p>{reviewingTaskId === task.id ? <div className="mt-3 grid gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900 sm:grid-cols-4"><label className="flex min-h-10 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-amber-500" checked={reviewLate} onChange={(event) => setReviewLate(event.target.checked)} />Late Submission</label><Field label="Points Assigned"><input type="number" min="0" max="5" step="1" className={inputClass} value={reviewPoints} onChange={(event) => setReviewPoints(event.target.value)} /></Field><div className="flex items-end gap-2"><Button size="sm" loading={busy} onClick={() => void saveReview(task)}>Approve &amp; Save</Button><Button size="sm" variant="secondary" disabled={busy} onClick={() => setReviewingTaskId(null)}>Cancel</Button></div></div> : null}</div>;
+        return <div key={task.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 font-semibold">{task.title}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusLabel === 'Approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{statusLabel}</span>{submission?.is_late ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-800">Late</span> : null}<Button size="sm" variant="secondary" onClick={() => startReview(task)}>Approve</Button></div><p className="mt-1 text-xs text-slate-500">Due {formatDate(task.deadline)}</p>{reviewingTaskId === task.id ? <div className="mt-3 grid gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900 sm:grid-cols-3"><label className="flex min-h-10 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-amber-500" checked={reviewLate} onChange={(event) => setReviewLate(event.target.checked)} />Late Submission</label><div className="flex items-end gap-2"><Button size="sm" loading={busy} onClick={() => void saveReview(task)}>Approve &amp; Save</Button><Button size="sm" variant="secondary" disabled={busy} onClick={() => setReviewingTaskId(null)}>Cancel</Button></div></div> : null}</div>;
       })}</div></div> : null}
       {tab === 'existing' ? <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3 dark:border-slate-800">
         {loading ? <p className="p-3 text-sm text-slate-500">Loading tasks…</p> : tasks.length ? tasks.map((task) => <label key={task.id} className={`flex items-start gap-3 rounded-lg p-3 ${task.submission ? 'bg-emerald-50/70 dark:bg-emerald-950/20' : 'hover:bg-slate-50 dark:hover:bg-slate-900'}`}>
@@ -346,10 +340,9 @@ function PastTasksModal({ trainee, onClose, onSaved }: { trainee: AdminTrainee |
         <Field label="Past task title" required><input className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Week 1 — Introduction assignment" /></Field>
         <Field label="Description (optional)"><textarea className={inputClass} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Details about the historical assignment" /></Field>
       </div>}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Completion date (optional)"><input className={inputClass} type="date" value={completionDate} onChange={(event) => setCompletionDate(event.target.value)} /></Field>
         <Field label="Week / label (optional)"><input className={inputClass} value={completionLabel} onChange={(event) => setCompletionLabel(event.target.value)} placeholder="Week 1" /></Field>
-        <Field label="Awarded points"><input className={inputClass} type="number" min="0" max="5" step="1" value={points} onChange={(event) => setPoints(event.target.value)} /></Field>
       </div>
       <p className="text-xs text-slate-500">Logged directly as completed historical work; no notification email or officer approval is triggered.</p>
     </div>

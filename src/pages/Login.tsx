@@ -125,9 +125,6 @@ export default function Login() {
           </form>
 
           <div className="mt-5 border-t border-slate-100 pt-4 text-center dark:border-slate-800">
-            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              No account? Your Admin Officer creates every trainee account. Ask them for your username and password.
-            </p>
             <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
               Don’t have your password? Contact your Admin Officer.
             </p>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeCheck, LogOut, Menu, X, ClipboardList, CalendarDays, BarChart3, ChevronDown, Video, Mic2, Images } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -64,6 +64,8 @@ export default function TraineeDashboard() {
     return () => window.removeEventListener('event-feedback-submitted', refresh);
   }, [load]);
   useScrollLock(studentNavOpen);
+  const mainRef = useRef<HTMLElement | null>(null);
+  useEffect(() => { mainRef.current?.scrollTo(0, 0); }, [location.pathname]);
 
   const notices: Notice[] = useMemo(() => {
     if (!data) return [];
@@ -131,18 +133,18 @@ export default function TraineeDashboard() {
   </div>;
 
   const context: TraineeOutletContext = { data, loading, error, load, now };
-  return <div className="min-h-screen">
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90"><div className="relative mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
+  return <div className="trainee-shell flex flex-col overflow-hidden">
+    <header className="sticky top-0 z-30 shrink-0 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90"><div className="relative mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
       <button type="button" onClick={() => setStudentNavOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-800 transition hover:bg-gray-200 active:scale-95 lg:hidden dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700" aria-label="Open student navigation"><Menu className="h-5 w-5" strokeWidth={2.25} /></button>
       <img src={headerLogo} alt="Training Program" className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 object-contain" /><div className="ml-auto"><NotificationBell notices={notices.map((notice) => ({ ...notice, onClick: () => void openNotice(notice) }))} /></div>
     </div></header>
-    <div className="lg:flex">
-      <aside className="sticky top-[65px] hidden h-[calc(100dvh-65px)] w-64 shrink-0 flex-col border-r border-slate-200 bg-slate-100/80 p-3 dark:border-slate-800 dark:bg-slate-900/80 lg:flex">
+    <div className="flex min-h-0 flex-1">
+      <aside className="hidden min-h-0 w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-slate-100/80 p-3 dark:border-slate-800 dark:bg-slate-900/80 lg:flex">
         <p className="px-3 py-3 text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Student Portal</p>
         <nav className="space-y-1" aria-label="Student sections">{navItems.map(({ path, label, Icon }) => <button key={path} type="button" onClick={() => go(path)} className={`flex w-full items-center gap-3 rounded-full px-3.5 py-3 text-left text-sm font-semibold transition-colors ${location.pathname === path ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800'}`}><Icon className="h-5 w-5 shrink-0" /><span>{label}</span></button>)}</nav>
         <div className="mt-auto"><a href={waHref} target="_blank" rel="noreferrer" className="mb-2 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-emerald-800 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/50"><WhatsAppIcon className="h-7 w-7" /><span><span className="block">WhatsApp Help</span><span className="block text-[11px] font-normal text-slate-500 dark:text-slate-400">Contact Support</span></span></a>{accountActions}</div>
       </aside>
-      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 space-y-6 px-4 pb-6 pt-10 sm:px-6"><Outlet context={context} /></main>
+      <main ref={mainRef} className="mx-auto min-h-0 w-full max-w-5xl min-w-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pb-6 pt-6 sm:px-6"><Outlet context={context} /></main>
     </div>
     {studentNavOpen ? <div className="fixed inset-0 z-50 flex bg-slate-950/60 lg:hidden" onClick={() => setStudentNavOpen(false)}>
       <div className="flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto bg-slate-100 p-3 dark:bg-slate-900" onClick={(event) => event.stopPropagation()}>

@@ -153,6 +153,25 @@ export async function uploadEventImage(file: File, onProgress: (fraction: number
   return { path: target.path, publicUrl: target.publicUrl, viewUrl: view.url };
 }
 
+export async function uploadGalleryPhoto(
+  file: File,
+  onProgress: (fraction: number) => void
+): Promise<UploadedFile> {
+  const target = await apiSend<UploadTarget>(
+    '/api/gallery?action=upload-target',
+    'POST',
+    { fileName: file.name, mimeType: file.type, size: file.size }
+  );
+  await uploadToSupabase(target, file, onProgress);
+  return {
+    fileName: target.fileName,
+    mimeType: target.mimeType,
+    size: file.size,
+    provider: 'supabase',
+    path: target.path,
+  };
+}
+
 export async function uploadTaskFile(
   taskId: number | null,
   file: File,

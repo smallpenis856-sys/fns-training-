@@ -147,6 +147,19 @@ export interface LeaderboardRow {
   is_me?: boolean;
 }
 
+export type GalleryCategory = 'events' | 'tasks' | 'debates' | 'sessions';
+
+export interface GalleryPhoto {
+  id: number;
+  title: string;
+  caption: string;
+  category: GalleryCategory;
+  url: string;
+  file_name: string;
+  mime_type?: string;
+  created_at: string;
+}
+
 export interface ProgressSummary {
   approved_tasks: number;
   late_count: number;

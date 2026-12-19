@@ -10,6 +10,7 @@ const TraineeEventsPage = lazy(() => import('./pages/trainee/EventsPage'));
 const TraineeSessionsPage = lazy(() => import('./pages/trainee/SessionsPage'));
 const TraineeDebatesPage = lazy(() => import('./pages/trainee/DebatesPage'));
 const TraineeProgressPage = lazy(() => import('./pages/trainee/ProgressPage'));
+const TraineeGalleryPage = lazy(() => import('./pages/trainee/GalleryPage'));
 const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'));
 const Overview = lazy(() => import('./pages/admin/Overview'));
 const Tasks = lazy(() => import('./pages/admin/Tasks'));
@@ -21,6 +22,7 @@ const Events = lazy(() => import('./pages/admin/Events'));
 const Progress = lazy(() => import('./pages/admin/Progress'));
 const Leaderboard = lazy(() => import('./pages/admin/Leaderboard'));
 const Settings = lazy(() => import('./pages/admin/Settings'));
+const AdminGallery = lazy(() => import('./pages/admin/Gallery'));
 import { useAuth } from './contexts/AuthContext';
 import { Spinner } from './components/ui';
 
@@ -60,6 +62,7 @@ export default function App() {
               <Route path="sessions" element={<TraineeSessionsPage />} />
               <Route path="debates" element={<TraineeDebatesPage />} />
               <Route path="progress" element={<TraineeProgressPage />} />
+              <Route path="gallery" element={<TraineeGalleryPage />} />
             </Route>
             <Route
               path="/admin"
@@ -82,6 +85,7 @@ export default function App() {
               <Route path="announcements" element={<Events pageType="announcement" />} />
               <Route path="progress" element={<Progress />} />
               <Route path="leaderboard" element={<Leaderboard />} />
+              <Route path="gallery" element={<AdminGallery />} />
               <Route path="activity" element={<Navigate to="/admin" replace />} />
               <Route path="settings" element={<Settings />} />
             </Route>

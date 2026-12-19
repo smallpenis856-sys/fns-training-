@@ -7,7 +7,7 @@ export function EventFeedbackPanel({ eventId, eligibleCount }: { eventId: number
   const [comments, setComments] = useState<FeedbackRow[]>([]);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    void apiGet<{ comments: FeedbackRow[] }>(`/api/event-feedback?eventId=${eventId}`).then((result) => setComments(result.comments)).catch(() => {});
+    void apiGet<{ comments: FeedbackRow[] }>(`/api/events?action=feedback&eventId=${eventId}`).then((result) => setComments(result.comments)).catch(() => {});
   }, [eventId]);
   return <section className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
     <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="text-sm font-bold text-teal-800 hover:underline dark:text-teal-300">

@@ -77,7 +77,8 @@ export default function App() {
               <Route path="review/:submissionId" element={<ReviewDetail />} />
               <Route path="events" element={<Events pageType="event" />} />
               <Route path="sessions" element={<Events pageType="session" />} />
-              <Route path="speeches" element={<Events pageType="speech" />} />
+              <Route path="debates" element={<Events pageType="debate" />} />
+              <Route path="speeches" element={<Navigate to="/admin/debates" replace />} />
               <Route path="announcements" element={<Events pageType="announcement" />} />
               <Route path="progress" element={<Progress />} />
               <Route path="leaderboard" element={<Leaderboard />} />

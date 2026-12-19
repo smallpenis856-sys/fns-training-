@@ -14,6 +14,7 @@ import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { NotificationBell } from '../components/NotificationBell';
 import type { Notice } from '../components/NotificationBell';
 import traineePfp from '../assets/trainee-pfp.png';
+import headerLogo from '../assets/header-logo.png';
 
 export interface TraineeOutletContext {
   data: TraineeDashboardData | null;
@@ -128,7 +129,7 @@ export default function TraineeDashboard() {
   return <div className="min-h-screen">
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90"><div className="relative mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
       <button type="button" onClick={() => setStudentNavOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-800 transition hover:bg-gray-200 active:scale-95 lg:hidden dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700" aria-label="Open student navigation"><Menu className="h-5 w-5" strokeWidth={2.25} /></button>
-      <BrandMark className="absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2" /><div className="ml-auto"><NotificationBell notices={notices.map((notice) => ({ ...notice, onClick: () => void openNotice(notice) }))} /></div>
+      <img src={headerLogo} alt="Training Program" className="absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 object-contain" /><div className="ml-auto"><NotificationBell notices={notices.map((notice) => ({ ...notice, onClick: () => void openNotice(notice) }))} /></div>
     </div></header>
     <div className="lg:flex">
       <aside className="sticky top-[65px] hidden h-[calc(100dvh-65px)] w-64 shrink-0 flex-col border-r border-slate-200 bg-slate-100/80 p-3 dark:border-slate-800 dark:bg-slate-900/80 lg:flex">

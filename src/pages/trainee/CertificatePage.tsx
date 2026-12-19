@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as htmlToImage from 'html-to-image';
 import { useAuth } from '../../contexts/AuthContext';
 import headerLogo from '../../assets/header-logo.png';
@@ -30,9 +30,9 @@ const CERT_CSS = `
 .cs-sheet, .cs-sheet *, .cert, .cert * { box-sizing: border-box; }
 .cs-sheet {
   display: flex; flex-direction: column; align-items: center;
-  width: 100%; max-width: 393px; margin: 0 auto;
+  width: 100%; margin: 0 auto;
   overflow: hidden; border-radius: 31px 31px 0 0;
-  background: #E9ECF1; padding-bottom: 44px;
+  background: #E9ECF1; padding-bottom: 26px;
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -42,7 +42,7 @@ const CERT_CSS = `
   font-size: 37px; line-height: 1.15; font-weight: 700;
   letter-spacing: -0.045em; color: #101318;
 }
-.cs-cert-wrap { position: relative; margin-top: 52px; width: 317px; flex: none; }
+.cs-cert-wrap { position: relative; margin-top: 52px; width: min(88%, 620px); flex: none; }
 .cs-actions {
   position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%);
   display: flex; align-items: center; gap: 8px;
@@ -69,6 +69,7 @@ const CERT_CSS = `
 .cs-btn .ic-error { color: #c8382f; }
 @keyframes cs-spin { to { transform: rotate(360deg); } }
 .cs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cs-coming { margin: 48px 0 0; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .04em; color: #6a6f74; }
 .cert-root {
   position: relative; flex: none;
   box-shadow: 0 34px 84px -18px rgba(14,20,30,.46), 0 12px 26px -8px rgba(14,20,30,.22);
@@ -248,6 +249,18 @@ export default function CertificatePage() {
   const timersRef = useRef<number[]>([]);
   const [buttonStates, setButtonStates] = useState<Record<ExportKind, ButtonState>>({ pdf: 'idle', image: 'idle' });
   const [status, setStatus] = useState('');
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [visibleW, setVisibleW] = useState(VISIBLE_W);
+
+  useLayoutEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const update = () => setVisibleW(Math.min(620, el.clientWidth));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => () => { timersRef.current.forEach((timer) => window.clearTimeout(timer)); }, []);
 
@@ -323,7 +336,7 @@ export default function CertificatePage() {
   };
 
   const anyBusy = buttonStates.pdf === 'busy' || buttonStates.image === 'busy';
-  const visibleScale = VISIBLE_W / CERT_W;
+  const visibleScale = visibleW / CERT_W;
 
   return (
     <section aria-label="Your certificate">
@@ -331,8 +344,8 @@ export default function CertificatePage() {
       <div className="cs-sheet">
         <div className="cs-grabber" aria-hidden="true" />
         <h1 className="cs-title">Your certificate</h1>
-        <div className="cs-cert-wrap">
-          <div className="cert-root" style={{ width: VISIBLE_W, height: CERT_H * visibleScale }}>
+        <div className="cs-cert-wrap" ref={wrapRef}>
+          <div className="cert-root" style={{ width: visibleW, height: CERT_H * visibleScale }}>
             <div className="cert" style={{ transform: `scale(${visibleScale})`, transformOrigin: 'top left' }}>
               <CertificateArt data={data} uid="v" />
             </div>
@@ -353,6 +366,7 @@ export default function CertificatePage() {
             ))}
           </div>
         </div>
+        <p className="cs-coming">Coming Soon</p>
         <p className="cs-sr" role="status" aria-live="polite">{status}</p>
       </div>
       <div className="cert-export-host" aria-hidden="true">

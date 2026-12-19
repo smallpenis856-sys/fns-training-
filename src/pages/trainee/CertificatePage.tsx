@@ -35,7 +35,8 @@ const CERT_CSS = `
   background: #f7f7f8; padding-bottom: 26px;
   border: 1px solid #e3e5e2; border-bottom: 0;
   box-shadow: 0 12px 32px rgba(15, 23, 42, .07);
-  animation: cs-sheet-in .55s cubic-bezier(.22, 1, .36, 1) both;
+  animation: cs-sheet-in .55s cubic-bezier(.22, 1, .36, 1) backwards;
+  will-change: transform;
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -71,12 +72,11 @@ const CERT_CSS = `
 .cs-btn .ic-done { color: #1a9a5b; }
 .cs-btn .ic-error { color: #c8382f; }
 @keyframes cs-spin { to { transform: rotate(360deg); } }
-@keyframes cs-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes cs-sheet-in { from { transform: translate3d(0, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
 @media (prefers-reduced-motion: reduce) { .cs-sheet { animation: none; } }
 .cs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.cs-coming { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 68px 0 36px; text-align: center; font-family: 'Inter', system-ui, sans-serif; font-size: clamp(40px, 11.5vw, 62px); font-weight: 900; line-height: 1.02; letter-spacing: -0.01em; color: #101318; }
+.cs-coming { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 68px 0 36px; text-align: center; font-family: 'Anton', 'Inter', sans-serif; font-size: clamp(54px, 15.5vw, 88px); font-weight: 400; line-height: 1.04; letter-spacing: .01em; color: #101318; }
 .cs-coming-line { display: block; }
-.cs-coming-o { display: inline-block; transform: scaleX(2.8); margin: 0 .5em; }
 .cert-root {
   position: relative; flex: none;
   box-shadow: 0 34px 84px -18px rgba(14,20,30,.46), 0 12px 26px -8px rgba(14,20,30,.22);
@@ -374,8 +374,8 @@ export default function CertificatePage() {
           </div>
         </div>
         <p className="cs-coming">
-          <span className="cs-coming-line">C<span className="cs-coming-o">O</span>MING</span>
-          <span className="cs-coming-line">SO<span className="cs-coming-o">O</span>N</span>
+          <span className="cs-coming-line">COMING</span>
+          <span className="cs-coming-line">SOON</span>
         </p>
         <p className="cs-sr" role="status" aria-live="polite">{status}</p>
       </div>

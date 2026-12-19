@@ -315,14 +315,14 @@ function formatPktTime(iso) {
 export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app' }) {
   const title = escapeHtml(event.title);
   const isAnnouncement = event.type === 'announcement';
-  const isSpeech = event.type === 'public_speaking_talk';
+  const isDebate = event.type === 'public_speaking_talk';
   const isSession = ['learning_session', 'workshop_other'].includes(event.type);
-  const isEvent = !isAnnouncement && !isSpeech && !isSession;
-  const itemLabel = isAnnouncement ? 'Announcement' : isSpeech ? 'Speech' : isSession ? 'Session' : 'Event';
+  const isEvent = !isAnnouncement && !isDebate && !isSession;
+  const itemLabel = isAnnouncement ? 'Announcement' : isDebate ? 'Debate' : isSession ? 'Session' : 'Event';
   const intro = isAnnouncement
     ? 'A new announcement has been posted:'
-    : isSpeech
-      ? 'A new public speaking talk has been scheduled for you!'
+    : isDebate
+      ? 'A new debate session has been scheduled for you!'
       : isSession
         ? 'A new session has been scheduled for you!'
         : 'A new event has been scheduled for you!';

@@ -37,17 +37,17 @@ interface TraineeOption {
   created_at?: string;
 }
 
-type EventPageType = 'event' | 'session' | 'speech' | 'announcement';
+type EventPageType = 'event' | 'session' | 'debate' | 'announcement';
 const PAGE_CONFIG: Record<EventPageType, { type: EventType; title: string; newLabel: string; titleLabel: string }> = {
   event: { type: 'professional_visit', title: 'Events', newLabel: 'New Event', titleLabel: 'Event Title' },
   session: { type: 'learning_session', title: 'Learning Sessions', newLabel: 'New Session', titleLabel: 'Session Title' },
-  speech: { type: 'public_speaking_talk', title: 'Speeches / Public Speaking', newLabel: 'New Speech / Talk', titleLabel: 'Speech Title' },
+  debate: { type: 'public_speaking_talk', title: 'Debate', newLabel: 'New Debate', titleLabel: 'Debate Title' },
   announcement: { type: 'announcement', title: 'Announcements', newLabel: 'New Announcement', titleLabel: 'Announcement Title' },
 };
 const PAGE_TYPES: Record<EventPageType, EventType[]> = {
   event: ['professional_visit'],
   session: ['learning_session', 'workshop_other'],
-  speech: ['public_speaking_talk'],
+  debate: ['public_speaking_talk'],
   announcement: ['announcement'],
 };
 

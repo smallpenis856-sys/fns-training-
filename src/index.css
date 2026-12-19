@@ -22,6 +22,7 @@
     color-scheme: light;
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
+    overscroll-behavior: none;
   }
 
   body {
@@ -31,8 +32,15 @@
     background-color: #f4f7f4;
     color: #0f172a;
     -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
   }
 
+}
+
+/* Trainee shell: locked to the visible viewport (100vh fallback for older browsers). */
+.trainee-shell {
+  height: 100vh;
+  height: 100dvh;
 }
 
 /* Keep long file names and feedback readable on small screens. */

@@ -32,17 +32,19 @@ const CERT_CSS = `
   display: flex; flex-direction: column; align-items: center;
   width: 100%; margin: 0 auto;
   overflow: hidden; border-radius: 31px 31px 0 0;
-  background: #E9ECF1; padding-bottom: 26px;
+  background: #f7f7f8; padding-bottom: 26px;
+  border: 1px solid #e3e5e2; border-bottom: 0;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .07);
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-.cs-grabber { width: 39px; height: 4px; margin-top: 13px; flex: none; border-radius: 999px; background: #CFD2D6; }
+.cs-grabber { width: 38px; height: 5px; margin-top: 15px; flex: none; border-radius: 999px; background: #d9d9dc; }
 .cs-title {
-  margin: 23px 0 0; text-align: center;
-  font-size: 37px; line-height: 1.15; font-weight: 700;
+  margin: 19px 0 0; text-align: center;
+  font-size: clamp(30px, 8.2vw, 37px); line-height: 1.15; font-weight: 700;
   letter-spacing: -0.045em; color: #101318;
 }
-.cs-cert-wrap { position: relative; margin-top: 52px; width: min(88%, 620px); flex: none; }
+.cs-cert-wrap { position: relative; margin-top: 42px; width: min(80%, 620px); flex: none; }
 .cs-actions {
   position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%);
   display: flex; align-items: center; gap: 8px;
@@ -69,7 +71,7 @@ const CERT_CSS = `
 .cs-btn .ic-error { color: #c8382f; }
 @keyframes cs-spin { to { transform: rotate(360deg); } }
 .cs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.cs-coming { margin: 48px 0 0; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .04em; color: #6a6f74; }
+.cs-coming { margin: 42px 0 0; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .04em; color: #6a6f74; }
 .cert-root {
   position: relative; flex: none;
   box-shadow: 0 34px 84px -18px rgba(14,20,30,.46), 0 12px 26px -8px rgba(14,20,30,.22);

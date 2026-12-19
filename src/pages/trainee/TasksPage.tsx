@@ -17,14 +17,6 @@ export default function TasksPage() {
   const attentionTasks = data?.tasks.filter((task) => taskStatus(task) === 'pending' || taskStatus(task) === 'rejected').sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()) || [];
   const historyTasks = data?.tasks.filter((task) => taskStatus(task) === 'approved' || taskStatus(task) === 'submitted') || [];
   const pinnedAnnouncements = data?.events.filter((event) => event.type === 'announcement' && event.is_pinned) || [];
-  const taskCounts = data ? {
-    total: data.tasks.length,
-    pending: data.tasks.filter((task) => taskStatus(task) === 'pending').length,
-    submitted: data.tasks.filter((task) => taskStatus(task) === 'submitted').length,
-    approved: data.tasks.filter((task) => taskStatus(task) === 'approved').length,
-    rejected: data.tasks.filter((task) => taskStatus(task) === 'rejected').length,
-  } : null;
-
   useEffect(() => {
     const targetType = navState.targetType === 'task' || navState.targetType === 'event' ? navState.targetType : null;
     const targetId = targetType ? Number(navState.targetId) : null;
@@ -43,30 +35,12 @@ export default function TasksPage() {
 
   if (loading) return <div className="space-y-4"><Skeleton className="h-56 w-full" /><Skeleton className="h-32 w-full" /><Skeleton className="h-32 w-full" /></div>;
   if (error) return <Card className="p-6"><p className="font-bold text-rose-700 dark:text-rose-300">We could not load your dashboard</p><p className="mt-1 text-sm">{error}</p><Button className="mt-4" size="sm" onClick={() => void load()}>Try again</Button></Card>;
-  if (!data || !taskCounts) return null;
+  if (!data) return null;
   return (
     <>
       <InstallPrompt />
       <section className="space-y-2.5" aria-label="Tasks">
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-50">Tasks</h1>
-
-        <Card className="p-4" aria-label="Task summary">
-          <h2 className="text-sm font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">Task Summary</h2>
-          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
-            {([
-              ['Total tasks', taskCounts.total],
-              ['Pending', taskCounts.pending],
-              ['Submitted', taskCounts.submitted],
-              ['Approved', taskCounts.approved],
-              ['Rejected', taskCounts.rejected],
-            ] as const).map(([label, value]) => (
-              <div key={label} className="rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-800/70">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
-                <p className="mt-0.5 text-xl font-extrabold tabular-nums text-slate-900 dark:text-slate-50">{value}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
 
         {pinnedAnnouncements.length > 0 ? (
           <section className="space-y-2.5 pt-2" aria-label="Pinned announcements">

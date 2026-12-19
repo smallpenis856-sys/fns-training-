@@ -1,17 +1,13 @@
 // Service worker: makes the app installable and keeps the shell available
 // offline. API responses and private files are never cached.
-const CACHE = 'internship-shell-v2-logo';
+const CACHE = 'internship-shell-v1';
 const CORE = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/brand-logo.png',
-  '/icons/favicon-32.png',
-  '/icons/favicon-48.png',
-  '/icons/apple-touch-icon.png',
+  '/favicon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (event) => {

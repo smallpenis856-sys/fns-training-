@@ -13,6 +13,7 @@ import { BrandMark } from '../components/BrandMark';
 import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { NotificationBell } from '../components/NotificationBell';
 import type { Notice } from '../components/NotificationBell';
+import traineePfp from '../assets/trainee-pfp.png';
 
 export interface TraineeOutletContext {
   data: TraineeDashboardData | null;
@@ -22,12 +23,8 @@ export interface TraineeOutletContext {
   now: number;
 }
 
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase();
-}
-
 function ProfileAvatar({ name }: { name: string }) {
-  return <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#25D366] p-[2px]"><span className="flex h-full w-full items-center justify-center rounded-full bg-white p-[2px]"><span className="flex h-full w-full items-center justify-center rounded-full bg-sky-700 text-sm font-extrabold text-white">{initials(name || 'Trainee')}</span></span></span>;
+  return <img src={traineePfp} alt={`${name || 'Trainee'} profile picture`} className="h-11 w-11 shrink-0 rounded-full object-contain" />;
 }
 
 const navItems = [

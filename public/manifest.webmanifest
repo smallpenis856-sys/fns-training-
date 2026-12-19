@@ -1,13 +1,13 @@
 {
   "name": "E Training Program",
   "short_name": "E Training",
-  "description": "E Training Program — tasks, submissions, feedback, events and leaderboard for trainees and the Admin Officer.",
+  "description": "E Training Program \u2014 tasks, submissions, feedback, events and leaderboard for trainees and the Admin Officer.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#ffffff",
-  "theme_color": "#075b31",
+  "background_color": "#f6f8f9",
+  "theme_color": "#0d9488",
   "lang": "en",
   "dir": "ltr",
   "categories": [

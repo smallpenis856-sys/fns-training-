@@ -25,7 +25,9 @@ async function publishApproved(type, item, { force = false } = {}) {
     ids = Array.isArray(item.recipient_ids) ? item.recipient_ids : [];
   }
   if (!ids.length) return;
-  const { data: profiles } = await supabase.from('profiles').select('id,full_name,real_email').in('id', ids).eq('role', 'trainee').eq('is_deleted', false).eq('enrollment_status', 'active').eq('is_hidden', false);
+  let profilesQuery = supabase.from('profiles').select('id,full_name,real_email,is_lahore').in('id', ids).eq('role', 'trainee').eq('is_deleted', false).eq('enrollment_status', 'active').eq('is_hidden', false);
+  if (type === 'event' && item.type === 'professional_visit') profilesQuery = profilesQuery.eq('is_lahore', true);
+  const { data: profiles } = await profilesQuery;
   let emailCount = 0;
   let failed = false;
   for (const profile of profiles || []) {

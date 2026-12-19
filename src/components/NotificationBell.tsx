@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Clock, AlertTriangle } from 'lucide-react';
+import { Bell, Clock, AlertTriangle, MessageCircle } from 'lucide-react';
 
 export interface Notice {
   id: string;
   title: string;
-  kind: 'due' | 'overdue';
+  kind: 'due' | 'overdue' | 'feedback';
   detail: string;
   targetType: 'task' | 'event';
   targetId: number;
@@ -76,7 +76,9 @@ export function NotificationBell({ notices }: { notices: Notice[] }) {
                     }}
                     className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
-                    {notice.kind === 'overdue' ? (
+                    {notice.kind === 'feedback' ? (
+                      <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
+                    ) : notice.kind === 'overdue' ? (
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                     ) : (
                       <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />

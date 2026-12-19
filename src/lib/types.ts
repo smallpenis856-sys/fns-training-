@@ -11,6 +11,7 @@ export interface Profile {
   department?: string | null;
   enrollment_status?: 'active' | 'left' | 'removed';
   is_hidden?: boolean;
+  is_lahore?: boolean;
   officer_slot?: 1 | 2 | null;
 }
 
@@ -108,6 +109,7 @@ export interface EventItem {
   approval_status?: 'pending_approval' | 'approved' | 'rejected';
   send_email_on_publish?: boolean;
   email_sent_at?: string | null;
+  feedback_enabled?: boolean;
   rejection_reason?: string | null;
   rejected_by_name?: string | null;
   created_by?: string | null;
@@ -162,6 +164,7 @@ export interface TraineeDashboardData {
   tasks: Task[];
   events: EventItem[];
   notification_reads?: string[];
+  pending_feedback_events?: { id: number; title: string; event_date: string }[];
   progress: ProgressSummary;
   leaderboard: LeaderboardRow[];
 }
@@ -213,6 +216,7 @@ export interface AdminTrainee {
   enrollment_status?: 'active' | 'left' | 'removed';
   created_at: string;
   is_deleted: boolean;
+  is_lahore?: boolean;
   stats: { submitted: number; approved: number; rejected: number };
 }
 

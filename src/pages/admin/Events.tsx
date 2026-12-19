@@ -13,6 +13,7 @@ import {
 import type { AttendanceRow, EventItem, EventType } from '../../lib/types';
 import { uploadEventImage } from '../../lib/upload';
 import { FormattedText } from '../../components/FormattedText';
+import { EventFeedbackPanel } from '../../components/admin/EventFeedbackPanel';
 import { cropImageSquare } from '../../lib/image';
 import { useToast } from '../../contexts/ToastContext';
 import {
@@ -32,6 +33,8 @@ interface TraineeOption {
   full_name: string;
   username: string;
   roll_number?: string | null;
+  is_lahore?: boolean;
+  created_at?: string;
 }
 
 type EventPageType = 'event' | 'session' | 'speech' | 'announcement';
@@ -182,6 +185,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
   const [announcementDate, setAnnouncementDate] = useState('');
   const [announcementTime, setAnnouncementTime] = useState('');
   const [isPinned, setIsPinned] = useState(false);
+  const [feedbackEnabled, setFeedbackEnabled] = useState(true);
   const [message, setMessage] = useState('');
   const [sessionBy, setSessionBy] = useState('');
   const [location, setLocation] = useState('');
@@ -221,7 +225,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
     setBusy(true);
     try {
       await apiSend('/api/approvals', 'POST', { action: 'send-email', contentType: 'event', id: event.id });
-      toast.push('Email notification sent to active trainees.', 'success');
+      toast.push(event.type === 'professional_visit' ? 'Email sent to active Lahore trainees.' : 'Email notification sent to active trainees.', 'success');
       await load();
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not send event email.', 'error');
@@ -259,6 +263,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
         imageUrl: submitImageUrl,
         location,
         recipientIds: assignTo === 'individual' ? [selectedRecipientId] : [],
+        feedbackEnabled: pageType === 'event' && !editingEvent && feedbackEnabled,
         sendEmailOnPublish: editingEvent ? Boolean(editingEvent.send_email_on_publish) : sendEmailOnPublish,
       };
       const result = await apiSend<{ approvalRequired?: boolean }>('/api/events', editingEvent ? 'PUT' : 'POST', payload);
@@ -270,6 +275,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
       setAnnouncementDate('');
       setAnnouncementTime('');
       setMessage('');
+      setFeedbackEnabled(true);
       setSessionBy('');
       setLocation('');
       setImageUrl('');
@@ -341,7 +347,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
       <PageHeader
         title={pageTitle}
         action={
-          <Button icon={<Plus className="h-5 w-5" />} onClick={() => { setEditingEvent(null); setAnnouncementDate(''); setAnnouncementTime(''); setIsPinned(false); setImageUrl(''); setImagePreviewUrl(''); setPendingImage(null); setCreateOpen(true); }}>
+          <Button icon={<Plus className="h-5 w-5" />} onClick={() => { setEditingEvent(null); setAnnouncementDate(''); setAnnouncementTime(''); setIsPinned(false); setFeedbackEnabled(true); setImageUrl(''); setImagePreviewUrl(''); setPendingImage(null); setCreateOpen(true); }}>
             {newLabel}
           </Button>
         }
@@ -398,6 +404,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
                         <FormattedText>{event.message}</FormattedText>
                       </p>
                     ) : null}
+                    {pageType === 'event' && event.feedback_enabled ? <EventFeedbackPanel eventId={event.id} eligibleCount={trainees.filter((trainee) => trainee.is_lahore && (!trainee.created_at || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date(trainee.created_at)) <= new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date(event.starts_at)))).length} /> : null}
                     {event.type !== 'announcement' ? <>
                       <p className="mt-2 text-xs font-semibold text-teal-700 dark:text-teal-300">{present} present · {(event.attendance || []).length} marked</p>
                       {pageType === 'event' ? (() => {
@@ -487,6 +494,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
               <input type="time" className={inputClass} value={when.split('T')[1] || ''} onChange={(event) => setWhen(`${when.split('T')[0] || ''}T${event.target.value}`)} />
             </Field>
           </>}
+          {pageType === 'event' && !editingEvent ? <label className="flex min-h-[44px] items-center gap-3 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900 dark:border-teal-900 dark:bg-teal-950/40 dark:text-teal-100"><input type="checkbox" checked={feedbackEnabled} onChange={(event) => setFeedbackEnabled(event.target.checked)} className="h-4 w-4 accent-teal-700" />Post-event feedback (opens the next day)</label> : null}
           {pageType !== 'announcement' ? <Field label={pageType === 'event' ? 'Location / Google Maps Link' : 'Meeting Link'} required={false}>
             <div className="relative">
               {pageType === 'event' ? <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /> : <Video className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />}

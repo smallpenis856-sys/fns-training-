@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BadgeCheck, LogOut, Menu, X, ClipboardList, CalendarDays, BarChart3, ChevronDown, Video } from 'lucide-react';
+import { BadgeCheck, LogOut, Menu, X, ClipboardList, CalendarDays, BarChart3, ChevronDown, Video, Mic2 } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { apiGet, apiSend } from '../lib/api';
@@ -13,6 +13,7 @@ import { BrandMark } from '../components/BrandMark';
 import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { NotificationBell } from '../components/NotificationBell';
 import type { Notice } from '../components/NotificationBell';
+import traineePfp from '../assets/trainee-pfp.png';
 
 export interface TraineeOutletContext {
   data: TraineeDashboardData | null;
@@ -22,18 +23,15 @@ export interface TraineeOutletContext {
   now: number;
 }
 
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase();
-}
-
 function ProfileAvatar({ name }: { name: string }) {
-  return <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#25D366] p-[2px]"><span className="flex h-full w-full items-center justify-center rounded-full bg-white p-[2px]"><span className="flex h-full w-full items-center justify-center rounded-full bg-sky-700 text-sm font-extrabold text-white">{initials(name || 'Trainee')}</span></span></span>;
+  return <img src={traineePfp} alt={`${name || 'Trainee'} profile picture`} className="h-11 w-11 shrink-0 rounded-full object-contain" />;
 }
 
 const navItems = [
   { path: '/trainee/tasks', label: 'Tasks', Icon: ClipboardList },
   { path: '/trainee/events', label: 'Events', Icon: CalendarDays },
   { path: '/trainee/sessions', label: 'Sessions', Icon: Video },
+  { path: '/trainee/debates', label: 'Debate', Icon: Mic2 },
   { path: '/trainee/progress', label: 'Progress & leaderboard', Icon: BarChart3 },
 ];
 
@@ -59,6 +57,11 @@ export default function TraineeDashboard() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    window.addEventListener('event-feedback-submitted', refresh);
+    return () => window.removeEventListener('event-feedback-submitted', refresh);
+  }, [load]);
   useScrollLock(studentNavOpen);
 
   const notices: Notice[] = useMemo(() => {
@@ -78,28 +81,37 @@ export default function TraineeDashboard() {
       if (timer.ms < 48 * 3600000) list.push({ id: notificationId, notificationId, targetType: 'task', targetId: task.id, title: task.title, kind: 'due', detail: timer.text });
     });
     data.events.forEach((event) => {
+      if (event.type === 'professional_visit' && !data.profile.is_lahore) return;
       const startsAt = new Date(event.starts_at).getTime();
       const notificationId = `event:${event.id}`;
       if (readIds.has(notificationId) || startsAt < now - 7 * 86400000 || startsAt > now + 48 * 3600000) return;
       list.push({ id: notificationId, notificationId, targetType: 'event', targetId: event.id, title: event.title, kind: startsAt < now ? 'overdue' : 'due', detail: startsAt < now ? 'Event has passed' : `Upcoming · ${new Date(event.starts_at).toLocaleString()}` });
     });
+    (data.pending_feedback_events || []).forEach((event) => list.push({
+      id: `feedback:${event.id}`, notificationId: `feedback:${event.id}`, targetType: 'event', targetId: event.id,
+      title: `How was ${event.title}?`, kind: 'feedback', detail: 'Share your event feedback',
+    }));
     return list;
   }, [data, now]);
 
   const waHref = whatsappLink(settings?.admin_whatsapp || data?.settings.admin_whatsapp || '', `Hi, I am ${profile?.full_name || ''} (username: ${profile?.username || ''}). I need help with: `);
   const go = (path: string) => { navigate(path); setStudentNavOpen(false); setAccountMenuOpen(false); };
   const openNotice = async (notice: Notice) => {
-    try {
-      await apiSend('/api/dashboard?part=notification-read', 'POST', { notificationId: notice.notificationId });
-      setData((current) => current ? { ...current, notification_reads: [...new Set([...(current.notification_reads || []), notice.notificationId])] } : current);
-    } catch { /* Navigation remains useful if marking read is temporarily unavailable. */ }
+    if (notice.kind !== 'feedback') {
+      try {
+        await apiSend('/api/dashboard?part=notification-read', 'POST', { notificationId: notice.notificationId });
+        setData((current) => current ? { ...current, notification_reads: [...new Set([...(current.notification_reads || []), notice.notificationId])] } : current);
+      } catch { /* Navigation remains useful if marking read is temporarily unavailable. */ }
+    }
     if (notice.targetType === 'task') {
       navigate('/trainee/tasks', { state: { targetType: 'task', targetId: notice.targetId } });
     } else {
       const event = data?.events.find((item) => item.id === notice.targetId);
       const filter = event && new Date(event.starts_at).getTime() < now ? 'past' : 'upcoming';
-      const isSession = event && ['learning_session', 'public_speaking_talk', 'workshop_other'].includes(event.type);
-      navigate(isSession ? '/trainee/sessions' : '/trainee/events', { state: { targetType: 'event', targetId: notice.targetId, filter } });
+      const isDebate = event?.type === 'public_speaking_talk';
+      const isSession = event && ['learning_session', 'workshop_other'].includes(event.type);
+      const destination = isDebate ? '/trainee/debates' : isSession ? '/trainee/sessions' : '/trainee/events';
+      navigate(destination, { state: { targetType: 'event', targetId: notice.targetId, filter, openFeedback: notice.kind === 'feedback' } });
     }
   };
   const accountActions = <div className="relative border-t border-slate-200 pt-3 dark:border-slate-800">

@@ -49,9 +49,9 @@ export default function Login() {
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <img src={traineePfp} alt="E Training Program" className="h-16 w-16 object-contain" />
+          <img src={traineePfp} alt="Training Program" className="h-16 w-16 object-contain" />
           <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50">
-            E Training Program
+            Training Program
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Sign in with the username and password from your Admin Officer

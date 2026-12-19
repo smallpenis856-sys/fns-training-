@@ -1,4 +1,4 @@
-import { Crown, Gift, Trophy } from 'lucide-react';
+import { Crown, Trophy } from 'lucide-react';
 import type { LeaderboardRow } from '../lib/types';
 import { leaderContext } from '../lib/leaderboard';
 import type { RankedLeaderboardRow } from '../lib/leaderboard';
@@ -55,16 +55,10 @@ const PODIUM = [
   },
 ] as const;
 
-export function LeaderboardDisplay({ rows, showSpotlight = false }: { rows: LeaderboardRow[]; showSpotlight?: boolean }) {
-  const { active, inactive, me, leader, tiedTop, isTopActiveLeader, gapToLeader } = leaderContext(rows);
+export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
+  const { active, inactive } = leaderContext(rows);
   const podiumSlots = [active[1], active[0], active[2]].filter((row): row is RankedLeaderboardRow => Boolean(row));
   const standings = [...active.slice(3), ...inactive];
-  const leaderFirstName = leader ? leader.full_name.trim().split(/\s+/)[0] || leader.full_name : '';
-  const rewardSubtitle = leader && gapToLeader !== null
-    ? gapToLeader > 0
-      ? `${leaderFirstName} leads at ${leader.points} pts — ${gapToLeader} pts behind #1. Keep climbing!`
-      : `${leaderFirstName} leads at ${leader.points} pts — Keep climbing!`
-    : 'Keep submitting tasks & attending sessions to win the special gift!';
 
   return (
     <section className="overflow-hidden rounded-3xl bg-white text-slate-900 shadow-lg ring-1 ring-slate-200 dark:bg-[#171821] dark:text-slate-100 dark:ring-white/5">
@@ -78,32 +72,6 @@ export function LeaderboardDisplay({ rows, showSpotlight = false }: { rows: Lead
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Ranked out of 90 pts · Tasks (60) + Sessions (30)</p>
           </div>
         </header>
-
-        {showSpotlight && isTopActiveLeader && me ? (
-          <div className="mb-5 rounded-2xl p-4 sm:p-5" style={{ border: '1.5px solid #F59E0B', background: 'linear-gradient(120deg, #FFFBEB, #FEF3C7)' }}>
-            <div className="flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F59E0B] text-white" aria-hidden="true">
-                <Gift className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="font-extrabold text-[#78350F]">{tiedTop ? 'Top spot shared — gift aap ke haath mein hai! Keep it up!' : 'Gift to aap ka hai! Keep it up!'}</p>
-                <p className="mt-1 text-sm text-[#92400E]">You hold #1 right now with {me.points}/90 pts — stay consistent!</p>
-              </div>
-            </div>
-          </div>
-        ) : showSpotlight ? (
-          <div className="mb-5 rounded-2xl border border-[#B5D7C2] bg-[#F1F8F3] p-4 dark:border-[#146C38]/40 dark:bg-[#146C38]/15 sm:p-5">
-            <div className="flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#146C38] text-white" aria-hidden="true">
-                <Gift className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="font-extrabold text-[#14532D] dark:text-emerald-200">Top Performer Reward</p>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{rewardSubtitle}</p>
-              </div>
-            </div>
-          </div>
-        ) : null}
 
         {rows.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-10 text-center dark:border-white/10 dark:bg-white/[0.03]">

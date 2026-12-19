@@ -19,7 +19,6 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { apiGet } from '../../lib/api';
 import type { AdminDashboardData } from '../../lib/types';
-import { BrandMark } from '../../components/BrandMark';
 
 const NAV = [
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
@@ -88,16 +87,8 @@ export default function AdminLayout() {
   return (
     <div className="min-h-screen lg:flex lg:h-dvh lg:overflow-hidden">
       <aside className="sticky top-0 hidden h-dvh min-h-0 w-64 shrink-0 flex-col justify-between border-r border-slate-200 bg-slate-100/90 lg:flex dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800">
-          <BrandMark className="h-10 w-10" />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-extrabold text-slate-900 dark:text-slate-50">
-              Admin Officer
-            </p>
-            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-              Internship workspace
-            </p>
-          </div>
+        <div className="shrink-0 border-b border-slate-200 px-4 py-5 text-center dark:border-slate-800">
+          <p className="text-2xl font-extrabold tracking-wide text-slate-900 dark:text-slate-50">ADMIN PANEL</p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">{navList}</div>
         <div className="mt-auto shrink-0 border-t border-slate-200 p-3 dark:border-slate-800">
@@ -122,7 +113,7 @@ export default function AdminLayout() {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <p className="flex-1 truncate text-sm font-extrabold">Admin Officer</p>
+          <p className="flex-1 text-center text-xl font-extrabold tracking-wide">ADMIN PANEL</p>
           <Link
             to="/admin/review"
             className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-bold text-white"
@@ -140,11 +131,8 @@ export default function AdminLayout() {
               className="flex h-full min-h-0 w-72 max-w-[85vw] flex-col bg-slate-100 dark:bg-slate-900"
               onClick={(event) => event.stopPropagation()}
             >
-              <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <BrandMark className="h-9 w-9 shrink-0" />
-                  <p className="text-sm font-extrabold">Admin Officer</p>
-                </div>
+              <div className="flex shrink-0 items-center border-b border-slate-200 px-4 py-4 dark:border-slate-800">
+                <p className="flex-1 text-center text-2xl font-extrabold tracking-wide">ADMIN PANEL</p>
                 <button
                   type="button"
                   onClick={() => setMenuOpen(false)}

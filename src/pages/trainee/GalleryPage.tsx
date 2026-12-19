@@ -29,8 +29,7 @@ export default function GalleryPage() {
   return (
     <section aria-label="Gallery">
       <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-50">Gallery</h1>
-      <p className="mb-5 mt-1 text-sm text-slate-500 dark:text-slate-400">Photos from events, tasks, debates and sessions.</p>
-      <GalleryGrid photos={photos} />
+      <GalleryGrid photos={photos} showFilters={false} />
     </section>
   );
 }

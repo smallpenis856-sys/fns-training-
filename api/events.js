@@ -5,6 +5,7 @@ import { getActor, logActivity, requireAdmin } from '../server/lib/auth.js';
 import { recomputeEventPoints } from '../server/lib/points.js';
 import { createEventImageUploadTarget, getEventImageViewUrl } from '../server/lib/upload.js';
 import { approvalFields, sendPublishedContentEmails } from '../server/lib/approval.js';
+import { handleEventFeedback } from '../server/lib/event-feedback.js';
 
 function validAnnouncementDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00Z`).getTime());
@@ -37,6 +38,8 @@ export default async function handler(req, res) {
     const actor = await getActor(req);
     if (!actor) return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
     const isAdmin = actor.role === 'admin';
+
+    if (req.query.action === 'feedback') return await handleEventFeedback(req, res, actor);
 
     if (req.method === 'POST' && req.query.action === 'rsvp') {
       if (actor.role !== 'trainee') return res.status(403).json({ error: 'Only trainees can submit an RSVP.' });

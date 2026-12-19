@@ -1,6 +1,5 @@
-import supabase from './db-client.js';
-import { applyCors, handleOptions, pktDateString } from '../server/lib/util.js';
-import { getActor } from '../server/lib/auth.js';
+import supabase from '../../api/db-client.js';
+import { pktDateString } from './util.js';
 
 const eligibleEvent = (event) => event?.type === 'professional_visit' && event.feedback_enabled === true;
 const pktDayOffset = (date, days) => {
@@ -9,34 +8,12 @@ const pktDayOffset = (date, days) => {
   return pktDateString(value);
 };
 
-export default async function handler(req, res) {
-  applyCors(res);
-  if (handleOptions(req, res)) return;
+export async function handleEventFeedback(req, res, actor) {
   try {
-    const actor = await getActor(req);
-    if (!actor) return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
     if (!['trainee', 'admin'].includes(actor.role) || actor.is_deleted || (actor.role === 'trainee' && actor.enrollment_status !== 'active')) return res.status(403).json({ error: 'Active portal access required.' });
-
-    if (req.method === 'GET' && req.query.pending === 'true') {
-      if (actor.role !== 'trainee') return res.status(403).json({ error: 'Trainee access required.' });
-      if (!actor.is_lahore) return res.status(200).json({ events: [] });
-      const { data: events, error } = await supabase.from('events').select('id,title,starts_at,recipient_ids')
-        .eq('type', 'professional_visit').eq('feedback_enabled', true).eq('approval_status', 'approved');
-      if (error) throw error;
-      const today = pktDateString(new Date());
-      const eligible = (events || []).filter((event) => pktDayOffset(pktDateString(new Date(event.starts_at)), 1) <= today
-        && (!actor.created_at || pktDateString(new Date(actor.created_at)) <= pktDateString(new Date(event.starts_at))));
-      if (!eligible.length) return res.status(200).json({ events: [] });
-      const ids = eligible.map((event) => event.id);
-      const { data: submitted, error: submittedError } = await supabase.from('event_feedback').select('event_id').eq('trainee_id', actor.id).in('event_id', ids);
-      if (submittedError) throw submittedError;
-      const done = new Set((submitted || []).map((row) => row.event_id));
-      return res.status(200).json({ events: eligible.filter((event) => !done.has(event.id)).map((event) => ({ id: event.id, title: event.title, event_date: event.starts_at })) });
-    }
-
     const eventId = Number(req.query.eventId || req.body?.event_id);
     if (!Number.isInteger(eventId) || eventId <= 0) return res.status(400).json({ error: 'Choose a valid event.' });
-    const { data: event, error: eventError } = await supabase.from('events').select('id,type,title,starts_at,recipient_ids,feedback_enabled,approval_status').eq('id', eventId).maybeSingle();
+    const { data: event, error: eventError } = await supabase.from('events').select('id,type,title,starts_at,feedback_enabled,approval_status').eq('id', eventId).maybeSingle();
     if (eventError) throw eventError;
     if (!eligibleEvent(event) || event.approval_status !== 'approved') return res.status(404).json({ error: 'Feedback is unavailable for this event.' });
 

@@ -37,12 +37,12 @@ export function EventFeedCard({ event, highlighted = false, pendingFeedback = fa
   useEffect(() => { if (openFeedback && pendingFeedback) setFeedbackOpen(true); }, [openFeedback, pendingFeedback]);
   useEffect(() => {
     if (!event.feedback_enabled) return;
-    void apiGet<{ comments: typeof comments }>(`/api/event-feedback?eventId=${event.id}`).then((result) => setComments(result.comments)).catch(() => {});
+    void apiGet<{ comments: typeof comments }>(`/api/events?action=feedback&eventId=${event.id}`).then((result) => setComments(result.comments)).catch(() => {});
   }, [event.feedback_enabled, event.id]);
   const submitFeedback = async () => {
     setFeedbackBusy(true); setFeedbackError('');
     try {
-      const result = await apiSend<{ feedback: (typeof comments)[number] }>(`/api/event-feedback?eventId=${event.id}`, 'POST', { event_id: event.id, attended, comment });
+      const result = await apiSend<{ feedback: (typeof comments)[number] }>(`/api/events?action=feedback&eventId=${event.id}`, 'POST', { event_id: event.id, attended, comment });
       setComments((current) => [result.feedback, ...current]); setComment(''); setFeedbackOpen(false);
       window.dispatchEvent(new Event('event-feedback-submitted'));
       toast.push('Feedback submitted.', 'success');

@@ -4,7 +4,7 @@ import { Eye, EyeOff, Lock, User, AlertCircle, MessageCircle } from 'lucide-reac
 import { useAuth } from '../contexts/AuthContext';
 import { Button, Card, Field, inputClass } from '../components/ui';
 import { ApiError } from '../lib/api';
-import { BrandMark } from '../components/BrandMark';
+import traineePfp from '../assets/trainee-pfp.png';
 
 const ADMIN_WHATSAPP = 'https://wa.me/923332288877';
 
@@ -49,7 +49,7 @@ export default function Login() {
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <BrandMark className="h-16 w-16" />
+          <img src={traineePfp} alt="E Training Program" className="h-16 w-16 object-contain" />
           <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50">
             E Training Program
           </h1>

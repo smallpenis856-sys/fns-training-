@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BadgeCheck, LogOut, Menu, X, ClipboardList, CalendarDays, BarChart3, ChevronDown, Video } from 'lucide-react';
+import { BadgeCheck, LogOut, Menu, X, ClipboardList, CalendarDays, BarChart3, ChevronDown, Video, Mic2 } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { apiGet, apiSend } from '../lib/api';
@@ -34,6 +34,7 @@ const navItems = [
   { path: '/trainee/tasks', label: 'Tasks', Icon: ClipboardList },
   { path: '/trainee/events', label: 'Events', Icon: CalendarDays },
   { path: '/trainee/sessions', label: 'Sessions', Icon: Video },
+  { path: '/trainee/debates', label: 'Debates / Public Speaking', Icon: Mic2 },
   { path: '/trainee/progress', label: 'Progress & leaderboard', Icon: BarChart3 },
 ];
 
@@ -110,8 +111,10 @@ export default function TraineeDashboard() {
     } else {
       const event = data?.events.find((item) => item.id === notice.targetId);
       const filter = event && new Date(event.starts_at).getTime() < now ? 'past' : 'upcoming';
-      const isSession = event && ['learning_session', 'public_speaking_talk', 'workshop_other'].includes(event.type);
-      navigate(isSession ? '/trainee/sessions' : '/trainee/events', { state: { targetType: 'event', targetId: notice.targetId, filter, openFeedback: notice.kind === 'feedback' } });
+      const isDebate = event?.type === 'public_speaking_talk';
+      const isSession = event && ['learning_session', 'workshop_other'].includes(event.type);
+      const destination = isDebate ? '/trainee/debates' : isSession ? '/trainee/sessions' : '/trainee/events';
+      navigate(destination, { state: { targetType: 'event', targetId: notice.targetId, filter, openFeedback: notice.kind === 'feedback' } });
     }
   };
   const accountActions = <div className="relative border-t border-slate-200 pt-3 dark:border-slate-800">

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Pencil, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Heart, Pencil, Trash2, X } from 'lucide-react';
 import type { GalleryCategory, GalleryPhoto } from '../lib/types';
 import { useScrollLock } from '../lib/useScrollLock';
+import { apiSend } from '../lib/api';
+import { useToast } from '../contexts/ToastContext';
 
 export const GALLERY_CATEGORIES: Array<{ value: GalleryCategory; label: string }> = [
   { value: 'events', label: 'Events' },
@@ -11,14 +13,6 @@ export const GALLERY_CATEGORIES: Array<{ value: GalleryCategory; label: string }
 ];
 
 const categoryLabel = (category: GalleryCategory) => GALLERY_CATEGORIES.find((c) => c.value === category)?.label || category;
-
-const dayStart = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
-const dateGroupLabel = (date: Date) => {
-  const diff = Math.round((dayStart(new Date()).getTime() - dayStart(date).getTime()) / 86400000);
-  if (diff === 0) return 'Today';
-  if (diff === 1) return 'Yesterday';
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-};
 
 export const DECK_TRANSFORMS = [
   { x: -56, y: 12, rotate: -12 },
@@ -40,18 +34,13 @@ export function GalleryGrid({
   showFilters?: boolean;
   deck?: boolean;
 }) {
+  const toast = useToast();
   const [filter, setFilter] = useState<'all' | GalleryCategory>('all');
   const [selected, setSelected] = useState<GalleryPhoto | null>(null);
   const [deckOpen, setDeckOpen] = useState(false);
+  const [likeOverrides, setLikeOverrides] = useState<Record<number, { count: number; liked: boolean }>>({});
+  const likePending = useRef<Set<number>>(new Set());
   const visible = !showFilters || filter === 'all' ? photos : photos.filter((photo) => photo.category === filter);
-  const deckGroups: Array<{ key: string; label: string; items: GalleryPhoto[] }> = [];
-  for (const photo of [...photos].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())) {
-    const date = new Date(photo.created_at);
-    const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-    const lastGroup = deckGroups[deckGroups.length - 1];
-    if (lastGroup && lastGroup.key === key) lastGroup.items.push(photo);
-    else deckGroups.push({ key, label: dateGroupLabel(date), items: [photo] });
-  }
 
   useScrollLock(Boolean(selected) || deckOpen);
   useEffect(() => {
@@ -62,6 +51,24 @@ export function GalleryGrid({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selected, deckOpen]);
+
+  const likeStateOf = (photo: GalleryPhoto) => likeOverrides[photo.id] ?? { count: photo.like_count ?? 0, liked: Boolean(photo.liked_by_me) };
+
+  const toggleLike = async (photo: GalleryPhoto) => {
+    if (likePending.current.has(photo.id)) return;
+    likePending.current.add(photo.id);
+    const previous = likeStateOf(photo);
+    setLikeOverrides((current) => ({ ...current, [photo.id]: { count: Math.max(0, previous.count + (previous.liked ? -1 : 1)), liked: !previous.liked } }));
+    try {
+      const result = await apiSend<{ liked: boolean; like_count: number }>('/api/gallery?action=like', 'POST', { photoId: photo.id });
+      setLikeOverrides((current) => ({ ...current, [photo.id]: { count: result.like_count, liked: result.liked } }));
+    } catch {
+      setLikeOverrides((current) => ({ ...current, [photo.id]: previous }));
+      toast.push('Like save nahi ho saka. Dobara try karein.', 'error');
+    } finally {
+      likePending.current.delete(photo.id);
+    }
+  };
 
   const lightbox = selected ? (
     <div
@@ -77,13 +84,21 @@ export function GalleryGrid({
       <img
         src={selected.url}
         alt={selected.title}
-        onClick={(eventClick) => eventClick.stopPropagation()}
-        className="max-h-[78dvh] w-auto max-w-full rounded-[24px] object-contain"
+        onClick={(eventClick) => { eventClick.stopPropagation(); if (deck) void toggleLike(selected); }}
+        className={`max-h-[78dvh] w-auto max-w-full rounded-[24px] object-contain ${deck ? 'cursor-pointer' : ''}`}
       />
       <div className="mt-4 max-w-xl text-center" onClick={(eventClick) => eventClick.stopPropagation()}>
         <p className="font-bold text-white">{selected.title}</p>
         <p className="mt-0.5 text-xs font-bold uppercase tracking-wide text-emerald-300">{categoryLabel(selected.category)}</p>
         {selected.caption ? <p className="mt-1.5 text-sm leading-relaxed text-white/80">{selected.caption}</p> : null}
+        {deck ? (
+          <div className="mt-3">
+            <button type="button" onClick={() => void toggleLike(selected)} aria-pressed={likeStateOf(selected).liked} aria-label={likeStateOf(selected).liked ? 'Unlike this photo' : 'Like this photo'} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-bold text-white transition hover:bg-white/20 active:scale-95">
+              <Heart className={`h-5 w-5 ${likeStateOf(selected).liked ? 'fill-rose-500 text-rose-500' : ''}`} />
+              {likeStateOf(selected).count}
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   ) : null;
@@ -120,30 +135,29 @@ export function GalleryGrid({
             <p className="mt-1 text-center text-sm font-medium text-slate-500 dark:text-slate-400">Tap the stack to browse all photos</p>
 
             {deckOpen ? (
-              <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-3 sm:p-5" role="dialog" aria-modal="true" aria-label="All gallery photos" onClick={() => setDeckOpen(false)}>
-                <div className="max-h-[94dvh] w-full max-w-4xl overflow-y-auto rounded-[24px] bg-white p-4 shadow-2xl dark:bg-slate-900 sm:p-5" onClick={(eventClick) => eventClick.stopPropagation()}>
-                  <div className="mb-4 flex items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">Gallery</h2>
-                      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{photos.length} photo{photos.length === 1 ? '' : 's'}</p>
-                    </div>
-                    <button type="button" onClick={() => setDeckOpen(false)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 transition hover:bg-slate-200 active:scale-95 dark:bg-slate-800 dark:text-slate-200" aria-label="Close gallery">
-                      <X className="h-5 w-5" />
-                    </button>
-                  </div>
-                  <div className="space-y-5">
-                    {deckGroups.map((group) => (
-                      <section key={group.key} aria-label={group.label}>
-                        <h3 className="mb-2 text-sm font-extrabold text-slate-800 dark:text-slate-100">{group.label}</h3>
-                        <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-                          {group.items.map((photo) => (
-                            <button key={photo.id} type="button" onClick={() => setSelected(photo)} className="block w-full cursor-pointer overflow-hidden rounded-lg" aria-label={`View photo: ${photo.title}`}>
-                              <img src={photo.url} alt={photo.title} loading="lazy" className="aspect-[3/4] w-full object-cover" />
-                            </button>
-                          ))}
-                        </div>
-                      </section>
-                    ))}
+              <div className="fixed inset-0 z-[120] overflow-y-auto bg-black" role="dialog" aria-modal="true" aria-label="All gallery photos" onClick={() => setDeckOpen(false)}>
+                <div className="sticky top-0 z-10 flex items-center justify-between bg-black/90 px-3 py-2.5 backdrop-blur" onClick={(eventClick) => eventClick.stopPropagation()}>
+                  <span className="text-sm font-bold text-white">Gallery</span>
+                  <button type="button" onClick={() => setDeckOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 active:scale-95" aria-label="Close gallery">
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                <div className="mx-auto w-full max-w-4xl px-1.5 pb-3 pt-1.5 sm:px-2" onClick={(eventClick) => eventClick.stopPropagation()}>
+                  <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                    {photos.map((photo) => {
+                      const like = likeStateOf(photo);
+                      return (
+                        <button key={photo.id} type="button" onClick={() => setSelected(photo)} className="relative block w-full cursor-pointer overflow-hidden rounded-[16px] sm:rounded-[20px]" aria-label={`View photo: ${photo.title}`}>
+                          <img src={photo.url} alt={photo.title} loading="lazy" className="aspect-[3/4] w-full object-cover" />
+                          {like.count > 0 ? (
+                            <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">
+                              <Heart className={`h-3 w-3 ${like.liked ? 'fill-rose-500 text-rose-500' : 'fill-white text-white'}`} />
+                              {like.count}
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

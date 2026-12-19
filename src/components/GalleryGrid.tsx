@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Pencil, Share2, Sparkles, Trash2, X } from 'lucide-react';
+import { Pencil, Trash2, X } from 'lucide-react';
 import type { GalleryCategory, GalleryPhoto } from '../lib/types';
 import { useScrollLock } from '../lib/useScrollLock';
-import { useToast } from '../contexts/ToastContext';
 
 export const GALLERY_CATEGORIES: Array<{ value: GalleryCategory; label: string }> = [
   { value: 'events', label: 'Events' },
@@ -12,6 +11,14 @@ export const GALLERY_CATEGORIES: Array<{ value: GalleryCategory; label: string }
 ];
 
 const categoryLabel = (category: GalleryCategory) => GALLERY_CATEGORIES.find((c) => c.value === category)?.label || category;
+
+const dayStart = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+const dateGroupLabel = (date: Date) => {
+  const diff = Math.round((dayStart(new Date()).getTime() - dayStart(date).getTime()) / 86400000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+};
 
 const DECK_TRANSFORMS = [
   { x: -56, y: 12, rotate: -12 },
@@ -33,11 +40,18 @@ export function GalleryGrid({
   showFilters?: boolean;
   deck?: boolean;
 }) {
-  const toast = useToast();
   const [filter, setFilter] = useState<'all' | GalleryCategory>('all');
   const [selected, setSelected] = useState<GalleryPhoto | null>(null);
   const [deckOpen, setDeckOpen] = useState(false);
   const visible = !showFilters || filter === 'all' ? photos : photos.filter((photo) => photo.category === filter);
+  const deckGroups: Array<{ key: string; label: string; items: GalleryPhoto[] }> = [];
+  for (const photo of [...photos].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())) {
+    const date = new Date(photo.created_at);
+    const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    const lastGroup = deckGroups[deckGroups.length - 1];
+    if (lastGroup && lastGroup.key === key) lastGroup.items.push(photo);
+    else deckGroups.push({ key, label: dateGroupLabel(date), items: [photo] });
+  }
 
   useScrollLock(Boolean(selected) || deckOpen);
   useEffect(() => {
@@ -48,45 +62,6 @@ export function GalleryGrid({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selected, deckOpen]);
-
-  const sharePhoto = async (photo: GalleryPhoto, mode: 'share' | 'story') => {
-    const isAbort = (err: unknown) => err instanceof Error && err.name === 'AbortError';
-    try {
-      const blob = await (await fetch(photo.url)).blob();
-      const file = new File([blob], photo.file_name || 'gallery-photo.jpg', { type: blob.type || photo.mime_type || 'image/jpeg' });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: photo.title, text: photo.caption || undefined });
-        return;
-      }
-    } catch (err) {
-      if (isAbort(err)) return;
-    }
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: photo.title, text: photo.caption || undefined, url: photo.url });
-        return;
-      }
-      throw new Error('Web Share unavailable');
-    } catch (err) {
-      if (isAbort(err)) return;
-    }
-    if (mode === 'story') {
-      const link = document.createElement('a');
-      link.href = photo.url;
-      link.download = photo.file_name || 'gallery-photo.jpg';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      toast.push('Photo downloaded — add it to your story from your photos.', 'success');
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(photo.url);
-      toast.push('Photo link copied.', 'success');
-    } catch {
-      toast.push('Could not share this photo.', 'error');
-    }
-  };
 
   const lightbox = selected ? (
     <div
@@ -156,28 +131,18 @@ export function GalleryGrid({
                       <X className="h-5 w-5" />
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                    {photos.map((photo) => (
-                      <article key={photo.id} className="overflow-hidden rounded-[20px] bg-white ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-white/10">
-                        <button type="button" onClick={() => setSelected(photo)} className="block w-full cursor-pointer" aria-label={`View photo: ${photo.title}`}>
-                          <img src={photo.url} alt={photo.title} loading="lazy" className="aspect-square w-full object-cover" />
-                        </button>
-                        <div className="p-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="min-w-0 truncate text-sm font-bold text-slate-900 dark:text-slate-50" title={photo.title}>{photo.title}</p>
-                            <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#146C38] dark:bg-emerald-950/50 dark:text-emerald-300">{categoryLabel(photo.category)}</span>
-                          </div>
-                          {photo.caption ? <p className="mt-1 line-clamp-2 text-xs leading-snug text-slate-500 dark:text-slate-400">{photo.caption}</p> : null}
-                          <div className="mt-2.5 flex gap-2">
-                            <button type="button" onClick={() => void sharePhoto(photo, 'story')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#146C38] px-2 py-1.5 text-xs font-bold text-white transition active:scale-[0.98]">
-                              <Sparkles className="h-3.5 w-3.5" />Add to story
+                  <div className="space-y-5">
+                    {deckGroups.map((group) => (
+                      <section key={group.key} aria-label={group.label}>
+                        <h3 className="mb-2 text-sm font-extrabold text-slate-800 dark:text-slate-100">{group.label}</h3>
+                        <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                          {group.items.map((photo) => (
+                            <button key={photo.id} type="button" onClick={() => setSelected(photo)} className="block w-full cursor-pointer overflow-hidden rounded-lg" aria-label={`View photo: ${photo.title}`}>
+                              <img src={photo.url} alt={photo.title} loading="lazy" className="aspect-[3/4] w-full object-cover" />
                             </button>
-                            <button type="button" onClick={() => void sharePhoto(photo, 'share')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-[#146C38] px-2 py-1.5 text-xs font-bold text-[#146C38] transition active:scale-[0.98] dark:text-emerald-300">
-                              <Share2 className="h-3.5 w-3.5" />Share
-                            </button>
-                          </div>
+                          ))}
                         </div>
-                      </article>
+                      </section>
                     ))}
                   </div>
                 </div>

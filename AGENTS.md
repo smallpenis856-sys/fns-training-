@@ -30,3 +30,7 @@ Take the first option that fully works:
 Never cut: validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration real hardware needs, anything the user asked for.
 
 (Yes, this file also applies to agents working on the ponytail repo itself. Especially to them.)
+
+## Deployment preference (owner instruction, 2026-12-19)
+
+After any portal change that builds (`npm run build` passes) and the user has not said "live na karo / sirf preview", deploy to production by default — do not wait to be asked again: commit on the working branch, open a PR into `main`, merge it, let Vercel deploy `fns-training`, wait for READY/PROMOTED, verify https://www.fnstraining.online/, and give the live link in the reply.

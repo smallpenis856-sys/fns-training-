@@ -142,7 +142,7 @@ export default function TraineeDashboard() {
         <nav className="space-y-1" aria-label="Student sections">{navItems.map(({ path, label, Icon }) => <button key={path} type="button" onClick={() => go(path)} className={`flex w-full items-center gap-3 rounded-full px-3.5 py-3 text-left text-sm font-semibold transition-colors ${location.pathname === path ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800'}`}><Icon className="h-5 w-5 shrink-0" /><span>{label}</span></button>)}</nav>
         <div className="mt-auto"><a href={waHref} target="_blank" rel="noreferrer" className="mb-2 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-emerald-800 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/50"><WhatsAppIcon className="h-7 w-7" /><span><span className="block">WhatsApp Help</span><span className="block text-[11px] font-normal text-slate-500 dark:text-slate-400">Contact Support</span></span></a>{accountActions}</div>
       </aside>
-      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 space-y-6 px-4 py-6 sm:px-6"><Outlet context={context} /></main>
+      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 space-y-6 px-4 pb-6 pt-10 sm:px-6"><Outlet context={context} /></main>
     </div>
     {studentNavOpen ? <div className="fixed inset-0 z-50 flex bg-slate-950/60 lg:hidden" onClick={() => setStudentNavOpen(false)}>
       <div className="flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto bg-slate-100 p-3 dark:bg-slate-900" onClick={(event) => event.stopPropagation()}>

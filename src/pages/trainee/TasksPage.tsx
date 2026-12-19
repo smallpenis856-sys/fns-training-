@@ -44,7 +44,6 @@ export default function TasksPage() {
 
         {pinnedAnnouncements.length > 0 ? (
           <section className="space-y-2.5 pt-2" aria-label="Pinned announcements">
-            <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">Pinned Announcements</h2>
             {pinnedAnnouncements.map((event) => <EventFeedCard key={`event-${event.id}`} event={event} highlighted={highlightedId === event.id} />)}
           </section>
         ) : null}

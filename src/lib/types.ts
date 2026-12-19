@@ -158,6 +158,8 @@ export interface GalleryPhoto {
   file_name: string;
   mime_type?: string;
   created_at: string;
+  like_count?: number;
+  liked_by_me?: boolean;
 }
 
 export interface ProgressSummary {

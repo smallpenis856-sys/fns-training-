@@ -135,10 +135,10 @@ export function GalleryGrid({
             <p className="mt-1 text-center text-sm font-medium text-slate-500 dark:text-slate-400">Tap the stack to browse all photos</p>
 
             {deckOpen ? (
-              <div className="fixed inset-0 z-[120] overflow-y-auto bg-black" role="dialog" aria-modal="true" aria-label="All gallery photos" onClick={() => setDeckOpen(false)}>
-                <div className="sticky top-0 z-10 flex items-center justify-between bg-black/90 px-3 py-2.5 backdrop-blur" onClick={(eventClick) => eventClick.stopPropagation()}>
-                  <span className="text-sm font-bold text-white">Gallery</span>
-                  <button type="button" onClick={() => setDeckOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 active:scale-95" aria-label="Close gallery">
+              <div className="fixed inset-0 z-[120] overflow-y-auto bg-[#f4f7f4]" role="dialog" aria-modal="true" aria-label="All gallery photos" onClick={() => setDeckOpen(false)}>
+                <div className="sticky top-0 z-10 flex items-center justify-between bg-[#f4f7f4]/90 px-3 py-2.5 backdrop-blur" onClick={(eventClick) => eventClick.stopPropagation()}>
+                  <span className="text-sm font-bold text-slate-900 dark:text-slate-50">Gallery</span>
+                  <button type="button" onClick={() => setDeckOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100 active:scale-95" aria-label="Close gallery">
                     <X className="h-5 w-5" />
                   </button>
                 </div>

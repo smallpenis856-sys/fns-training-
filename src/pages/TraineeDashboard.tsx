@@ -34,7 +34,7 @@ const navItems = [
   { path: '/trainee/tasks', label: 'Tasks', Icon: ClipboardList },
   { path: '/trainee/events', label: 'Events', Icon: CalendarDays },
   { path: '/trainee/sessions', label: 'Sessions', Icon: Video },
-  { path: '/trainee/debates', label: 'Debates / Public Speaking', Icon: Mic2 },
+  { path: '/trainee/debates', label: 'Debate', Icon: Mic2 },
   { path: '/trainee/progress', label: 'Progress & leaderboard', Icon: BarChart3 },
 ];
 

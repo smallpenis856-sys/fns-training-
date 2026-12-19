@@ -47,7 +47,7 @@ const CERT_CSS = `
 }
 .cs-cert-wrap { position: relative; margin-top: 42px; width: min(80%, 620px); flex: none; }
 .cs-actions {
-  position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: -36px; transform: translateX(-50%);
   display: flex; align-items: center; gap: 8px;
 }
 .cs-btn {
@@ -74,7 +74,9 @@ const CERT_CSS = `
 @keyframes cs-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .cs-sheet { animation: none; } }
 .cs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.cs-coming { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; margin: 0; padding: 68px 0 36px; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .04em; color: #6a6f74; }
+.cs-coming { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 68px 0 36px; text-align: center; font-family: 'Inter', system-ui, sans-serif; font-size: clamp(40px, 11.5vw, 62px); font-weight: 900; line-height: 1.02; letter-spacing: -0.01em; color: #101318; }
+.cs-coming-line { display: block; }
+.cs-coming-o { display: inline-block; transform: scaleX(2.8); margin: 0 .5em; }
 .cert-root {
   position: relative; flex: none;
   box-shadow: 0 34px 84px -18px rgba(14,20,30,.46), 0 12px 26px -8px rgba(14,20,30,.22);
@@ -356,7 +358,7 @@ export default function CertificatePage() {
             </div>
           </div>
           <div className="cs-actions">
-            {(['pdf', 'image'] as ExportKind[]).map((kind) => (
+            {(['image'] as ExportKind[]).map((kind) => (
               <button
                 key={kind}
                 type="button"
@@ -371,7 +373,10 @@ export default function CertificatePage() {
             ))}
           </div>
         </div>
-        <p className="cs-coming">Coming Soon</p>
+        <p className="cs-coming">
+          <span className="cs-coming-line">C<span className="cs-coming-o">O</span>MING</span>
+          <span className="cs-coming-line">SO<span className="cs-coming-o">O</span>N</span>
+        </p>
         <p className="cs-sr" role="status" aria-live="polite">{status}</p>
       </div>
       <div className="cert-export-host" aria-hidden="true">

@@ -44,7 +44,7 @@ export default function DebatesPage() {
   return <section className="space-y-4" aria-label="Debate">
     <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-50">Debate</h1>
     <div className="inline-flex rounded-full bg-slate-100 p-1 dark:bg-slate-800" role="group" aria-label="Filter debates by date">
-      {(['upcoming', 'past'] as const).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-full px-4 py-2 text-sm font-semibold capitalize transition ${filter === value ? 'bg-white text-teal-700 shadow-sm dark:bg-slate-700 dark:text-teal-200' : 'text-slate-600 dark:text-slate-300'}`}>{value}</button>)}
+      {(['upcoming', 'past'] as const).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-full px-4 py-2 text-sm font-semibold capitalize transition ${filter === value ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}`}>{value}</button>)}
     </div>
     {debates.map((debate) => <EventFeedCard key={debate.id} event={debate} highlighted={highlightedId === debate.id} />)}
     {debates.length === 0 ? <Card className="p-8 text-center"><p className="font-bold text-slate-800 dark:text-slate-100">No {filter} debates</p></Card> : null}

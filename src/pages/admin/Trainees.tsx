@@ -63,6 +63,7 @@ function TraineeForm({
   const [rollNumber, setRollNumber] = useState('');
   const [batch, setBatch] = useState('');
   const [department, setDepartment] = useState('');
+  const [isLahore, setIsLahore] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -76,6 +77,7 @@ function TraineeForm({
     setRollNumber(trainee?.roll_number || '');
     setBatch(trainee?.batch || '');
     setDepartment(trainee?.department || '');
+    setIsLahore(trainee?.is_lahore === true);
     setUsername(trainee?.username || '');
     setPassword(trainee ? '' : randomPassword());
     setShowPassword(false);
@@ -107,6 +109,7 @@ function TraineeForm({
           roll_number: rollNumber,
           batch,
           department,
+          is_lahore: isLahore,
           username,
           password: password.trim() || undefined,
         });
@@ -118,6 +121,7 @@ function TraineeForm({
           roll_number: rollNumber,
           batch,
           department,
+          is_lahore: isLahore,
           username,
           password,
         });
@@ -180,6 +184,10 @@ function TraineeForm({
         <Field label="Department">
           <input className={inputClass} value={department} onChange={(event) => setDepartment(event.target.value)} placeholder="e.g. Computer Science" />
         </Field>
+        <label className="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200">
+          <input type="checkbox" checked={isLahore} onChange={(event) => setIsLahore(event.target.checked)} className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500" />
+          Based in Lahore
+        </label>
         <Field label="Username" required error={errors.username} hint="The trainee signs in with this username.">
           <input
             className={inputClass}
@@ -676,6 +684,15 @@ export default function Trainees() {
     }
   };
 
+  const toggleLahore = async (trainee: AdminTrainee) => {
+    try {
+      await apiSend('/api/trainees', 'PUT', { id: trainee.id, is_lahore: !trainee.is_lahore });
+      await load();
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not update Lahore status.', 'error');
+    }
+  };
+
   const remove = async () => {
     if (!deleting) return;
     setBusy(true);
@@ -824,6 +841,9 @@ export default function Trainees() {
                             <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                               {trainee.is_deleted ? 'Login access removed' : `@${trainee.username}`}
                             </p>
+                            <button type="button" onClick={() => void toggleLahore(trainee)} className={`mt-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${trainee.is_lahore ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-200' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`} aria-label={`${trainee.is_lahore ? 'Remove Lahore flag from' : 'Mark as based in Lahore'} ${trainee.full_name}`}>
+                              {trainee.is_lahore ? 'Lahore' : 'Set Lahore'}
+                            </button>
                           </div>
                         </div>
                       </td>

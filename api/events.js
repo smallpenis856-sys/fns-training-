@@ -67,7 +67,7 @@ export default async function handler(req, res) {
               .in('event_id', ids)
           : { data: [] };
         return res.status(200).json({
-          events: (events || []).filter((e) => e.approval_status === 'approved' && (!e.recipient_ids || e.recipient_ids.includes(actor.id))).map((e) => ({
+          events: (events || []).filter((e) => e.approval_status === 'approved' && (e.type === 'professional_visit' || !e.recipient_ids || e.recipient_ids.includes(actor.id))).map((e) => ({
             ...e,
             my_attendance: (mine || []).find((m) => m.event_id === e.id)?.status || null,
           })),
@@ -81,7 +81,7 @@ export default async function handler(req, res) {
       ]);
       const { data: trainees } = await supabase
         .from('profiles')
-        .select('id,full_name,username,roll_number')
+        .select('id,full_name,username,roll_number,is_lahore,created_at')
         .eq('role', 'trainee')
         .eq('is_deleted', false)
         .eq('enrollment_status', 'active')
@@ -201,7 +201,7 @@ export default async function handler(req, res) {
       const targetIds = recipientIds.length ? recipientIds : (activeRecipients || []).map((trainee) => trainee.id);
       const { data: event, error } = await supabase
         .from('events')
-        .insert({ type, title, starts_at: startsAt, announcement_date: announcementDate, announcement_time: announcementTime, message, speaker_name: ['learning_session', 'workshop_other'].includes(type) ? String(body.speakerName || '').trim() || null : null, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds, is_pinned: type === 'announcement' && Boolean(body.isPinned), send_email_on_publish: Boolean(body.sendEmailOnPublish), email_sent_at: null, ...await approvalFields(admin.id) })
+        .insert({ type, title, starts_at: startsAt, announcement_date: announcementDate, announcement_time: announcementTime, message, speaker_name: ['learning_session', 'workshop_other'].includes(type) ? String(body.speakerName || '').trim() || null : null, image_url: imageUrl || null, location: String(body.location || '').trim() || null, recipient_ids: targetIds, feedback_enabled: type === 'professional_visit' ? body.feedbackEnabled !== false : false, is_pinned: type === 'announcement' && Boolean(body.isPinned), send_email_on_publish: Boolean(body.sendEmailOnPublish), email_sent_at: null, ...await approvalFields(admin.id) })
         .select()
         .single();
       if (error) throw error;
@@ -256,6 +256,7 @@ export default async function handler(req, res) {
         image_url: String(body.imageUrl ?? existing.image_url ?? '').trim() || null,
         is_pinned: type === 'announcement' ? body.isPinned === undefined ? Boolean(existing.is_pinned) : Boolean(body.isPinned) : false,
         recipient_ids: targetIds,
+        feedback_enabled: type === 'professional_visit' && existing.feedback_enabled === true,
         send_email_on_publish: body.sendEmailOnPublish === undefined ? Boolean(existing.send_email_on_publish) : Boolean(body.sendEmailOnPublish),
         email_sent_at: existing.email_sent_at || null,
         ...await approvalFields(admin.id, { forceApproval: true }),

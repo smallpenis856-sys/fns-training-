@@ -59,6 +59,11 @@ export default function TraineeDashboard() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    window.addEventListener('event-feedback-submitted', refresh);
+    return () => window.removeEventListener('event-feedback-submitted', refresh);
+  }, [load]);
   useScrollLock(studentNavOpen);
 
   const notices: Notice[] = useMemo(() => {
@@ -78,28 +83,35 @@ export default function TraineeDashboard() {
       if (timer.ms < 48 * 3600000) list.push({ id: notificationId, notificationId, targetType: 'task', targetId: task.id, title: task.title, kind: 'due', detail: timer.text });
     });
     data.events.forEach((event) => {
+      if (event.type === 'professional_visit' && !data.profile.is_lahore) return;
       const startsAt = new Date(event.starts_at).getTime();
       const notificationId = `event:${event.id}`;
       if (readIds.has(notificationId) || startsAt < now - 7 * 86400000 || startsAt > now + 48 * 3600000) return;
       list.push({ id: notificationId, notificationId, targetType: 'event', targetId: event.id, title: event.title, kind: startsAt < now ? 'overdue' : 'due', detail: startsAt < now ? 'Event has passed' : `Upcoming · ${new Date(event.starts_at).toLocaleString()}` });
     });
+    (data.pending_feedback_events || []).forEach((event) => list.push({
+      id: `feedback:${event.id}`, notificationId: `feedback:${event.id}`, targetType: 'event', targetId: event.id,
+      title: `How was ${event.title}?`, kind: 'feedback', detail: 'Share your event feedback',
+    }));
     return list;
   }, [data, now]);
 
   const waHref = whatsappLink(settings?.admin_whatsapp || data?.settings.admin_whatsapp || '', `Hi, I am ${profile?.full_name || ''} (username: ${profile?.username || ''}). I need help with: `);
   const go = (path: string) => { navigate(path); setStudentNavOpen(false); setAccountMenuOpen(false); };
   const openNotice = async (notice: Notice) => {
-    try {
-      await apiSend('/api/dashboard?part=notification-read', 'POST', { notificationId: notice.notificationId });
-      setData((current) => current ? { ...current, notification_reads: [...new Set([...(current.notification_reads || []), notice.notificationId])] } : current);
-    } catch { /* Navigation remains useful if marking read is temporarily unavailable. */ }
+    if (notice.kind !== 'feedback') {
+      try {
+        await apiSend('/api/dashboard?part=notification-read', 'POST', { notificationId: notice.notificationId });
+        setData((current) => current ? { ...current, notification_reads: [...new Set([...(current.notification_reads || []), notice.notificationId])] } : current);
+      } catch { /* Navigation remains useful if marking read is temporarily unavailable. */ }
+    }
     if (notice.targetType === 'task') {
       navigate('/trainee/tasks', { state: { targetType: 'task', targetId: notice.targetId } });
     } else {
       const event = data?.events.find((item) => item.id === notice.targetId);
       const filter = event && new Date(event.starts_at).getTime() < now ? 'past' : 'upcoming';
       const isSession = event && ['learning_session', 'public_speaking_talk', 'workshop_other'].includes(event.type);
-      navigate(isSession ? '/trainee/sessions' : '/trainee/events', { state: { targetType: 'event', targetId: notice.targetId, filter } });
+      navigate(isSession ? '/trainee/sessions' : '/trainee/events', { state: { targetType: 'event', targetId: notice.targetId, filter, openFeedback: notice.kind === 'feedback' } });
     }
   };
   const accountActions = <div className="relative border-t border-slate-200 pt-3 dark:border-slate-800">

@@ -71,6 +71,11 @@ async function sendWithRetry(transport, message) {
   }
 }
 
+async function emailsEnabled() {
+  const settings = await getSettings();
+  return settings.emails_enabled !== 'false';
+}
+
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 }
@@ -114,6 +119,8 @@ export async function sendEmail({
   traineeId = null,
 }) {
   if (!to) return { skipped: true, reason: 'no recipient' };
+  // Global pause: no log row either, so dedupe keys are not burned and reminders can still fire after emails are re-enabled.
+  if (!(await emailsEnabled())) return { skipped: true, reason: 'emails disabled' };
   if (dedupeKey) {
     const { data: existing } = await supabase
       .from('email_log')
@@ -188,6 +195,7 @@ export async function markSkipped({ dedupeKey, recipient, category, subject }) {
 }
 
 export async function sendQueuedEmails({ id = null } = {}) {
+  if (!(await emailsEnabled())) return { sent: 0, failed: 0, reason: 'Emails are disabled globally. Queued emails were not sent.' };
   const t = getTransporter();
   if (!t) return { sent: 0, failed: 0, reason: 'SMTP is not configured.' };
   let query = supabase.from('email_log').select('id,recipient,subject,body_html,category,trainee_id,dedupe_key').eq('status', 'queued').order('created_at', { ascending: true }).limit(id ? 1 : 500);
@@ -231,6 +239,29 @@ export async function retryEmail(id) {
   if (error) throw error;
   if (!data) return { sent: 0, failed: 0, reason: 'Email is not retryable.' };
   return sendQueuedEmails({ id: data.id });
+}
+
+/** Diagnostic send straight over SMTP. Bypasses the global emails toggle on purpose. */
+export async function sendTestEmail(to) {
+  const t = getTransporter();
+  if (!t) return { failed: true, reason: 'SMTP is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_FROM, then try again.' };
+  const subject = 'Test email - Training Program';
+  const appUrl = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app').replace(/\/$/, '');
+  const body = wrap(subject, {
+    lead: subject,
+    headline: 'Email configuration works',
+    greeting: 'Admin Officer',
+    body: '<p>This is a test email from Training Program Admin Settings. If you received this, your SMTP email configuration is working.</p><p>Test emails are sent directly and work even when global system emails are OFF.</p>',
+    ctaUrl: appUrl,
+    ctaLabel: 'Open the app',
+  });
+  try {
+    const { from, user } = smtpConfig();
+    await sendWithRetry(t, { from: from || user, to, subject, html: body });
+    return { sent: true };
+  } catch (err) {
+    return { failed: true, reason: String(err.message || err).slice(0, 400) };
+  }
 }
 
 export async function hasLog(dedupeKey) {

@@ -10,7 +10,7 @@ import { logActivity, requireAdmin } from '../server/lib/auth.js';
 import { getSettings, setSetting } from '../server/lib/settings.js';
 import { approvalWorkflowEnabled } from '../server/lib/approval.js';
 import { runReminderSweep } from '../server/lib/reminders.js';
-import { retryEmail, sendQueuedEmails, smtpConfigured } from '../server/lib/email.js';
+import { retryEmail, sendQueuedEmails, sendTestEmail, smtpConfigured } from '../server/lib/email.js';
 import { driveStatus } from '../server/lib/drive.js';
 
 const ROW_BYTES_ESTIMATE = 600;
@@ -49,6 +49,7 @@ export default async function handler(req, res) {
             admin_whatsapp: settings.admin_whatsapp,
             admin_name: settings.admin_name,
             require_admin_officer_approval: await approvalWorkflowEnabled(),
+            emails_enabled: settings.emails_enabled !== 'false',
           },
           smtpConfigured: smtpConfigured(),
           reminderHour: Number(process.env.REMINDER_HOUR_PKT || 9),
@@ -157,6 +158,10 @@ export default async function handler(req, res) {
         const { error } = await supabase.from('portal_settings').upsert({ key: 'require_admin_officer_approval', value: body.require_admin_officer_approval, updated_at: new Date().toISOString() }, { onConflict: 'key' });
         if (error) throw error;
       }
+      if (body.emails_enabled !== undefined) {
+        if (typeof body.emails_enabled !== 'boolean') return res.status(400).json({ error: 'Emails enabled setting must be a boolean.' });
+        await setSetting('emails_enabled', body.emails_enabled ? 'true' : 'false');
+      }
       await logActivity({
         actorId: admin.id,
         actorName: admin.full_name,
@@ -194,6 +199,13 @@ export default async function handler(req, res) {
 
       if (action === 'email-sweep') {
         const result = await runReminderSweep({ force: Boolean(body.force) });
+        return res.status(200).json(result);
+      }
+
+      if (action === 'email-test') {
+        const to = String(body.email || '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) return res.status(400).json({ error: 'Please enter a valid email address.' });
+        const result = await sendTestEmail(to);
         return res.status(200).json(result);
       }
 

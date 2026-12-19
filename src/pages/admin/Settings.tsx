@@ -34,6 +34,7 @@ interface SettingsResponse {
     admin_whatsapp: string;
     admin_name: string;
     require_admin_officer_approval: boolean;
+    emails_enabled: boolean;
   };
   smtpConfigured: boolean;
   reminderHour: number;
@@ -112,6 +113,9 @@ export default function Settings() {
   const [officer1Id, setOfficer1Id] = useState('');
   const [officer2Id, setOfficer2Id] = useState('');
   const [approvalEnabled, setApprovalEnabled] = useState(true);
+  const [emailsEnabled, setEmailsEnabled] = useState(true);
+  const [testEmail, setTestEmail] = useState('');
+  const [testBusy, setTestBusy] = useState(false);
   const [newOfficerName, setNewOfficerName] = useState('');
   const [newOfficerUsername, setNewOfficerUsername] = useState('');
   const [newOfficerEmail, setNewOfficerEmail] = useState('');
@@ -141,6 +145,7 @@ export default function Settings() {
       ]);
       setInfo(settingsRes);
       setApprovalEnabled(settingsRes.settings.require_admin_officer_approval !== false);
+      setEmailsEnabled(settingsRes.settings.emails_enabled !== false);
       setStorage(storageRes);
       setEmails(emailRes.emails);
       setOfficers(officerRes.officers);
@@ -213,6 +218,38 @@ export default function Settings() {
       toast.push(err instanceof Error ? err.message : 'Could not update approval workflow.', 'error');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const setEmailsGlobal = async (enabled: boolean) => {
+    const previous = emailsEnabled;
+    setEmailsEnabled(enabled);
+    setBusy(true);
+    try {
+      await apiSend('/api/admin', 'PUT', { emails_enabled: enabled });
+      toast.push(`System emails turned ${enabled ? 'ON' : 'OFF'}`, 'success');
+    } catch (err) {
+      setEmailsEnabled(previous);
+      toast.push(err instanceof Error ? err.message : 'Could not update email setting.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendTestEmailTo = async () => {
+    const to = testEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) {
+      toast.push('Please enter a valid email address for the test.', 'error');
+      return;
+    }
+    setTestBusy(true);
+    try {
+      const res = await apiSend<{ sent?: boolean; failed?: boolean; reason?: string }>('/api/admin?action=email-test', 'POST', { email: to });
+      toast.push(res.reason || (res.sent ? `Test email sent to ${to}.` : 'Test email failed.'), res.failed ? 'error' : 'success');
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not send test email.', 'error');
+    } finally {
+      setTestBusy(false);
     }
   };
 
@@ -348,6 +385,12 @@ export default function Settings() {
   return (
     <div className="space-y-5">
       <PageHeader title="Settings" />
+
+      {!emailsEnabled ? (
+        <p className="rounded-2xl bg-amber-50 p-4 text-sm font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          System emails are OFF — automated emails to trainees and Admin Officers are paused and will not be sent.
+        </p>
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         {TABS.map((item) => (
@@ -611,6 +654,27 @@ export default function Settings() {
 
       {tab === 'emails' ? (
         <Card className="p-5">
+          <div className="mb-5 border-b border-slate-200 pb-5 dark:border-slate-700">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="text-base font-extrabold">System emails</h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{emailsEnabled ? 'ON — Task, event, reminder and admin notification emails are sent as usual.' : 'OFF — All automated emails are blocked. Nothing will be sent to trainees or Admin Officers until you turn this back ON.'}</p>
+                <p className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${emailsEnabled ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'}`}>{emailsEnabled ? 'Emails ON' : 'Emails OFF — paused'}</p>
+              </div>
+              <button type="button" role="switch" aria-checked={emailsEnabled} aria-label="Global system emails" disabled={busy} onClick={() => void setEmailsGlobal(!emailsEnabled)} className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:cursor-wait disabled:opacity-60 ${emailsEnabled ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'}`}>
+                <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${emailsEnabled ? 'translate-x-6' : 'translate-x-1'}`} />
+              </button>
+            </div>
+            <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                  <Field label="Test email address"><input type="email" className={inputClass} value={testEmail} onChange={(event) => setTestEmail(event.target.value)} placeholder="you@example.com" /></Field>
+                </div>
+                <Button onClick={() => void sendTestEmailTo()} loading={testBusy} disabled={!testEmail.trim()}>Send Test Email</Button>
+              </div>
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Test emails go directly through SMTP and work even when global system emails are OFF.</p>
+            </div>
+          </div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Mail className="h-5 w-5 text-teal-600" />
             <h2 className="text-base font-extrabold">Email outbox</h2>

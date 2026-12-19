@@ -89,8 +89,12 @@ export function GalleryGrid({
       />
       <div className="mt-4 max-w-xl text-center" onClick={(eventClick) => eventClick.stopPropagation()}>
         <p className="font-bold text-white">{selected.title}</p>
-        <p className="mt-0.5 text-xs font-bold uppercase tracking-wide text-emerald-300">{categoryLabel(selected.category)}</p>
-        {selected.caption ? <p className="mt-1.5 text-sm leading-relaxed text-white/80">{selected.caption}</p> : null}
+        {!deck ? (
+          <>
+            <p className="mt-0.5 text-xs font-bold uppercase tracking-wide text-emerald-300">{categoryLabel(selected.category)}</p>
+            {selected.caption ? <p className="mt-1.5 text-sm leading-relaxed text-white/80">{selected.caption}</p> : null}
+          </>
+        ) : null}
         {deck ? (
           <div className="mt-3">
             <button type="button" onClick={() => void toggleLike(selected)} aria-pressed={likeStateOf(selected).liked} aria-label={likeStateOf(selected).liked ? 'Unlike this photo' : 'Like this photo'} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-bold text-white transition hover:bg-white/20 active:scale-95">
@@ -137,27 +141,18 @@ export function GalleryGrid({
             {deckOpen ? (
               <div className="fixed inset-0 z-[120] overflow-y-auto bg-[#f4f7f4]" role="dialog" aria-modal="true" aria-label="All gallery photos" onClick={() => setDeckOpen(false)}>
                 <div className="sticky top-0 z-10 flex items-center justify-between bg-[#f4f7f4]/90 px-3 py-2.5 backdrop-blur" onClick={(eventClick) => eventClick.stopPropagation()}>
-                  <span className="text-sm font-bold text-slate-900 dark:text-slate-50">Gallery</span>
+                  <span className="text-2xl font-extrabold text-slate-900 dark:text-slate-50">Gallery</span>
                   <button type="button" onClick={() => setDeckOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100 active:scale-95" aria-label="Close gallery">
                     <X className="h-5 w-5" />
                   </button>
                 </div>
                 <div className="mx-auto w-full max-w-4xl px-1.5 pb-3 pt-1.5 sm:px-2" onClick={(eventClick) => eventClick.stopPropagation()}>
-                  <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-                    {photos.map((photo) => {
-                      const like = likeStateOf(photo);
-                      return (
-                        <button key={photo.id} type="button" onClick={() => setSelected(photo)} className="relative block w-full cursor-pointer overflow-hidden rounded-[16px] sm:rounded-[20px]" aria-label={`View photo: ${photo.title}`}>
-                          <img src={photo.url} alt={photo.title} loading="lazy" className="aspect-[3/4] w-full object-cover" />
-                          {like.count > 0 ? (
-                            <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">
-                              <Heart className={`h-3 w-3 ${like.liked ? 'fill-rose-500 text-rose-500' : 'fill-white text-white'}`} />
-                              {like.count}
-                            </span>
-                          ) : null}
-                        </button>
-                      );
-                    })}
+                  <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 sm:gap-2">
+                    {photos.map((photo) => (
+                      <button key={photo.id} type="button" onClick={() => setSelected(photo)} className="relative block w-full cursor-pointer overflow-hidden rounded-[16px] sm:rounded-[20px]" aria-label={`View photo: ${photo.title}`}>
+                        <img src={photo.url} alt={photo.title} loading="lazy" className="aspect-[3/4] w-full object-cover" />
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>

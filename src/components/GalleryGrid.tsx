@@ -20,7 +20,7 @@ const dateGroupLabel = (date: Date) => {
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 
-const DECK_TRANSFORMS = [
+export const DECK_TRANSFORMS = [
   { x: -56, y: 12, rotate: -12 },
   { x: -18, y: -8, rotate: -4 },
   { x: 20, y: -4, rotate: 5 },

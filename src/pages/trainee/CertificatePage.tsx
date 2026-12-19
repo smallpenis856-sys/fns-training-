@@ -30,7 +30,7 @@ const CERT_CSS = `
 .cs-sheet, .cs-sheet *, .cert, .cert * { box-sizing: border-box; }
 .cs-sheet {
   display: flex; flex-direction: column; align-items: center;
-  width: 100%; margin: 0 auto;
+  width: 100%; min-height: 100%; margin: 0 auto -24px;
   overflow: hidden; border-radius: 31px 31px 0 0;
   background: #f7f7f8; padding-bottom: 26px;
   border: 1px solid #e3e5e2; border-bottom: 0;
@@ -71,7 +71,7 @@ const CERT_CSS = `
 .cs-btn .ic-error { color: #c8382f; }
 @keyframes cs-spin { to { transform: rotate(360deg); } }
 .cs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.cs-coming { margin: 42px 0 0; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .04em; color: #6a6f74; }
+.cs-coming { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; margin: 0; padding: 68px 0 36px; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .04em; color: #6a6f74; }
 .cert-root {
   position: relative; flex: none;
   box-shadow: 0 34px 84px -18px rgba(14,20,30,.46), 0 12px 26px -8px rgba(14,20,30,.22);
@@ -341,7 +341,7 @@ export default function CertificatePage() {
   const visibleScale = visibleW / CERT_W;
 
   return (
-    <section aria-label="Your certificate">
+    <section aria-label="Your certificate" className="h-full">
       <style>{CERT_CSS}</style>
       <div className="cs-sheet">
         <div className="cs-grabber" aria-hidden="true" />

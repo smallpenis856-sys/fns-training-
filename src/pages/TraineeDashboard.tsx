@@ -82,6 +82,7 @@ export default function TraineeDashboard() {
     });
     data.events.forEach((event) => {
       if (event.type === 'professional_visit' && !data.profile.is_lahore) return;
+      if (event.type === 'announcement' && !event.is_pinned) return;
       const startsAt = new Date(event.starts_at).getTime();
       const notificationId = `event:${event.id}`;
       if (readIds.has(notificationId) || startsAt < now - 7 * 86400000 || startsAt > now + 48 * 3600000) return;
@@ -107,6 +108,10 @@ export default function TraineeDashboard() {
       navigate('/trainee/tasks', { state: { targetType: 'task', targetId: notice.targetId } });
     } else {
       const event = data?.events.find((item) => item.id === notice.targetId);
+      if (event?.type === 'announcement' && event.is_pinned) {
+        navigate('/trainee/tasks', { state: { targetType: 'event', targetId: notice.targetId } });
+        return;
+      }
       const filter = event && new Date(event.starts_at).getTime() < now ? 'past' : 'upcoming';
       const isDebate = event?.type === 'public_speaking_talk';
       const isSession = event && ['learning_session', 'workshop_other'].includes(event.type);

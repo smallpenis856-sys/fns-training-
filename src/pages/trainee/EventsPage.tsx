@@ -25,15 +25,8 @@ export default function EventsPage() {
     if (nextFilter) setFilter(nextFilter);
   }, [navState.filter, queryFilter]);
 
-  const eventItems = data?.events.filter((event) => event.type === 'professional_visit' || event.type === 'announcement') || [];
-  const events = data ? eventItems.filter((event) => filter === 'upcoming' ? new Date(event.starts_at).getTime() >= now : new Date(event.starts_at).getTime() < now)
-    .sort((a, b) => {
-      const aPinned = a.type === 'announcement' && Boolean(a.is_pinned);
-      const bPinned = b.type === 'announcement' && Boolean(b.is_pinned);
-      if (aPinned !== bPinned) return aPinned ? -1 : 1;
-      if (a.type === 'announcement' && b.type === 'announcement') return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      return filter === 'upcoming' ? new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime() : new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime();
-    }) : [];
+  const events = data ? data.events.filter((event) => event.type === 'professional_visit' && (filter === 'upcoming' ? new Date(event.starts_at).getTime() >= now : new Date(event.starts_at).getTime() < now))
+    .sort((a, b) => filter === 'upcoming' ? new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime() : new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime()) : [];
 
   useEffect(() => {
     const targetId = navState.targetType === 'event' ? Number(navState.targetId) : queryTargetType === 'event' ? queryTargetId : null;
@@ -53,7 +46,7 @@ export default function EventsPage() {
   return <section className="space-y-4" aria-label="Events">
     <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-50">Events</h1>
     <div className="inline-flex rounded-full bg-slate-100 p-1 dark:bg-slate-800" role="group" aria-label="Filter events by date">
-      {(['upcoming', 'past'] as const).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-full px-4 py-2 text-sm font-semibold capitalize transition ${filter === value ? 'bg-white text-teal-700 shadow-sm dark:bg-slate-700 dark:text-teal-200' : 'text-slate-600 dark:text-slate-300'}`}>{value}</button>)}
+      {(['upcoming', 'past'] as const).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-full px-4 py-2 text-sm font-semibold capitalize transition ${filter === value ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}`}>{value}</button>)}
     </div>
     {events.map((event) => <EventFeedCard key={event.id} event={event} highlighted={highlightedId === event.id} pendingFeedback={(data.pending_feedback_events || []).some((item) => item.id === event.id)} openFeedback={feedbackTargetId === event.id} />)}
     {events.length === 0 ? <Card className="p-8 text-center"><p className="font-bold text-slate-800 dark:text-slate-100">No {filter} events</p></Card> : null}

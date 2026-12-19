@@ -54,6 +54,10 @@ export function EventFeedCard({ event, highlighted = false, pendingFeedback = fa
   const dateLabel = isAnnouncement ? event.announcement_date ? formatEventDate(`${event.announcement_date}T00:00:00+05:00`) : '' : formatEventDate(event.starts_at);
   const timeLabel = isAnnouncement ? event.announcement_time ? formatEventTime(`2000-01-01T${event.announcement_time.slice(0, 5)}:00+05:00`) : '' : formatEventTime(event.starts_at);
   const venueIsUrl = /^https?:\/\//i.test(venueOrLink);
+  const isPast = !isAnnouncement && new Date(event.starts_at).getTime() < Date.now();
+  const meetingButtonClass = 'inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition sm:w-auto';
+  const meetingActiveClass = `${meetingButtonClass} bg-[#146C38] text-white active:scale-[0.99]`;
+  const meetingDisabledClass = `${meetingButtonClass} cursor-not-allowed bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400`;
   useEffect(() => {
     if (!lightboxOpen) return;
     const onKeyDown = (key: KeyboardEvent) => { if (key.key === 'Escape') setLightboxOpen(false); };
@@ -71,10 +75,10 @@ export function EventFeedCard({ event, highlighted = false, pendingFeedback = fa
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {dateLabel ? <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><CalendarDays className="h-3.5 w-3.5" />{dateLabel}</span> : null}
           {timeLabel ? <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-slate-800 dark:text-slate-200"><Clock3 className="h-3.5 w-3.5" />{timeLabel}</span> : null}
-          {venueOrLink && isVisit ? <a href={getGoogleMapsUrl(venueOrLink)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#146C38] px-4 py-2.5 text-sm font-medium text-white transition active:scale-[0.99] sm:w-auto"><MapPin className="h-4 w-4" />Click to open Maps</a> : null}
-          {!isVisit && event.meeting_link ? <a href={event.meeting_link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#146C38] px-4 py-2.5 text-sm font-medium text-white transition active:scale-[0.99] sm:w-auto"><Video className="h-4 w-4" />Join Meeting</a> : null}
-          {!isVisit && !event.meeting_link && venueIsUrl ? <a href={venueOrLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#146C38] px-4 py-2.5 text-sm font-medium text-white transition active:scale-[0.99] sm:w-auto"><Video className="h-4 w-4" />Join Meeting</a> : null}
-          {!isVisit && venueOrLink && !venueIsUrl && !event.meeting_link ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#146C38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs"><Video className="h-3.5 w-3.5" />{venueOrLink}</span> : null}
+          {venueOrLink && isVisit ? isPast ? <button type="button" disabled aria-disabled="true" className={meetingDisabledClass}><MapPin className="h-4 w-4" />Click to open Maps</button> : <a href={getGoogleMapsUrl(venueOrLink)} target="_blank" rel="noopener noreferrer" className={meetingActiveClass}><MapPin className="h-4 w-4" />Click to open Maps</a> : null}
+          {!isVisit && event.meeting_link ? isPast ? <button type="button" disabled aria-disabled="true" className={meetingDisabledClass}><Video className="h-4 w-4" />Join Meeting</button> : <a href={event.meeting_link} target="_blank" rel="noopener noreferrer" className={meetingActiveClass}><Video className="h-4 w-4" />Join Meeting</a> : null}
+          {!isVisit && !event.meeting_link && venueIsUrl ? isPast ? <button type="button" disabled aria-disabled="true" className={meetingDisabledClass}><Video className="h-4 w-4" />Join Meeting</button> : <a href={venueOrLink} target="_blank" rel="noopener noreferrer" className={meetingActiveClass}><Video className="h-4 w-4" />Join Meeting</a> : null}
+          {!isVisit && venueOrLink && !venueIsUrl && !event.meeting_link ? <span className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-xs ${isPast ? 'cursor-not-allowed bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400' : 'bg-[#146C38] text-white'}`}><Video className="h-4 w-4" />{venueOrLink}</span> : null}
         </div>
         {event.message ? <div className="mt-3 rounded-xl border border-[#146C38]/35 bg-[#F2F9F4] p-4 text-sm text-gray-800 leading-relaxed whitespace-pre-line break-anywhere dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-slate-200"><FormattedText>{event.message}</FormattedText></div> : null}
         {isUpcomingVisit ? <div className="mt-4 grid grid-cols-2 gap-2" aria-label="Event RSVP">

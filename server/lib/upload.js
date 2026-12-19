@@ -94,6 +94,16 @@ export async function createEventImageUploadTarget({ fileName, mimeType, size })
   return { provider: 'supabase', signedUrl, path, publicUrl: data.publicUrl, fileName: cleanName, mimeType, size: Number(size || 0) };
 }
 
+export async function createGalleryUploadTarget({ fileName, mimeType, size }) {
+  const cleanName = safeFileName(fileName);
+  if (!String(mimeType || '').startsWith('image/')) throw new Error('Gallery photo must be an image.');
+  if (Number(size || 0) > 10 * 1024 * 1024) throw new Error('Gallery photo must be 10 MB or smaller.');
+  const path = `gallery/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${cleanName}`;
+  const signedUrl = await signedUploadUrl(BUCKET_TASKS, path);
+  const { data } = supabase.storage.from(BUCKET_TASKS).getPublicUrl(path);
+  return { provider: 'supabase', signedUrl, path, publicUrl: data.publicUrl, fileName: cleanName, mimeType, size: Number(size || 0) };
+}
+
 export async function createTaskUploadTarget({ taskId, fileName, mimeType, size }) {
   const cleanName = safeFileName(fileName);
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

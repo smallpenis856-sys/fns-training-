@@ -30,7 +30,6 @@ const CERT_CSS = `
   background: #f7f7f8; padding-bottom: 26px;
   border: 1px solid #e3e5e2; border-bottom: 0;
   box-shadow: 0 12px 32px rgba(15, 23, 42, .07);
-  animation: cs-sheet-in .34s cubic-bezier(.215, .61, .355, 1) .06s backwards;
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -41,8 +40,6 @@ const CERT_CSS = `
   letter-spacing: -0.045em; color: #101318;
 }
 .cs-cert-wrap { position: relative; margin-top: 42px; width: min(80%, 620px); flex: none; }
-@keyframes cs-sheet-in { from { opacity: 0; transform: translate3d(0, 32px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
-@media (prefers-reduced-motion: reduce) { .cs-sheet { animation: none; } }
 .cs-coming { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 68px 0 36px; text-align: center; font-family: 'Anton', 'Inter', sans-serif; font-size: clamp(54px, 15.5vw, 88px); font-weight: 400; line-height: 1.04; letter-spacing: .01em; color: #101318; }
 .cs-coming-line { display: block; }
 .cert-root {
@@ -155,6 +152,14 @@ const SIGNATURE_SVG =
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 const certDate = (date: Date) => `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 
+function initialVisibleW(): number {
+  if (typeof window === 'undefined') return VISIBLE_W;
+  const vw = window.innerWidth;
+  const flexArea = vw >= 1024 ? vw - 256 : vw;
+  const sheetW = Math.min(flexArea, 1024) - (vw >= 640 ? 48 : 32);
+  return Math.min(620, Math.max(0, Math.floor((sheetW - 2) * 0.8)));
+}
+
 function CertificateArt({ data, uid }: { data: CertData; uid: string }) {
   return (
     <>
@@ -205,7 +210,7 @@ function CertificateArt({ data, uid }: { data: CertData; uid: string }) {
 export default function CertificatePage() {
   const { profile, settings } = useAuth();
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const [visibleW, setVisibleW] = useState(VISIBLE_W);
+  const [visibleW, setVisibleW] = useState(initialVisibleW);
 
   useLayoutEffect(() => {
     const el = wrapRef.current;

@@ -165,11 +165,6 @@ export function GalleryGrid({
                             {likeStateOf(photo).count}
                           </button>
                         </div>
-                        <div className="mt-1.5 rounded-xl border border-slate-200 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900">
-                          <p className="text-[9px] font-bold uppercase tracking-wide text-[#146C38]">{categoryLabel(photo.category)}</p>
-                          <p className="truncate text-[11px] font-bold leading-tight text-slate-800 dark:text-slate-100" title={photo.title}>{photo.title}</p>
-                          {photo.caption ? <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-slate-500 dark:text-slate-400">{photo.caption}</p> : null}
-                        </div>
                       </div>
                     ))}
                   </div>
@@ -241,15 +236,6 @@ export function GalleryGrid({
                   <Heart className={`h-3 w-3 ${likeStateOf(photo).liked ? 'fill-rose-500 text-rose-500' : ''}`} />
                   {likeStateOf(photo).count}
                 </button>
-              </div>
-              <div className="p-3 sm:p-4">
-                <div className="rounded-2xl border border-slate-200 px-3 py-2.5 dark:border-slate-700">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="min-w-0 truncate text-sm font-bold text-slate-900 dark:text-slate-50" title={photo.title}>{photo.title}</p>
-                    <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#146C38] dark:bg-emerald-950/50 dark:text-emerald-300">{categoryLabel(photo.category)}</span>
-                  </div>
-                  {photo.caption ? <p className="mt-1 line-clamp-2 text-sm leading-snug text-slate-500 dark:text-slate-400">{photo.caption}</p> : null}
-                </div>
               </div>
             </article>
           ))}

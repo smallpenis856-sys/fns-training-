@@ -59,7 +59,7 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
           </span>
           <div className="min-w-0">
             <h2 className="text-lg font-extrabold sm:text-xl">Leaderboard</h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Ranked out of 90 pts · Tasks (60) + Sessions (30)</p>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Ranked out of 100 pts · Tasks (60) + Sessions (30) + Debates (10)</p>
           </div>
         </header>
 
@@ -101,7 +101,7 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                 {standings.map((row) => {
                   const isActive = !row.enrollment_status || row.enrollment_status === 'active';
                   const isMe = Boolean(row.is_me) && isActive;
-                  const percent = clampPercent(Math.max(0, row.points || 0), 90);
+                  const percent = clampPercent(Math.max(0, row.points || 0), 100);
                   return (
                     <li
                       key={`${row.full_name}-${row.enrollment_status || 'active'}-${row.points}`}
@@ -124,13 +124,13 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                           {row.full_name}
                           {isMe ? <span className="ml-1.5 inline-flex shrink-0 rounded-full bg-[#146C38] px-2 py-0.5 align-middle text-[10px] font-bold text-white">You</span> : null}
                         </p>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10" role="img" aria-label={`${percent}% of 90 points`}>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10" role="img" aria-label={`${percent}% of 100 points`}>
                           <div className={`h-full rounded-full ${isActive ? 'bg-[#1E8A4C]' : 'bg-slate-300 dark:bg-slate-500'}`} style={{ width: `${percent}%` }} />
                         </div>
                       </div>
                       {isActive ? (
                         <span className="shrink-0 text-sm font-extrabold tabular-nums">
-                          {row.points} <span className="text-[11px] font-semibold text-slate-400">/90</span>
+                          {row.points} <span className="text-[11px] font-semibold text-slate-400">/100</span>
                         </span>
                       ) : (
                         <span className={`shrink-0 text-sm font-extrabold ${row.enrollment_status === 'left' ? 'text-rose-600 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'}`}>

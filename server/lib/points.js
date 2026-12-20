@@ -107,12 +107,12 @@ export async function getLeaderboard() {
     .eq('role', 'trainee')
     .eq('is_hidden', false)
     .eq('leaderboard_hidden', false);
-  const { data: ledger } = await supabase.from('points_ledger').select('trainee_id,points');
+  const { data: marks } = await supabase.from('weekly_marks').select('trainee_id,task_marks,session_marks,debate_marks');
   const totals = new Map();
   (profiles || []).forEach((p) => totals.set(p.id, 0));
-  (ledger || []).forEach((row) => {
+  (marks || []).forEach((row) => {
     if (totals.has(row.trainee_id)) {
-      totals.set(row.trainee_id, totals.get(row.trainee_id) + (row.points || 0));
+      totals.set(row.trainee_id, totals.get(row.trainee_id) + (row.task_marks || 0) + (row.session_marks || 0) + (row.debate_marks || 0));
     }
   });
   const rows = (profiles || []).map((p) => ({

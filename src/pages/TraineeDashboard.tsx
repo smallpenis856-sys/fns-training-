@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Award, BadgeCheck, LogOut, Menu, X, ClipboardList, CalendarDays, Trophy, ChevronDown, Video, Mic2, Images } from 'lucide-react';
+import { Award, BadgeCheck, LogOut, Menu, X, ClipboardList, CalendarDays, Trophy, BookMarked, ChevronDown, Video, Mic2, Images } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { apiGet, apiSend } from '../lib/api';
@@ -34,6 +34,7 @@ const navItems = [
   { path: '/trainee/debates', label: 'Debate', Icon: Mic2 },
   { path: '/trainee/gallery', label: 'Gallery', Icon: Images },
   { path: '/trainee/certificate', label: 'Certificate', Icon: Award },
+  { path: '/trainee/marks', label: 'Marks', Icon: BookMarked },
   { path: '/trainee/progress', label: 'Leaderboard', Icon: Trophy },
 ];
 

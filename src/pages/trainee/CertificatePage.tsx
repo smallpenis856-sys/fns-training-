@@ -23,18 +23,19 @@ interface CertData {
 /* Certificate styles (ported from the provided design snippet). */
 const CERT_CSS = `
 .cs-sheet, .cs-sheet *, .cert, .cert * { box-sizing: border-box; }
+/* z-index stays below app chrome (header 30, burger drawer 50) so burger + bell remain tappable. */
 .cs-sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; top: clamp(100px, 15dvh, 120px); z-index: 60;
+  position: fixed; left: 0; right: 0; bottom: 0; top: clamp(100px, 15dvh, 120px); z-index: 20;
   display: flex; flex-direction: column; align-items: center;
   overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
   border-radius: 40px 40px 0 0;
-  background: #f7f7f8; padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+  background: #f4f7f4; padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px));
   border: 1px solid #e3e5e2; border-bottom: 0;
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.15);
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-.cs-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(100, 116, 139, 0.6); }
+.cs-backdrop { position: fixed; inset: 0; z-index: 10; background: rgba(100, 116, 139, 0.6); }
 .cs-grabber { width: 38px; height: 5px; margin-top: 15px; flex: none; border-radius: 999px; background: #d9d9dc; }
 .cs-title {
   flex: none; margin: 19px 0 0; text-align: center;

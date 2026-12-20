@@ -75,15 +75,15 @@ export default function MarksPage() {
         {recordedWeeks.length === 0 ? (
           <p className="text-sm text-slate-500">Your marks will appear here once they are entered by your Admin Officer.</p>
         ) : (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5 sm:gap-3">
             {recordedWeeks.map((week) => (
-              <span key={week} className="inline-flex items-baseline gap-1.5 rounded-full border border-[#015420]/25 bg-white px-3 py-1.5 shadow-sm">
-                <span className="text-xs font-semibold text-slate-500">Week {week}</span>
-                <span className="text-sm font-extrabold tabular-nums text-[#01451b]">
+              <div key={week} className="inline-flex min-w-[104px] flex-col items-center justify-center rounded-2xl border border-[#146C38]/30 bg-[#EFF8F1] px-4 py-3 shadow-sm">
+                <span className="text-xs font-bold uppercase tracking-widest text-[#146C38]/70">Week {week}</span>
+                <span className="mt-1.5 text-2xl font-extrabold leading-none tabular-nums text-[#01451b]">
                   {weekTotal(byWeek.get(week), week)}
-                  <span className="font-semibold text-[#01451b]/50">/{weekMax(week)}</span>
+                  <span className="text-sm font-semibold text-[#01451b]/50">/{weekMax(week)}</span>
                 </span>
-              </span>
+              </div>
             ))}
           </div>
         )}

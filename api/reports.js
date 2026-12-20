@@ -15,20 +15,30 @@ export default async function handler(req, res) {
     if (!admin) return;
     const type = req.query.type || 'full';
 
+    const isSummary = type === 'summary';
+
     const [{ data: profiles }, { data: tasks }, { data: submissions }, { data: events }] =
       await Promise.all([
-        supabase.from('profiles').select('*').eq('role', 'trainee').eq('is_hidden', false),
-        supabase.from('tasks').select('*').order('deadline'),
-        supabase.from('submissions').select('*').order('submitted_at', { ascending: false }),
-        supabase.from('events').select('*').order('starts_at'),
+        supabase.from('profiles').select('id,full_name,username,real_email,is_deleted,created_at').eq('role', 'trainee').eq('is_hidden', false),
+        isSummary
+          ? supabase.from('tasks').select('id,title,deadline').order('deadline')
+          : supabase.from('tasks').select('*').order('deadline'),
+        isSummary
+          ? supabase.from('submissions').select('id,task_id,trainee_id,status,is_late,submitted_at').order('submitted_at', { ascending: false })
+          : supabase.from('submissions').select('*').order('submitted_at', { ascending: false }),
+        isSummary
+          ? Promise.resolve({ data: [] })
+          : supabase.from('events').select('*').order('starts_at'),
       ]);
     const [{ data: assignments }, { data: attendance }, { data: ledger }, { data: subFiles }, { data: taskFiles }] =
       await Promise.all([
-        supabase.from('task_assignments').select('*'),
-        supabase.from('attendance').select('*'),
-        supabase.from('points_ledger').select('*'),
-        supabase.from('submission_files').select('id,submission_id,file_name,size_bytes,provider,storage_path,uploaded_at'),
-        supabase.from('task_files').select('*'),
+        supabase.from('task_assignments').select(isSummary ? 'task_id,trainee_id' : '*'),
+        supabase.from('attendance').select(isSummary ? 'trainee_id,status' : '*'),
+        supabase.from('points_ledger').select(isSummary ? 'trainee_id,source_type,points' : '*'),
+        isSummary
+          ? Promise.resolve({ data: [] })
+          : supabase.from('submission_files').select('id,submission_id,file_name,size_bytes,provider,storage_path,uploaded_at'),
+        isSummary ? Promise.resolve({ data: [] }) : supabase.from('task_files').select('*'),
       ]);
 
     const nameOf = (id) => (profiles || []).find((p) => p.id === id)?.full_name || 'Deleted trainee';
@@ -36,14 +46,24 @@ export default async function handler(req, res) {
     const eventOf = (id) => (events || []).find((e) => e.id === id);
 
     // Overall performance and points summary per trainee (used by the Progress tab and reports).
+    const groupByTrainee = (rows) => {
+      const map = new Map();
+      (rows || []).forEach((row) => {
+        if (!map.has(row.trainee_id)) map.set(row.trainee_id, []);
+        map.get(row.trainee_id).push(row);
+      });
+      return map;
+    };
+    const subsByTrainee = groupByTrainee(submissions);
+    const ledgerByTrainee = groupByTrainee(ledger);
+    const assignmentsByTrainee = groupByTrainee(assignments);
+    const attendanceByTrainee = groupByTrainee(attendance);
     const summary = (profiles || []).map((p) => {
-      const mine = (submissions || []).filter((s) => s.trainee_id === p.id);
+      const mine = subsByTrainee.get(p.id) || [];
       const approved = mine.filter((s) => s.status === 'approved');
-      const myLedger = (ledger || []).filter((l) => l.trainee_id === p.id);
-      const assigned = (assignments || []).filter((a) => a.trainee_id === p.id);
-      const present = (attendance || []).filter(
-        (a) => a.trainee_id === p.id && a.status === 'present'
-      );
+      const myLedger = ledgerByTrainee.get(p.id) || [];
+      const assigned = assignmentsByTrainee.get(p.id) || [];
+      const present = (attendanceByTrainee.get(p.id) || []).filter((a) => a.status === 'present');
       const approvedTaskIds = new Set(approved.map((s) => s.task_id));
       return {
         trainee_id: p.id,

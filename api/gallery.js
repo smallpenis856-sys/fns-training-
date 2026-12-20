@@ -26,20 +26,20 @@ export default async function handler(req, res) {
     if (!actor) return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
 
     if (req.method === 'GET') {
-      const { data: photos, error } = await supabase
-        .from('gallery_photos')
-        .select('id,title,caption,category,storage_path,file_name,mime_type,size_bytes,created_at')
-        .order('created_at', { ascending: false });
+      const [{ data: photos, error }, { data: likes }] = await Promise.all([
+        supabase
+          .from('gallery_photos')
+          .select('id,title,caption,category,storage_path,file_name,mime_type,size_bytes,created_at')
+          .order('created_at', { ascending: false }),
+        supabase.from('gallery_photo_likes').select('photo_id,user_id'),
+      ]);
       if (error) throw error;
       const likeCounts = new Map();
       const likedByMe = new Set();
       try {
-        const { data: likes, error: likesError } = await supabase.from('gallery_photo_likes').select('photo_id,user_id');
-        if (!likesError) {
-          for (const like of likes || []) {
-            likeCounts.set(like.photo_id, (likeCounts.get(like.photo_id) || 0) + 1);
-            if (like.user_id === actor.id) likedByMe.add(like.photo_id);
-          }
+        for (const like of likes || []) {
+          likeCounts.set(like.photo_id, (likeCounts.get(like.photo_id) || 0) + 1);
+          if (like.user_id === actor.id) likedByMe.add(like.photo_id);
         }
       } catch { /* Likes table not ready yet; gallery still loads with zero counts. */ }
       const withUrls = await Promise.all((photos || []).map(async (photo) => ({

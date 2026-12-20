@@ -101,13 +101,15 @@ export async function recomputeTrainee(traineeId) {
 
 /** Leaderboard: rank, name, points only. Deleted trainees never appear. */
 export async function getLeaderboard() {
-  const { data: profiles } = await supabase
-    .from('profiles')
-    .select('id,full_name,enrollment_status,is_deleted,leaderboard_hidden')
-    .eq('role', 'trainee')
-    .eq('is_hidden', false)
-    .eq('leaderboard_hidden', false);
-  const { data: marks } = await supabase.from('weekly_marks').select('trainee_id,task_marks,session_marks,debate_marks');
+  const [{ data: profiles }, { data: marks }] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('id,full_name,enrollment_status,is_deleted,leaderboard_hidden')
+      .eq('role', 'trainee')
+      .eq('is_hidden', false)
+      .eq('leaderboard_hidden', false),
+    supabase.from('weekly_marks').select('trainee_id,task_marks,session_marks,debate_marks'),
+  ]);
   const totals = new Map();
   (profiles || []).forEach((p) => totals.set(p.id, 0));
   (marks || []).forEach((row) => {

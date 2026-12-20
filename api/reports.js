@@ -35,7 +35,7 @@ export default async function handler(req, res) {
     const taskOf = (id) => (tasks || []).find((t) => t.id === id);
     const eventOf = (id) => (events || []).find((e) => e.id === id);
 
-    // Overall grade summary per trainee (used by the Progress tab and reports).
+    // Overall performance and points summary per trainee (used by the Progress tab and reports).
     const summary = (profiles || []).map((p) => {
       const mine = (submissions || []).filter((s) => s.trainee_id === p.id);
       const approved = mine.filter((s) => s.status === 'approved');
@@ -45,10 +45,6 @@ export default async function handler(req, res) {
         (a) => a.trainee_id === p.id && a.status === 'present'
       );
       const approvedTaskIds = new Set(approved.map((s) => s.task_id));
-      const gradeCounts = { 'A+': 0, A: 0, B: 0, C: 0, D: 0, Pass: 0 };
-      approved.forEach((s) => {
-        if (gradeCounts[s.grade] !== undefined) gradeCounts[s.grade] += 1;
-      });
       return {
         trainee_id: p.id,
         full_name: p.full_name,
@@ -61,7 +57,6 @@ export default async function handler(req, res) {
         late_count: mine.filter((s) => s.is_late).length,
         rejected_count: mine.filter((s) => s.status === 'rejected').length,
         pending_count: mine.filter((s) => s.status === 'submitted').length,
-        grade_counts: gradeCounts,
         attendance_present: present.length,
         task_points: myLedger
           .filter((l) => l.source_type === 'task')
@@ -110,7 +105,6 @@ export default async function handler(req, res) {
               : tSubs.some((s) => s.status === 'rejected')
               ? 'rejected'
               : 'pending',
-            grade: approvedSub?.grade || null,
             is_late: tSubs.some((s) => s.is_late),
             last_submitted_at: latest?.submitted_at || null,
             points: points?.points || 0,
@@ -139,7 +133,7 @@ export default async function handler(req, res) {
         tasks: tasksDetail,
         attendance: attendanceDetail,
         points: (ledger || []).filter((l) => l.trainee_id === traineeId),
-        submissions: mine.map((s) => ({
+        submissions: mine.map(({ grade: _grade, ...s }) => ({
           ...s,
           task_title: taskOf(s.task_id)?.title || '',
           files: (subFiles || []).filter((f) => f.submission_id === s.id),
@@ -161,7 +155,7 @@ export default async function handler(req, res) {
       tasks: tasks || [],
       task_files: taskFiles || [],
       assignments: assignments || [],
-      submissions: (submissions || []).map((s) => ({
+      submissions: (submissions || []).map(({ grade: _grade, ...s }) => ({
         ...s,
         trainee_name: nameOf(s.trainee_id),
         task_title: taskOf(s.task_id)?.title || '',

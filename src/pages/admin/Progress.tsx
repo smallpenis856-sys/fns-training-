@@ -14,7 +14,7 @@ import {
   Skeleton,
   inputClass,
 } from '../../components/ui';
-import { GradeChip, LateChip, StatusChip } from '../../components/StatusChip';
+import { LateChip, StatusChip } from '../../components/StatusChip';
 
 interface ProgressDetail {
   profile: {
@@ -31,7 +31,6 @@ interface ProgressDetail {
     deadline: string;
     submissions: number;
     status: 'pending' | 'submitted' | 'approved' | 'rejected';
-    grade: string | null;
     is_late: boolean;
     last_submitted_at: string | null;
     points: number;
@@ -99,9 +98,6 @@ export default function Progress() {
             Submissions: row.submitted_count,
             Late: row.late_count,
             Rejected: row.rejected_count,
-            'Grade A': row.grade_counts.A,
-            'Grade B': row.grade_counts.B,
-            'Grade C': row.grade_counts.C,
             'Events attended': row.attendance_present,
             'Task points': row.task_points,
             'Attendance points': row.attendance_points,
@@ -118,14 +114,11 @@ export default function Progress() {
     await downloadPdf({
       title: 'Trainee progress report',
       subtitle: `Generated ${formatDateTime(new Date().toISOString())} (Asia/Karachi)`,
-      head: ['Trainee', 'Approved', 'Late', 'A', 'B', 'C', 'Events', 'Points'],
+      head: ['Trainee', 'Approved', 'Late', 'Events', 'Points'],
       body: rows.map((row) => [
         row.full_name,
         `${row.approved_tasks}/${row.assigned_tasks}`,
         row.late_count,
-        row.grade_counts.A,
-        row.grade_counts.B,
-        row.grade_counts.C,
         row.attendance_present,
         row.total_points,
       ]),
@@ -137,7 +130,7 @@ export default function Progress() {
     <div className="space-y-5">
       <PageHeader
         title="Progress & reports"
-        subtitle="Overall grade summary for every trainee, including deleted ones whose history is kept."
+        subtitle="Overall performance and points summary for every trainee, including deleted ones whose history is kept."
         action={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -180,7 +173,6 @@ export default function Progress() {
                   <th className="px-4 py-3">Trainee</th>
                   <th className="px-4 py-3">Approved</th>
                   <th className="px-4 py-3">Late</th>
-                  <th className="px-4 py-3">Grades</th>
                   <th className="px-4 py-3">Events</th>
                   <th className="px-4 py-3">Points</th>
                 </tr>
@@ -207,11 +199,6 @@ export default function Progress() {
                       {row.approved_tasks}/{row.assigned_tasks}
                     </td>
                     <td className="px-4 py-3">{row.late_count}</td>
-                    <td className="px-4 py-3">
-                      <span className="text-xs font-semibold">
-                        A {row.grade_counts.A} · B {row.grade_counts.B} · C {row.grade_counts.C}
-                      </span>
-                    </td>
                     <td className="px-4 py-3">{row.attendance_present}</td>
                     <td className="px-4 py-3 font-bold text-teal-700 dark:text-teal-300">
                       {row.total_points}
@@ -267,7 +254,6 @@ export default function Progress() {
                     <tr>
                       <th className="px-3 py-2">Task</th>
                       <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2">Grade</th>
                       <th className="px-3 py-2">Points</th>
                     </tr>
                   </thead>
@@ -285,9 +271,6 @@ export default function Progress() {
                             <StatusChip status={task.status} size="sm" />
                             {task.is_late ? <LateChip size="sm" /> : null}
                           </div>
-                        </td>
-                        <td className="px-3 py-2">
-                          {task.grade ? <GradeChip grade={task.grade} /> : '—'}
                         </td>
                         <td className="px-3 py-2">
                           <span className="font-bold">{task.points}</span>

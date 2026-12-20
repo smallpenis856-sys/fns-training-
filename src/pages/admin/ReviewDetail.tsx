@@ -15,7 +15,7 @@ import { formatBytes, formatDateTime } from '../../lib/format';
 import type { AdminSubmission } from '../../lib/types';
 import { useToast } from '../../contexts/ToastContext';
 import { Button, Card, Field, Skeleton, inputClass } from '../../components/ui';
-import { GradeChip, LateChip, StatusChip } from '../../components/StatusChip';
+import { LateChip, StatusChip } from '../../components/StatusChip';
 import { FilePreview } from '../../components/FilePreview';
 import type { PreviewFile } from '../../components/FilePreview';
 
@@ -28,7 +28,6 @@ export default function ReviewDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [decision, setDecision] = useState<'approved' | 'rejected'>('approved');
-  const [grade, setGrade] = useState('A');
   const [lateSubmission, setLateSubmission] = useState(false);
   const [pointsAwarded, setPointsAwarded] = useState('0');
   const [feedback, setFeedback] = useState('');
@@ -45,7 +44,6 @@ export default function ReviewDetail() {
       setSubmission(data.submission);
       setHistory(data.history);
       setDecision(data.submission.status === 'rejected' ? 'rejected' : 'approved');
-      setGrade(data.submission.grade || 'A');
       setLateSubmission(Boolean(data.submission.is_late));
       setPointsAwarded(String(data.submission.points_is_custom ? data.submission.points_awarded ?? 0 : data.submission.task?.default_points ?? 0));
       setFeedback(data.submission.feedback || '');
@@ -72,14 +70,13 @@ export default function ReviewDetail() {
       await apiSend('/api/submissions?action=review', 'POST', {
         submissionId: submission.id,
         decision,
-        grade: decision === 'approved' ? grade || null : null,
         isLate: decision === 'approved' ? lateSubmission : submission.is_late,
         pointsAwarded: decision === 'approved' ? Number(pointsAwarded || 0) : null,
         feedback,
       });
       toast.push(
         decision === 'approved'
-          ? `Approved${grade ? ` with grade ${grade}` : ''} and awarded ${pointsAwarded} points. The trainee has been emailed.`
+          ? `Approved and awarded ${pointsAwarded} points. The trainee has been emailed.`
           : 'Rejected. The trainee has been emailed your feedback.',
         'success'
       );
@@ -138,7 +135,6 @@ export default function ReviewDetail() {
               <StatusChip status="submitted" />
             )}
             {submission.is_late ? <LateChip /> : null}
-            {submission.grade ? <GradeChip grade={submission.grade} /> : null}
           </div>
         </div>
 
@@ -161,7 +157,6 @@ export default function ReviewDetail() {
                 <h3 className="text-sm font-extrabold text-amber-950 dark:text-amber-100">Previous feedback</h3>
                 <span className="text-xs text-amber-800 dark:text-amber-300">
                   {history[0].status === 'approved' ? 'Approved' : history[0].status === 'rejected' ? 'Returned for changes' : 'Submitted'}
-                  {history[0].grade ? ` · Grade ${history[0].grade}` : ''}
                 </span>
               </div>
               <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
@@ -274,7 +269,7 @@ export default function ReviewDetail() {
             </span>
             <span>
               <span className="block text-sm font-bold">Approve</span>
-              <span className="block text-xs text-slate-500">Give a grade</span>
+              <span className="block text-xs text-slate-500">Award points</span>
             </span>
           </button>
           <button
@@ -296,9 +291,8 @@ export default function ReviewDetail() {
           </button>
         </div>
 
-        {decision === 'approved' ? <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        {decision === 'approved' ? <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="flex min-h-12 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-amber-500" checked={lateSubmission} onChange={(event) => setLateSubmission(event.target.checked)} />Late Submission</label>
-          <Field label="Grade"><select className={inputClass} value={grade} onChange={(event) => setGrade(event.target.value)}><option value="">None</option>{['A+', 'A', 'B', 'C', 'D', 'Pass'].map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
           <Field label="Points Assigned"><input type="number" min="0" max="1000" step="1" className={inputClass} value={pointsAwarded} onChange={(event) => setPointsAwarded(event.target.value)} /></Field>
         </div> : null}
 
@@ -349,7 +343,6 @@ export default function ReviewDetail() {
                   <StatusChip status="submitted" size="sm" />
                 )}
                 {item.is_late ? <LateChip size="sm" /> : null}
-                {item.grade ? <GradeChip grade={item.grade} /> : null}
                 <span className="text-xs text-slate-500">{item.files.length} file(s)</span>
                 <Link
                   to={`/admin/review/${item.id}`}

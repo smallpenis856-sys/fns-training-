@@ -532,8 +532,8 @@ export default function Tasks() {
         message={
           <>
             <p>
-              <strong>All data of this task will be deleted</strong> — including every submission,
-              grade and the points earned from it. The leaderboard will be recalculated.
+              <strong>All data of this task will be deleted</strong> — including every submission
+              and the points earned from it. The leaderboard will be recalculated.
             </p>
             <p className="mt-2">This cannot be undone.</p>
           </>

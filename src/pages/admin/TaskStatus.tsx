@@ -6,7 +6,7 @@ import { apiGet } from '../../lib/api';
 import { formatDateTime, whatsappLink } from '../../lib/format';
 import type { TaskStatusRow } from '../../lib/types';
 import { Button, Card, EmptyState, PageHeader, Skeleton, inputClass } from '../../components/ui';
-import { GradeChip, LateChip, StatusChip } from '../../components/StatusChip';
+import { LateChip, StatusChip } from '../../components/StatusChip';
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -128,7 +128,6 @@ export default function TaskStatus() {
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Submissions</th>
                   <th className="px-4 py-3">Last submitted</th>
-                  <th className="px-4 py-3">Grade</th>
                   <th className="px-4 py-3">Points</th>
                   <th className="px-4 py-3" />
                 </tr>
@@ -155,7 +154,6 @@ export default function TaskStatus() {
                     <td className="px-4 py-3 text-slate-500 dark:text-slate-400">
                       {row.last_submitted_at ? formatDateTime(row.last_submitted_at) : '—'}
                     </td>
-                    <td className="px-4 py-3">{row.grade ? <GradeChip grade={row.grade} /> : '—'}</td>
                     <td className="px-4 py-3">{row.points_awarded ?? '—'}</td>
                     <td className="px-4 py-3 text-right">
                       {row.latest_submission_id ? (

@@ -23,7 +23,7 @@ import { uploadSubmissionFile } from '../../lib/upload';
 import type { UploadedFile } from '../../lib/upload';
 import { useToast } from '../../contexts/ToastContext';
 import { Button, Card, ConfirmDialog, Modal, inputClass } from '../ui';
-import { GradeChip, LateChip, StatusChip } from '../StatusChip';
+import { LateChip, StatusChip } from '../StatusChip';
 import { FilePreview } from '../FilePreview';
 import type { PreviewFile } from '../FilePreview';
 import { FileUploader } from '../FileUploader';
@@ -76,7 +76,6 @@ function SubmissionRow({
           <StatusChip status="submitted" size="sm" />
         )}
         {submission.is_late ? <LateChip size="sm" /> : null}
-        {submission.grade ? <GradeChip grade={submission.grade} /> : null}
         {submission.status === 'submitted' ? (
           <button
             type="button"
@@ -359,7 +358,6 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
                   <p className="text-sm font-bold text-slate-900 dark:text-slate-50">
                     {reviewed.status === 'approved' ? 'Approved' : 'Not approved'}
                   </p>
-                  {reviewed.grade ? <GradeChip grade={reviewed.grade} /> : null}
                 </div>
                 {reviewed.feedback ? (
                   <p className="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200 break-anywhere">

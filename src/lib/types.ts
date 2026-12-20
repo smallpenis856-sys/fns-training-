@@ -47,7 +47,6 @@ export interface Submission {
   note: string | null;
   is_late: boolean;
   status: 'submitted' | 'approved' | 'rejected';
-  grade: 'A' | 'B' | 'C' | null;
   feedback: string | null;
   submitted_at: string;
   reviewed_at: string | null;
@@ -165,7 +164,6 @@ export interface GalleryPhoto {
 export interface ProgressSummary {
   approved_tasks: number;
   late_count: number;
-  grade_counts: Record<string, number>;
   total_points: number;
   task_points: number;
   attendance_points: number;
@@ -256,7 +254,6 @@ export interface AdminSubmission {
   note: string | null;
   is_late: boolean;
   status: 'submitted' | 'approved' | 'rejected';
-  grade: string | null;
   points_awarded?: number;
   points_is_custom?: boolean;
   feedback: string | null;
@@ -276,7 +273,6 @@ export interface TaskStatusRow {
   overdue: boolean;
   submissions: number;
   last_submitted_at: string | null;
-  grade: string | null;
   points_awarded?: number | null;
   latest_submission_id: number | null;
 }
@@ -293,7 +289,6 @@ export interface SummaryRow {
   late_count: number;
   rejected_count: number;
   pending_count: number;
-  grade_counts: Record<string, number>;
   attendance_present: number;
   task_points: number;
   attendance_points: number;

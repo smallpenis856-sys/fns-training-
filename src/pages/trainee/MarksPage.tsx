@@ -30,7 +30,8 @@ export default function MarksPage() {
     return (
       <section aria-label="Marks">
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-50">Marks</h1>
-        <Skeleton className="mt-4 h-44" />
+        <Skeleton className="mt-4 h-24" />
+        <Skeleton className="mt-3 h-28" />
       </section>
     );
   }
@@ -50,31 +51,42 @@ export default function MarksPage() {
 
   const byWeek = new Map(data.marks.map((mark) => [mark.week, mark]));
   const { totals } = data;
+  const recordedWeeks = WEEKS.filter((week) => byWeek.has(week));
 
   return (
     <section aria-label="Marks">
       <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-50">Marks</h1>
-      <Card className="mt-4 p-4 sm:p-5">
-        <div className="flex flex-wrap gap-2">
-          {WEEKS.map((week) => (
-            <span key={week} className="inline-flex items-baseline gap-1.5 rounded-full border border-[#015420]/25 bg-white px-3 py-1.5 shadow-sm">
-              <span className="text-xs font-semibold text-slate-500">Week {week}</span>
-              <span className="text-sm font-extrabold tabular-nums text-[#01451b]">
-                {weekTotal(byWeek.get(week), week)}
-                <span className="font-semibold text-[#01451b]/50">/{weekMax(week)}</span>
-              </span>
-            </span>
+      <div className="mt-4 rounded-2xl border border-[#146C38]/25 bg-[#EFF8F1] px-4 py-3.5 shadow-sm">
+        <div className="flex flex-wrap gap-x-7 gap-y-3">
+          {[
+            { label: 'Tasks & Assignments', value: `${totals.tasks}/60` },
+            { label: 'Sessions', value: `${totals.sessions}/30` },
+            { label: 'Debates', value: `${totals.debates}/10` },
+            { label: 'Overall', value: `${totals.overall}/100` },
+          ].map((item) => (
+            <div key={item.label}>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#146C38]/70">{item.label}</p>
+              <p className="mt-0.5 text-lg font-extrabold leading-tight tabular-nums text-[#01451b]">{item.value}</p>
+            </div>
           ))}
         </div>
-        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-slate-100 pt-3 text-sm text-slate-600">
-          <span>Tasks &amp; Assignments <strong className="tabular-nums text-[#01451b]">{totals.tasks}/60</strong></span>
-          <span>Sessions <strong className="tabular-nums text-[#01451b]">{totals.sessions}/30</strong></span>
-          <span>Debates <strong className="tabular-nums text-[#01451b]">{totals.debates}/10</strong></span>
-          <span>Overall <strong className="tabular-nums text-[#01451b]">{totals.overall}/100</strong></span>
-        </div>
-        <p className="mt-2 text-xs text-slate-500">
-          Sessions carry 5 marks each, based on attendance &amp; questions. Debates are marked in the final week (Week 6) only.
-        </p>
+      </div>
+      <Card className="mt-3 p-4 sm:p-5">
+        {recordedWeeks.length === 0 ? (
+          <p className="text-sm text-slate-500">Your marks will appear here once they are entered by your Admin Officer.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {recordedWeeks.map((week) => (
+              <span key={week} className="inline-flex items-baseline gap-1.5 rounded-full border border-[#015420]/25 bg-white px-3 py-1.5 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500">Week {week}</span>
+                <span className="text-sm font-extrabold tabular-nums text-[#01451b]">
+                  {weekTotal(byWeek.get(week), week)}
+                  <span className="font-semibold text-[#01451b]/50">/{weekMax(week)}</span>
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
       </Card>
     </section>
   );

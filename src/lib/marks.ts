@@ -8,8 +8,10 @@ export interface WeeklyMark {
 
 export const WEEKS = [1, 2, 3, 4, 5, 6] as const;
 export const TASK_MAX = 10;
-export const SESSION_MAX = 5;
-export const DEBATE_MAX = 10;
+// Sessions & Debate combined component: 5 marks every week (stored in session_marks).
+export const SESSION_DEBATE_MAX = 5;
+// Performance component: 10 marks in Week 6 only (stored in debate_marks).
+export const PERFORMANCE_MAX = 10;
 
 export const weekMax = (week: number) => (week === 6 ? 25 : 15);
 
@@ -20,7 +22,7 @@ export function weekTotal(mark: WeeklyMark | undefined, week: number): number {
 
 export function marksTotals(marks: WeeklyMark[]) {
   const tasks = marks.reduce((sum, m) => sum + m.task_marks, 0);
-  const sessions = marks.reduce((sum, m) => sum + m.session_marks, 0);
-  const debates = marks.reduce((sum, m) => sum + (m.debate_marks || 0), 0);
-  return { tasks, sessions, debates, overall: tasks + sessions + debates };
+  const sessionsDebate = marks.reduce((sum, m) => sum + m.session_marks, 0);
+  const performance = marks.reduce((sum, m) => sum + (m.debate_marks || 0), 0);
+  return { tasks, sessionsDebate, performance, overall: tasks + sessionsDebate + performance };
 }

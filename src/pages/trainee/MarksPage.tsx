@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Skeleton } from '../../components/ui';
 import { apiGet } from '../../lib/api';
-import { DEBATE_MAX, SESSION_MAX, TASK_MAX, WEEKS, weekMax, weekTotal, type WeeklyMark } from '../../lib/marks';
+import { PERFORMANCE_MAX, SESSION_DEBATE_MAX, TASK_MAX, WEEKS, weekMax, weekTotal, type WeeklyMark } from '../../lib/marks';
 
 interface MyMarksData {
   marks: WeeklyMark[];
-  totals: { tasks: number; sessions: number; debates: number; overall: number };
+  totals: { tasks: number; sessionsDebate: number; performance: number; overall: number };
 }
 
 export default function MarksPage() {
@@ -61,8 +61,8 @@ export default function MarksPage() {
         <div className="flex flex-wrap gap-x-7 gap-y-3">
           {[
             { label: 'Tasks & Assignments', value: `${totals.tasks}/60` },
-            { label: 'Sessions', value: `${totals.sessions}/30` },
-            { label: 'Debates', value: `${totals.debates}/10` },
+            { label: 'Sessions & Debate', value: `${totals.sessionsDebate}/30` },
+            { label: 'Performance', value: `${totals.performance}/10` },
             { label: 'Overall', value: `${totals.overall}/100` },
           ].map((item) => (
             <div key={item.label}>
@@ -103,8 +103,8 @@ export default function MarksPage() {
                 <div className="mt-2.5 flex flex-wrap gap-x-7 gap-y-3">
                   {[
                     { label: 'Tasks & Assignments', value: `${byWeek.get(openWeek)?.task_marks ?? 0}/${TASK_MAX}` },
-                    { label: 'Sessions', value: `${byWeek.get(openWeek)?.session_marks ?? 0}/${SESSION_MAX}` },
-                    ...(openWeek === 6 ? [{ label: 'Debates', value: `${byWeek.get(openWeek)?.debate_marks ?? 0}/${DEBATE_MAX}` }] : []),
+                    { label: 'Sessions & Debate', value: `${byWeek.get(openWeek)?.session_marks ?? 0}/${SESSION_DEBATE_MAX}` },
+                    ...(openWeek === 6 ? [{ label: 'Performance', value: `${byWeek.get(openWeek)?.debate_marks ?? 0}/${PERFORMANCE_MAX}` }] : []),
                     { label: 'Total', value: `${weekTotal(byWeek.get(openWeek), openWeek)}/${weekMax(openWeek)}` },
                   ].map((item) => (
                     <div key={item.label}>

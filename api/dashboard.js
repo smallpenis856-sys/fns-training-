@@ -248,10 +248,10 @@ export default async function handler(req, res) {
       const rows = marks || [];
       const totals = {
         tasks: rows.reduce((sum, m) => sum + (m.task_marks || 0), 0),
-        sessions: rows.reduce((sum, m) => sum + (m.session_marks || 0), 0),
-        debates: rows.reduce((sum, m) => sum + (m.debate_marks || 0), 0),
+        sessionsDebate: rows.reduce((sum, m) => sum + (m.session_marks || 0), 0),
+        performance: rows.reduce((sum, m) => sum + (m.debate_marks || 0), 0),
       };
-      totals.overall = totals.tasks + totals.sessions + totals.debates;
+      totals.overall = totals.tasks + totals.sessionsDebate + totals.performance;
       return res.status(200).json({ marks: rows, totals });
     }
 

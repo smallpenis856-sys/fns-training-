@@ -59,7 +59,6 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
           </span>
           <div className="min-w-0">
             <h2 className="text-lg font-extrabold sm:text-xl">Leaderboard</h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Ranked out of 100 pts · Tasks (60) + Sessions (30) + Debates (10)</p>
           </div>
         </header>
 

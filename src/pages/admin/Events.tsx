@@ -378,7 +378,7 @@ export default function Events({ pageType = 'event' }: { pageType?: EventPageTyp
             const venueIsUrl = /^https?:\/\//i.test(venueOrLink);
             return (
               <Card key={event.id} className="p-4">
-                {event.image_url ? <img src={event.image_url} alt={event.title} className="mb-4 aspect-square w-full max-w-sm rounded-xl bg-gray-100 object-cover" /> : null}
+                {event.image_url ? <img src={event.image_url} alt={event.title} loading="lazy" decoding="async" className="mb-4 aspect-square w-full max-w-sm rounded-xl bg-gray-100 object-cover" /> : null}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                   <div className="min-w-0 flex-1">
                     {individualRecipient ? <span className="mb-2 inline-flex rounded-full border border-orange-200 bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">{individualRecipient.full_name}</span> : null}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Skeleton } from '../../components/ui';
 import { apiGet } from '../../lib/api';
-import { WEEKS, weekMax, weekTotal, type WeeklyMark } from '../../lib/marks';
+import { DEBATE_MAX, SESSION_MAX, TASK_MAX, WEEKS, weekMax, weekTotal, type WeeklyMark } from '../../lib/marks';
 
 interface MyMarksData {
   marks: WeeklyMark[];
@@ -12,6 +12,7 @@ export default function MarksPage() {
   const [data, setData] = useState<MyMarksData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [openWeek, setOpenWeek] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -75,17 +76,48 @@ export default function MarksPage() {
         {recordedWeeks.length === 0 ? (
           <p className="text-sm text-slate-500">Your marks will appear here once they are entered by your Admin Officer.</p>
         ) : (
-          <div className="flex flex-wrap gap-2.5 sm:gap-3">
-            {recordedWeeks.map((week) => (
-              <div key={week} className="inline-flex min-w-[104px] flex-col items-center justify-center rounded-2xl border border-[#146C38]/30 bg-[#EFF8F1] px-4 py-3 shadow-sm">
-                <span className="text-xs font-bold uppercase tracking-widest text-[#146C38]/70">Week {week}</span>
-                <span className="mt-1.5 text-2xl font-extrabold leading-none tabular-nums text-[#01451b]">
-                  {weekTotal(byWeek.get(week), week)}
-                  <span className="text-sm font-semibold text-[#01451b]/50">/{weekMax(week)}</span>
-                </span>
+          <>
+            <div className="flex flex-wrap gap-2.5 sm:gap-3">
+              {recordedWeeks.map((week) => {
+                const isOpen = openWeek === week;
+                return (
+                  <button
+                    key={week}
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenWeek(isOpen ? null : week)}
+                    className={`inline-flex min-w-[104px] flex-col items-center justify-center rounded-2xl border px-4 py-3 shadow-sm transition active:scale-95 ${isOpen ? 'border-[#146C38] bg-[#146C38]' : 'border-[#146C38]/30 bg-[#EFF8F1] hover:bg-[#146C38]/10'}`}
+                  >
+                    <span className={`text-xs font-bold uppercase tracking-widest ${isOpen ? 'text-white/75' : 'text-[#146C38]/70'}`}>Week {week}</span>
+                    <span className={`mt-1.5 text-2xl font-extrabold leading-none tabular-nums ${isOpen ? 'text-white' : 'text-[#01451b]'}`}>
+                      {weekTotal(byWeek.get(week), week)}
+                      <span className={`text-sm font-semibold ${isOpen ? 'text-white/60' : 'text-[#01451b]/50'}`}>/{weekMax(week)}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {openWeek !== null && byWeek.has(openWeek) ? (
+              <div className="mt-4 rounded-2xl border border-[#146C38]/25 bg-[#EFF8F1] px-4 py-3.5">
+                <p className="text-xs font-bold uppercase tracking-widest text-[#146C38]/70">Week {openWeek} breakdown</p>
+                <div className="mt-2.5 flex flex-wrap gap-x-7 gap-y-3">
+                  {[
+                    { label: 'Tasks & Assignments', value: `${byWeek.get(openWeek)?.task_marks ?? 0}/${TASK_MAX}` },
+                    { label: 'Sessions', value: `${byWeek.get(openWeek)?.session_marks ?? 0}/${SESSION_MAX}` },
+                    ...(openWeek === 6 ? [{ label: 'Debates', value: `${byWeek.get(openWeek)?.debate_marks ?? 0}/${DEBATE_MAX}` }] : []),
+                    { label: 'Total', value: `${weekTotal(byWeek.get(openWeek), openWeek)}/${weekMax(openWeek)}` },
+                  ].map((item) => (
+                    <div key={item.label}>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#146C38]/70">{item.label}</p>
+                      <p className="mt-0.5 text-lg font-extrabold leading-tight tabular-nums text-[#01451b]">{item.value}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
-          </div>
+            ) : (
+              <p className="mt-3 text-xs text-slate-400">Tap any week above to see its breakdown.</p>
+            )}
+          </>
         )}
       </Card>
     </section>

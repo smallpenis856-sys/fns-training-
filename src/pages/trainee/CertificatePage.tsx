@@ -35,8 +35,7 @@ const CERT_CSS = `
   background: #f7f7f8; padding-bottom: 26px;
   border: 1px solid #e3e5e2; border-bottom: 0;
   box-shadow: 0 12px 32px rgba(15, 23, 42, .07);
-  animation: cs-sheet-in .55s cubic-bezier(.22, 1, .36, 1) backwards;
-  will-change: transform;
+  animation: cs-sheet-in .38s cubic-bezier(.22, 1, .36, 1) backwards;
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -72,7 +71,7 @@ const CERT_CSS = `
 .cs-btn .ic-done { color: #1a9a5b; }
 .cs-btn .ic-error { color: #c8382f; }
 @keyframes cs-spin { to { transform: rotate(360deg); } }
-@keyframes cs-sheet-in { from { transform: translate3d(0, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes cs-sheet-in { from { opacity: 0; transform: translate3d(0, 48px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 @media (prefers-reduced-motion: reduce) { .cs-sheet { animation: none; } }
 .cs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .cs-coming { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 68px 0 36px; text-align: center; font-family: 'Anton', 'Inter', sans-serif; font-size: clamp(54px, 15.5vw, 88px); font-weight: 400; line-height: 1.04; letter-spacing: .01em; color: #101318; }

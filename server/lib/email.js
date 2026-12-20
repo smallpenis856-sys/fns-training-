@@ -319,9 +319,9 @@ export function taskEmailHtml({ traineeName, task, kind, appUrl }) {
   };
 }
 
-export function decisionEmailHtml({ traineeName, task, decision, grade, feedback, appUrl }) {
+export function decisionEmailHtml({ traineeName, task, decision, feedback, appUrl }) {
   const approved = decision === 'approved';
-  const result = approved ? `Approved${grade ? ` · Grade ${escapeHtml(grade)}` : ''}` : 'Returned for revision';
+  const result = approved ? 'Approved' : 'Returned for revision';
   const feedbackLine = feedback ? emailLine('Feedback', escapeHtml(feedback).replace(/\\n/g, '<br />')) : '';
   return {
     lead: 'Assignment reviewed.',

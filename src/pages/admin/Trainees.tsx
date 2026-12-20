@@ -833,7 +833,7 @@ export default function Trainees() {
               account and the leaderboard entry are removed.
             </p>
             <p className="mt-2">
-              Their past submissions, grades, attendance and points stay in your reports and
+              Their past submissions, attendance and points stay in your reports and
               exports.
             </p>
             <p className="mt-2 text-xs text-amber-800 dark:text-amber-300">

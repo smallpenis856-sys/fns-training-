@@ -586,7 +586,7 @@ export default function Settings() {
             <h2 className="mb-3 text-base font-extrabold">Delete old files</h2>
             <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">
               Files stay in storage until you delete them here. Deleting removes the file from
-              Supabase Storage and clears the file record — submissions, grades and points stay.
+              Supabase Storage and clears the file record — submissions and points stay.
             </p>
             <div className="grid gap-4 lg:grid-cols-2">
               <div>
@@ -815,7 +815,7 @@ export default function Settings() {
             <h2 className="text-base font-extrabold">Reset for a new batch</h2>
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            This wipes tasks, submissions, grades, attendance, points, events, emails and the
+            This wipes tasks, submissions, attendance, points, events, emails and the
             activity log. Trainee accounts and stored files are kept. All data is exported to
             Excel first.
           </p>
@@ -840,7 +840,7 @@ export default function Settings() {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete stored files?"
-        message={`All Supabase Storage files for "${deleteTarget?.label}" will be deleted. The submission records, grades and points stay in your reports.`}
+        message={`All Supabase Storage files for "${deleteTarget?.label}" will be deleted. The submission records and points stay in your reports.`}
         confirmLabel="Delete files"
         danger
         busy={busy}

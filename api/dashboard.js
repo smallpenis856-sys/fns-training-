@@ -30,7 +30,7 @@ async function traineeView(actor, settings) {
         : Promise.resolve({ data: [] }),
       supabase
         .from('submissions')
-        .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
+        .select('id,task_id,is_late,status,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
         .eq('trainee_id', actor.id)
         .order('submitted_at', { ascending: false }),
       supabase.from('events').select('id,type,title,starts_at,announcement_date,announcement_time,message,speaker_name,image_url,location,venue,meeting_link,recipient_ids,approval_status,send_email_on_publish,email_sent_at,feedback_enabled,created_at,is_pinned').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
@@ -59,17 +59,13 @@ async function traineeView(actor, settings) {
     description: locked && !historicalSubmission ? null : t.description,
     files: locked ? [] : (files || []).filter((f) => f.task_id === t.id),
     submissions: taskSubs
-      .map(({ id, task_id, status, is_late, grade, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom }) => ({
-        id, task_id, status, is_late, grade, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom, files: [],
+      .map(({ id, task_id, status, is_late, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom }) => ({
+        id, task_id, status, is_late, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom, files: [],
       })),
     };
   });
 
   const approved = mySubs.filter((s) => s.status === 'approved');
-  const gradeCounts = { 'A+': 0, A: 0, B: 0, C: 0, D: 0, Pass: 0 };
-  approved.forEach((s) => {
-    if (gradeCounts[s.grade] !== undefined) gradeCounts[s.grade] += 1;
-  });
   const approvedTaskIds = new Set(approved.map((s) => s.task_id));
   const studentEvents = await Promise.all((events || []).filter((e) => e.type === 'professional_visit' || !e.recipient_ids || e.recipient_ids.includes(actor.id)).map(async (event) => ({
     ...event,
@@ -97,7 +93,6 @@ async function traineeView(actor, settings) {
   const progress = {
     approved_tasks: approvedTaskIds.size,
     late_count: mySubs.filter((s) => s.is_late).length,
-    grade_counts: gradeCounts,
     total_points: (ledger || []).reduce((sum, r) => sum + (r.points || 0), 0),
     task_points: (ledger || [])
       .filter((r) => r.source_type === 'task')

@@ -1,30 +1,10 @@
 // Points engine.
 //  - Per task, only the BEST approved submission counts.
-//  - Grade A = 3, B = 2, C = 1.
-//  - Early bonus (approved only): +1 when submitted before the deadline,
-//    +2 when submitted at least 2 days before the deadline.
-//  - Late submission: -1.
+//  - Points are numeric and assigned by the Admin Officer at review time
+//    (stored on the submission as points_awarded / awarded_points).
 //  - Attendance: +1 for each Present at a Learning Session, Debate Session
 //    or Professional Visit.
 import supabase from '../../api/db-client.js';
-
-export const GRADE_POINTS = { A: 3, B: 2, C: 1 };
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-export function pointsForSubmission(submission, deadlineIso) {
-  const base = GRADE_POINTS[submission.grade] || 0;
-  const submitted = new Date(submission.submitted_at).getTime();
-  const deadline = new Date(deadlineIso).getTime();
-  if (submitted > deadline) {
-    return { points: base - 1, reason: `Grade ${submission.grade} (${base}) − 1 late` };
-  }
-  const early = deadline - submitted;
-  const bonus = early >= 2 * DAY_MS ? 2 : 1;
-  return {
-    points: base + bonus,
-    reason: `Grade ${submission.grade} (${base}) + ${bonus} early bonus`,
-  };
-}
 
 export async function recomputeTaskPoints(taskId, traineeId) {
   if (!taskId || !traineeId) return;
@@ -54,7 +34,7 @@ export async function recomputeTaskPoints(taskId, traineeId) {
       ? { points: submission.awarded_points ?? submission.points_awarded ?? 0, reason: 'Historical task points' }
       : submission.points_is_custom
       ? { points: submission.points_awarded ?? 0, reason: 'Admin-assigned task points' }
-      : pointsForSubmission(submission, task.deadline);
+      : { points: submission.awarded_points ?? submission.points_awarded ?? 0, reason: 'Task points' };
     return {
       trainee_id: traineeId,
       source_type: 'task',

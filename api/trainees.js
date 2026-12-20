@@ -76,7 +76,7 @@ export default async function handler(req, res) {
 
       if (action === 'marks') {
         const [{ data: trainees, error: traineeError }, { data: marks, error: marksError }] = await Promise.all([
-          supabase.from('profiles').select('id,full_name,roll_number').eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).order('full_name', { ascending: true }),
+          supabase.from('profiles').select('id,full_name,roll_number').eq('role', 'trainee').eq('enrollment_status', 'active').eq('is_deleted', false).eq('is_hidden', false).order('full_name', { ascending: true }),
           supabase.from('weekly_marks').select('trainee_id,week,task_marks,session_marks,debate_marks'),
         ]);
         if (traineeError) throw traineeError;
@@ -140,7 +140,7 @@ export default async function handler(req, res) {
         if (!Number.isInteger(value) || value < min || value > max) {
           return res.status(400).json({ error: `Marks must be a whole number between ${min} and ${max}.` });
         }
-        const { data: trainee } = await supabase.from('profiles').select('id').eq('id', traineeId).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).maybeSingle();
+        const { data: trainee } = await supabase.from('profiles').select('id').eq('id', traineeId).eq('role', 'trainee').eq('enrollment_status', 'active').eq('is_deleted', false).eq('is_hidden', false).maybeSingle();
         if (!trainee) return res.status(404).json({ error: 'Trainee not found.' });
         const { data: existing } = await supabase.from('weekly_marks').select('task_marks,session_marks,debate_marks').eq('trainee_id', traineeId).eq('week', week).maybeSingle();
         const row = {
@@ -348,7 +348,7 @@ export default async function handler(req, res) {
         return res.status(404).json({ error: 'Trainee not found.' });
       }
       // Remove the login account and the leaderboard entry, but keep the
-      // historical submissions, grades, attendance and points for reports.
+      // historical submissions, attendance and points for reports.
       await supabase.auth.admin.deleteUser(id).catch(() => {});
       await supabase.from('credentials').delete().eq('profile_id', id);
       const freed = `deleted_${String(id).slice(0, 8)}`;

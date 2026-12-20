@@ -54,19 +54,3 @@ export function LateChip({ size = 'md' }: { size?: 'sm' | 'md' }) {
   );
 }
 
-export function GradeChip({ grade }: { grade: string | null }) {
-  if (!grade) return null;
-  const tone =
-    grade === 'A'
-      ? 'bg-emerald-600 text-white'
-      : grade === 'B'
-      ? 'bg-teal-600 text-white'
-      : 'bg-amber-500 text-slate-950';
-  return (
-    <span
-      className={`inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-1 text-sm font-extrabold ${tone}`}
-    >
-      {grade}
-    </span>
-  );
-}

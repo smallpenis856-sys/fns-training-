@@ -35,7 +35,7 @@ async function hydrateForAdmin(submissions) {
     }
     signed.push({ ...f, url });
   }
-  return submissions.map((s) => ({
+  return submissions.map(({ grade: _grade, ...s }) => ({
     ...s,
     files: signed.filter((f) => f.submission_id === s.id),
     task: (tasks || []).find((t) => t.id === s.task_id) || null,
@@ -61,7 +61,7 @@ export default async function handler(req, res) {
         const taskId = Number(req.query.taskId);
         let query = supabase
           .from('submissions')
-          .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at')
+          .select('id,task_id,is_late,status,submitted_at,reviewed_at')
           .eq('trainee_id', actor.id)
           .order('submitted_at', { ascending: false });
         if (taskId) query = query.eq('task_id', taskId);
@@ -144,14 +144,11 @@ export default async function handler(req, res) {
         if (!admin) return;
         const submissionId = Number(body.submissionId);
         const decision = body.decision === 'approved' ? 'approved' : 'rejected';
-        const rawGrade = decision === 'approved' ? String(body.grade || '').trim() : '';
-        const grade = rawGrade ? rawGrade.toUpperCase() === 'PASS' ? 'Pass' : rawGrade.toUpperCase() : null;
         const feedback = String(body.feedback || '').trim();
-        const pointsAwarded = decision === 'approved' && body.pointsAwarded !== undefined ? Number(body.pointsAwarded) : null;
+        const pointsAwarded = decision === 'approved' ? Number(body.pointsAwarded ?? 0) : null;
         const isLate = decision === 'approved' ? Boolean(body.isLate) : false;
 
-        if (grade && !['A+', 'A', 'B', 'C', 'D', 'Pass'].includes(grade)) return res.status(400).json({ error: 'Choose a valid grade.' });
-        if (pointsAwarded !== null && (!Number.isInteger(pointsAwarded) || pointsAwarded < 0 || pointsAwarded > 1000)) return res.status(400).json({ error: 'Points assigned must be a whole number from 0 to 1000.' });
+        if (decision === 'approved' && (!Number.isInteger(pointsAwarded) || pointsAwarded < 0 || pointsAwarded > 1000)) return res.status(400).json({ error: 'Points assigned must be a whole number from 0 to 1000.' });
         if (decision === 'rejected' && !feedback) {
           return res.status(400).json({ error: 'Please write feedback so the trainee knows what to improve.' });
         }
@@ -168,9 +165,9 @@ export default async function handler(req, res) {
           .from('submissions')
           .update({
             status: decision,
-            grade,
+            grade: null,
             is_late: decision === 'approved' ? isLate : sub.is_late,
-            ...(decision === 'approved' && pointsAwarded !== null ? { points_awarded: pointsAwarded, awarded_points: pointsAwarded, points_is_custom: true } : { points_is_custom: false }),
+            ...(decision === 'approved' ? { points_awarded: pointsAwarded, awarded_points: pointsAwarded, points_is_custom: true } : { points_is_custom: false }),
             feedback,
             reviewed_at: reviewedAt,
             reviewed_by: admin.id,
@@ -194,14 +191,14 @@ export default async function handler(req, res) {
           .maybeSingle();
 
         if (trainee?.real_email && task) {
-          await sendDecisionEmail({ trainee, task, decision, grade, feedback, submissionId, reviewedAt });
+          await sendDecisionEmail({ trainee, task, decision, feedback, submissionId, reviewedAt });
         }
 
         await logActivity({
           actorId: admin.id,
           actorName: admin.full_name,
           action: decision === 'approved' ? 'submission_approved' : 'submission_rejected',
-          detail: `${decision === 'approved' ? `Approved with grade ${grade}` : 'Rejected'} the submission of ${
+          detail: `${decision === 'approved' ? `Approved and awarded ${pointsAwarded} points` : 'Rejected'} the submission of ${
             trainee?.full_name || 'a trainee'
           } for "${task?.title || ''}"`,
         });
@@ -331,23 +328,22 @@ export default async function handler(req, res) {
   }
 }
 
-async function sendDecisionEmail({ trainee, task, decision, grade, feedback, submissionId, reviewedAt }) {
+async function sendDecisionEmail({ trainee, task, decision, feedback, submissionId, reviewedAt }) {
   const { sendEmail } = await import('../server/lib/email.js');
   await sendEmail({
     to: trainee.real_email,
     subject:
       decision === 'approved'
-        ? `Approved: ${task.title}${grade ? ` (Grade ${grade})` : ''}`
+        ? `Approved: ${task.title}`
         : `Feedback on your submission: ${task.title}`,
     html: decisionEmailHtml({
       traineeName: trainee.full_name.split(' ')[0],
       task,
       decision,
-      grade,
       feedback,
       appUrl: appUrl(),
     }),
-    dedupeKey: `decision:${submissionId}:${decision}:${grade || 'none'}:${reviewedAt}`,
+    dedupeKey: `decision:${submissionId}:${decision}:${reviewedAt}`,
     category: 'decision',
     traineeId: trainee.id,
   });

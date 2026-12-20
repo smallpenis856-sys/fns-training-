@@ -1,18 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Heart, Pencil, Trash2, X } from 'lucide-react';
-import type { GalleryCategory, GalleryPhoto } from '../lib/types';
+import type { GalleryPhoto } from '../lib/types';
 import { useScrollLock } from '../lib/useScrollLock';
 import { apiSend } from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
-
-export const GALLERY_CATEGORIES: Array<{ value: GalleryCategory; label: string }> = [
-  { value: 'events', label: 'Events' },
-  { value: 'tasks', label: 'Tasks' },
-  { value: 'debates', label: 'Debates' },
-  { value: 'sessions', label: 'Sessions' },
-];
-
-const categoryLabel = (category: GalleryCategory) => GALLERY_CATEGORIES.find((c) => c.value === category)?.label || category;
 
 export const DECK_TRANSFORMS = [
   { x: -56, y: 12, rotate: -12 },
@@ -25,22 +16,18 @@ export function GalleryGrid({
   photos,
   onEdit,
   onDelete,
-  showFilters = true,
   deck = false,
 }: {
   photos: GalleryPhoto[];
   onEdit?: (photo: GalleryPhoto) => void;
   onDelete?: (photo: GalleryPhoto) => void;
-  showFilters?: boolean;
   deck?: boolean;
 }) {
   const toast = useToast();
-  const [filter, setFilter] = useState<'all' | GalleryCategory>('all');
   const [selected, setSelected] = useState<GalleryPhoto | null>(null);
   const [deckOpen, setDeckOpen] = useState(false);
   const [likeOverrides, setLikeOverrides] = useState<Record<number, { count: number; liked: boolean }>>({});
   const likePending = useRef<Set<number>>(new Set());
-  const visible = !showFilters || filter === 'all' ? photos : photos.filter((photo) => photo.category === filter);
 
   useScrollLock(Boolean(selected) || deckOpen);
   useEffect(() => {
@@ -90,11 +77,12 @@ export function GalleryGrid({
         </button>
       </div>
       <div className="mt-3 w-full max-w-xl" onClick={(eventClick) => eventClick.stopPropagation()}>
-        <div className="rounded-2xl border border-[#146C38]/30 bg-[#EFF8F1] px-4 py-3 text-left shadow-lg">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-[#146C38]">{categoryLabel(selected.category)}</p>
-          <p className="mt-0.5 font-bold text-slate-900">{selected.title}</p>
-          {selected.caption ? <p className="mt-1 text-sm leading-relaxed text-slate-600">{selected.caption}</p> : null}
-        </div>
+        {(selected.title || selected.caption) ? (
+          <div className="rounded-2xl border border-[#146C38]/30 bg-[#EFF8F1] px-4 py-3 text-left shadow-lg">
+            {selected.title ? <p className="font-bold text-slate-900">{selected.title}</p> : null}
+            {selected.caption ? <p className="mt-1 text-sm leading-relaxed text-slate-600">{selected.caption}</p> : null}
+          </div>
+        ) : null}
         {deck ? (
           <div className="mt-2.5 text-center">
             <button type="button" onClick={() => void toggleLike(selected)} aria-pressed={likeStateOf(selected).liked} aria-label={likeStateOf(selected).liked ? 'Unlike this photo' : 'Like this photo'} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20 active:scale-95">
@@ -180,28 +168,14 @@ export function GalleryGrid({
 
   return (
     <>
-      {showFilters ? (
-        <div className="inline-flex flex-wrap gap-1 rounded-full bg-slate-100 p-1 dark:bg-slate-800" role="group" aria-label="Filter gallery by category">
-          {([{ value: 'all', label: 'All' }, ...GALLERY_CATEGORIES] as const).map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setFilter(value)}
-              aria-pressed={filter === value}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${filter === value ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}`}
-            >{label}</button>
-          ))}
-        </div>
-      ) : null}
-
-      {visible.length === 0 ? (
+      {photos.length === 0 ? (
         <div className="mt-5 rounded-[24px] border border-slate-200 bg-white p-10 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <p className="font-bold text-slate-800 dark:text-slate-100">{photos.length === 0 ? 'No photos yet' : 'No photos in this category yet'}</p>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{photos.length === 0 ? 'Photos added by the Admin Officer will appear here.' : 'Try a different category.'}</p>
+          <p className="font-bold text-slate-800 dark:text-slate-100">No photos yet</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Photos added by the Admin Officer will appear here.</p>
         </div>
       ) : (
         <div className="mt-5 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
-          {visible.map((photo) => (
+          {photos.map((photo) => (
             <article key={photo.id} className="overflow-hidden rounded-[24px] bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-white/10">
               <div className="relative">
                 <button

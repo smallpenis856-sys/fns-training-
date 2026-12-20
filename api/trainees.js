@@ -74,6 +74,16 @@ export default async function handler(req, res) {
         return res.status(200).json({ password: decryptSecret(data?.encrypted_password) });
       }
 
+      if (action === 'marks') {
+        const [{ data: trainees, error: traineeError }, { data: marks, error: marksError }] = await Promise.all([
+          supabase.from('profiles').select('id,full_name,roll_number').eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).order('full_name', { ascending: true }),
+          supabase.from('weekly_marks').select('trainee_id,week,task_marks,session_marks,debate_marks'),
+        ]);
+        if (traineeError) throw traineeError;
+        if (marksError) throw marksError;
+        return res.status(200).json({ trainees: trainees || [], marks: marks || [] });
+      }
+
       const q = String(req.query.q || '').trim();
       let query = supabase
         .from('profiles')
@@ -112,6 +122,41 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       const body = req.body || {};
+
+      if (action === 'marks') {
+        const body = req.body || {};
+        const traineeId = String(body.traineeId || '');
+        const week = Number(body.week);
+        const field = String(body.field || '');
+        const ranges = { task_marks: [0, 10], session_marks: [0, 5], debate_marks: [0, 10] };
+        if (!traineeId || !Number.isInteger(week) || week < 1 || week > 6 || !(field in ranges)) {
+          return res.status(400).json({ error: 'Invalid marks entry.' });
+        }
+        if (field === 'debate_marks' && week !== 6) {
+          return res.status(400).json({ error: 'Debate marks are only for Week 6.' });
+        }
+        const value = Number(body.value);
+        const [min, max] = ranges[field];
+        if (!Number.isInteger(value) || value < min || value > max) {
+          return res.status(400).json({ error: `Marks must be a whole number between ${min} and ${max}.` });
+        }
+        const { data: trainee } = await supabase.from('profiles').select('id').eq('id', traineeId).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false).maybeSingle();
+        if (!trainee) return res.status(404).json({ error: 'Trainee not found.' });
+        const { data: existing } = await supabase.from('weekly_marks').select('task_marks,session_marks,debate_marks').eq('trainee_id', traineeId).eq('week', week).maybeSingle();
+        const row = {
+          trainee_id: traineeId,
+          week,
+          task_marks: existing?.task_marks ?? 0,
+          session_marks: existing?.session_marks ?? 0,
+          debate_marks: existing?.debate_marks ?? null,
+          [field]: value,
+          updated_by: admin.id,
+          updated_at: new Date().toISOString(),
+        };
+        const { data: saved, error } = await supabase.from('weekly_marks').upsert(row, { onConflict: 'trainee_id,week' }).select('trainee_id,week,task_marks,session_marks,debate_marks').single();
+        if (error) throw error;
+        return res.status(200).json({ ok: true, mark: saved });
+      }
 
       if (action === 'bulk') {
         const rows = Array.isArray(body.rows) ? body.rows : [];

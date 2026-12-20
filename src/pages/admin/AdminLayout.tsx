@@ -14,6 +14,7 @@ import {
   Settings as SettingsIcon,
   Trophy,
   Images,
+  BookMarked,
   Users,
   X,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ const NAV = [
   { to: '/admin/progress', label: 'Progress & reports', icon: BarChart3 },
   { to: '/admin/leaderboard', label: 'Leaderboard', icon: Trophy },
   { to: '/admin/gallery', label: 'Gallery', icon: Images },
+  { to: '/admin/marks', label: 'Marks', icon: BookMarked },
   { to: '/admin/settings', label: 'Settings', icon: SettingsIcon },
 ];
 

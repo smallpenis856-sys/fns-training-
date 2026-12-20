@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend } from '../../lib/api';
-import { DEBATE_MAX, SESSION_MAX, TASK_MAX, WEEKS, type WeeklyMark } from '../../lib/marks';
+import { PERFORMANCE_MAX, SESSION_DEBATE_MAX, TASK_MAX, WEEKS, type WeeklyMark } from '../../lib/marks';
 import { useToast } from '../../contexts/ToastContext';
 import { Button, Card, PageHeader, Skeleton } from '../../components/ui';
 
@@ -13,8 +13,8 @@ interface GridTrainee {
 type Field = 'task_marks' | 'session_marks' | 'debate_marks';
 type WeekCells = Record<Field, string>;
 
-const FIELD_MAX: Record<Field, number> = { task_marks: TASK_MAX, session_marks: SESSION_MAX, debate_marks: DEBATE_MAX };
-const FIELD_LABEL: Record<Field, string> = { task_marks: 'Task', session_marks: 'Session', debate_marks: 'Debate' };
+const FIELD_MAX: Record<Field, number> = { task_marks: TASK_MAX, session_marks: SESSION_DEBATE_MAX, debate_marks: PERFORMANCE_MAX };
+const FIELD_LABEL: Record<Field, string> = { task_marks: 'Task', session_marks: 'Sessions & Debate', debate_marks: 'Performance' };
 const weekFields = (week: number): Field[] => (week === 6 ? ['task_marks', 'session_marks', 'debate_marks'] : ['task_marks', 'session_marks']);
 const emptyWeek = (): WeekCells => ({ task_marks: '', session_marks: '', debate_marks: '' });
 
@@ -80,13 +80,13 @@ export default function Marks() {
   const totalsFor = (traineeId: string) => {
     let tasks = 0;
     let sessions = 0;
-    let debates = 0;
+    let performance = 0;
     for (const week of WEEKS) {
       tasks += num(cellValue(traineeId, week, 'task_marks'));
       sessions += num(cellValue(traineeId, week, 'session_marks'));
-      if (week === 6) debates += num(cellValue(traineeId, week, 'debate_marks'));
+      if (week === 6) performance += num(cellValue(traineeId, week, 'debate_marks'));
     }
-    return { tasks, sessions, debates, overall: tasks + sessions + debates };
+    return { tasks, sessionsDebate: sessions, performance, overall: tasks + sessions + performance };
   };
 
   const saveCell = async (traineeId: string, week: number, field: Field) => {
@@ -155,7 +155,7 @@ export default function Marks() {
     <>
       <PageHeader
         title="Marks"
-        subtitle="Tasks 0–10 and sessions 0–5 every week, debates 0–10 in Week 6. Edits save automatically."
+        subtitle="Tasks 0–10 every week, Sessions & Debate 0–5 every week, Performance 0–10 in Week 6. Edits save automatically."
         action={<span className="text-xs font-semibold text-slate-500">{saving ? 'Saving…' : 'All changes saved'}</span>}
       />
       {loading ? <Skeleton className="h-80" /> : trainees.length === 0 ? (
@@ -171,8 +171,8 @@ export default function Marks() {
                     <th key={week} colSpan={weekFields(week).length} className="border-b border-slate-100 px-2 py-2 text-center font-extrabold text-slate-700">Week {week}</th>
                   ))}
                   <th rowSpan={2} className="bg-[#eff8f1] px-3 py-2 text-center align-middle font-extrabold text-slate-700">Tasks<span className="block text-[10px] font-bold text-slate-400">/ 60</span></th>
-                  <th rowSpan={2} className="bg-[#eff8f1] px-3 py-2 text-center align-middle font-extrabold text-slate-700">Sessions<span className="block text-[10px] font-bold text-slate-400">/ 30</span></th>
-                  <th rowSpan={2} className="bg-[#eff8f1] px-3 py-2 text-center align-middle font-extrabold text-slate-700">Debates<span className="block text-[10px] font-bold text-slate-400">/ 10</span></th>
+                  <th rowSpan={2} className="bg-[#eff8f1] px-3 py-2 text-center align-middle font-extrabold text-slate-700">Sessions & Debate<span className="block text-[10px] font-bold text-slate-400">/ 30</span></th>
+                  <th rowSpan={2} className="bg-[#eff8f1] px-3 py-2 text-center align-middle font-extrabold text-slate-700">Performance<span className="block text-[10px] font-bold text-slate-400">/ 10</span></th>
                   <th rowSpan={2} className="bg-[#def0e2] px-3 py-2 text-center align-middle font-extrabold text-[#01451b]">Total<span className="block text-[10px] font-bold text-[#01451b]/60">/ 100</span></th>
                 </tr>
                 <tr className="border-b border-slate-200 bg-white">
@@ -194,8 +194,8 @@ export default function Marks() {
                         <td key={`${week}-${field}`} className="px-1.5 py-1.5 text-center">{renderInput(trainee, week, field)}</td>
                       )))}
                       <td className="bg-[#eff8f1] px-3 py-2 text-center font-bold tabular-nums text-slate-700">{totals.tasks}</td>
-                      <td className="bg-[#eff8f1] px-3 py-2 text-center font-bold tabular-nums text-slate-700">{totals.sessions}</td>
-                      <td className="bg-[#eff8f1] px-3 py-2 text-center font-bold tabular-nums text-slate-700">{totals.debates}</td>
+                      <td className="bg-[#eff8f1] px-3 py-2 text-center font-bold tabular-nums text-slate-700">{totals.sessionsDebate}</td>
+                      <td className="bg-[#eff8f1] px-3 py-2 text-center font-bold tabular-nums text-slate-700">{totals.performance}</td>
                       <td className="bg-[#def0e2] px-3 py-2 text-center font-extrabold tabular-nums text-[#01451b]">{totals.overall}</td>
                     </tr>
                   );
@@ -204,7 +204,7 @@ export default function Marks() {
             </table>
           </div>
           <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
-            Sessions carry 5 marks each, based on attendance &amp; questions. Debates are marked in the final week (Week 6) only.
+            Sessions & Debate carry 5 marks each week, based on attendance &amp; questions. Performance is marked in the final week (Week 6) only.
           </p>
         </Card>
       )}

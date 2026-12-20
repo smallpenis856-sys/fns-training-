@@ -45,7 +45,7 @@ export default function GalleryPage() {
   return (
     <section aria-label="Gallery">
       <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-50">Gallery</h1>
-      <GalleryGrid photos={photos} showFilters={false} deck />
+      <GalleryGrid photos={photos} deck />
     </section>
   );
 }

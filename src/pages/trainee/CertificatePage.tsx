@@ -32,10 +32,19 @@ const CERT_CSS = `
   background: #f8f8f8; padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px));
   border: 1px solid #e3e5e2; border-bottom: 0;
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.15);
+  /* Transform-only rise (compositor-friendly), no delay, ease settles at zero velocity. */
+  animation: cs-sheet-in .55s cubic-bezier(.25,.1,.25,1) both;
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 .cs-backdrop { position: fixed; inset: 0; z-index: 10; background: rgba(100, 116, 139, 0.6); }
+@keyframes cs-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-sheet { animation: none; }
+}
 .cs-grabber { width: 38px; height: 5px; margin-top: 15px; flex: none; border-radius: 999px; background: #d9d9dc; }
 .cs-title {
   flex: none; margin: 19px 0 0; text-align: center;

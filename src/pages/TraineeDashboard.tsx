@@ -100,7 +100,7 @@ export default function TraineeDashboard() {
   }, [data, now]);
 
   const waHref = whatsappLink(settings?.admin_whatsapp || data?.settings.admin_whatsapp || '', `Hi, I am ${profile?.full_name || ''} (username: ${profile?.username || ''}). I need help with: `);
-  const go = (path: string) => { navigate(path); setStudentNavOpen(false); setAccountMenuOpen(false); };
+  const go = (path: string) => { setStudentNavOpen(false); setAccountMenuOpen(false); navigate(path); };
   const openNotice = async (notice: Notice) => {
     if (notice.kind !== 'feedback') {
       try {

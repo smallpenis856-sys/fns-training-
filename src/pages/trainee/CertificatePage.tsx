@@ -1,11 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import * as htmlToImage from 'html-to-image';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import headerLogo from '../../assets/header-logo.png';
 
 const CERT_W = 1000;
 const CERT_H = 686;
-const PIXEL_RATIO = 2.5;
 const VISIBLE_W = 317;
 
 interface CertData {
@@ -21,9 +19,6 @@ interface CertData {
   recipientRole: string;
   signerName: string;
 }
-
-type ExportKind = 'pdf' | 'image';
-type ButtonState = 'idle' | 'busy' | 'done' | 'error';
 
 /* Certificate styles (ported from the provided design snippet). */
 const CERT_CSS = `
@@ -46,34 +41,8 @@ const CERT_CSS = `
   letter-spacing: -0.045em; color: #101318;
 }
 .cs-cert-wrap { position: relative; margin-top: 42px; width: min(80%, 620px); flex: none; }
-.cs-actions {
-  position: absolute; left: 50%; bottom: -36px; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 8px;
-}
-.cs-btn {
-  display: inline-flex; align-items: center; gap: 5px;
-  height: 32px; padding: 0 14px; border: 0; border-radius: 999px;
-  background: #fff; color: #17191c; cursor: pointer;
-  font: 700 17px/1 'Inter', system-ui, sans-serif; letter-spacing: -0.015em;
-  box-shadow: 0 8px 18px rgba(24,34,54,.16), 0 2px 4px rgba(24,34,54,.10);
-  transition: transform .2s ease-out, box-shadow .2s ease-out;
-}
-.cs-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 24px rgba(24,34,54,.20), 0 3px 6px rgba(24,34,54,.12);
-}
-.cs-btn:active:not(:disabled) { transform: scale(.96); }
-.cs-btn:disabled { cursor: default; }
-.cs-btn:focus-visible { outline: 2px solid #17191c; outline-offset: 2px; }
-.cs-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.cs-btn .ic-idle { color: #5b5e62; }
-.cs-btn .ic-busy { color: #55585c; animation: cs-spin 1s linear infinite; }
-.cs-btn .ic-done { color: #1a9a5b; }
-.cs-btn .ic-error { color: #c8382f; }
-@keyframes cs-spin { to { transform: rotate(360deg); } }
 @keyframes cs-sheet-in { from { opacity: 0; transform: translate3d(0, 32px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 @media (prefers-reduced-motion: reduce) { .cs-sheet { animation: none; } }
-.cs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .cs-coming { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 68px 0 36px; text-align: center; font-family: 'Anton', 'Inter', sans-serif; font-size: clamp(54px, 15.5vw, 88px); font-weight: 400; line-height: 1.04; letter-spacing: .01em; color: #101318; }
 .cs-coming-line { display: block; }
 .cert-root {
@@ -117,8 +86,6 @@ const CERT_CSS = `
 .cert__sign { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
 .cert__signature { display: block; width: 170px; height: 85px; }
 .cert__signer { margin-top: 2px; font-size: 13px; line-height: 1.2; font-weight: 500; letter-spacing: .1em; color: #6a6f74; }
-.cert-export-host { position: fixed; left: -12000px; top: 0; width: 1000px; height: 686px; overflow: hidden; pointer-events: none; z-index: -1; }
-.cert-export-canvas { position: relative; width: 1000px; height: 686px; }
 `;
 
 /* Metallic frame: concentric trapezoid rings with per-side linear gradients. */
@@ -235,26 +202,8 @@ function CertificateArt({ data, uid }: { data: CertData; uid: string }) {
   );
 }
 
-function stateIcon(state: ButtonState) {
-  if (state === 'busy') return <svg className="ic-busy" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>;
-  if (state === 'done') return <svg className="ic-done" viewBox="0 0 24 24" aria-hidden="true" style={{ strokeWidth: 2.8 }}><path d="M20 6 9 17l-5-5" /></svg>;
-  if (state === 'error') return <svg className="ic-error" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" /></svg>;
-  return <svg className="ic-idle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></svg>;
-}
-
-function fileBase(data: CertData): string {
-  const slug = data.title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  const base = slug || 'course';
-  return /certificate$/.test(base) ? base : `${base}-certificate`;
-}
-
 export default function CertificatePage() {
   const { profile, settings } = useAuth();
-  const exportRef = useRef<HTMLDivElement | null>(null);
-  const busyRef = useRef(false);
-  const timersRef = useRef<number[]>([]);
-  const [buttonStates, setButtonStates] = useState<Record<ExportKind, ButtonState>>({ pdf: 'idle', image: 'idle' });
-  const [status, setStatus] = useState('');
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [visibleW, setVisibleW] = useState(VISIBLE_W);
 
@@ -267,8 +216,6 @@ export default function CertificatePage() {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-
-  useEffect(() => () => { timersRef.current.forEach((timer) => window.clearTimeout(timer)); }, []);
 
   const data: CertData = {
     recognitionLine1: 'First Noble Step',
@@ -284,64 +231,6 @@ export default function CertificatePage() {
     signerName: settings?.admin_name || 'Muhammad Uneeb',
   };
 
-  const setButtonState = (kind: ExportKind, state: ButtonState) =>
-    setButtonStates((current) => ({ ...current, [kind]: state }));
-  const scheduleReset = (kind: ExportKind, delay: number) => {
-    timersRef.current.push(window.setTimeout(() => setButtonState(kind, 'idle'), delay));
-  };
-
-  const renderPng = async (node: HTMLElement): Promise<string> => {
-    if (document.fonts && document.fonts.ready) await document.fonts.ready;
-    const options = { pixelRatio: PIXEL_RATIO, cacheBust: false };
-    try {
-      return await htmlToImage.toPng(node, options);
-    } catch {
-      return await htmlToImage.toPng(node, options);
-    }
-  };
-
-  const saveDataUrl = (url: string, name: string) => {
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    link.rel = 'noopener';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  };
-
-  const run = async (kind: ExportKind) => {
-    if (busyRef.current) return;
-    const node = exportRef.current;
-    if (!node) return;
-    const label = kind === 'pdf' ? 'PDF' : 'Image';
-    busyRef.current = true;
-    setButtonState(kind, 'busy');
-    setStatus(`Preparing ${label} download…`);
-    try {
-      const png = await renderPng(node);
-      if (kind === 'pdf') {
-        const { default: jsPDF } = await import('jspdf');
-        const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: [CERT_W, CERT_H], hotfixes: ['px_scaling'], compress: true });
-        pdf.addImage(png, 'PNG', 0, 0, CERT_W, CERT_H, undefined, 'FAST');
-        pdf.save(`${fileBase(data)}.pdf`);
-      } else {
-        saveDataUrl(png, `${fileBase(data)}.png`);
-      }
-      setButtonState(kind, 'done');
-      setStatus(`Certificate downloaded as ${label}.`);
-      scheduleReset(kind, 1800);
-    } catch (err) {
-      console.error(`Certificate export failed (${kind})`, err);
-      setButtonState(kind, 'error');
-      setStatus(`Sorry, the ${label} download failed. Please try again.`);
-      scheduleReset(kind, 2600);
-    } finally {
-      busyRef.current = false;
-    }
-  };
-
-  const anyBusy = buttonStates.pdf === 'busy' || buttonStates.image === 'busy';
   const visibleScale = visibleW / CERT_W;
 
   return (
@@ -356,36 +245,11 @@ export default function CertificatePage() {
               <CertificateArt data={data} uid="v" />
             </div>
           </div>
-          <div className="cs-actions">
-            {(['image'] as ExportKind[]).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                className="cs-btn"
-                disabled={anyBusy}
-                onClick={() => void run(kind)}
-                aria-label={kind === 'pdf' ? 'Download certificate as PDF' : 'Download certificate as Image'}
-              >
-                {stateIcon(buttonStates[kind])}
-                <span>{kind === 'pdf' ? 'PDF' : 'Image'}</span>
-              </button>
-            ))}
-          </div>
         </div>
         <p className="cs-coming">
           <span className="cs-coming-line">COMING</span>
           <span className="cs-coming-line">SOON</span>
         </p>
-        <p className="cs-sr" role="status" aria-live="polite">{status}</p>
-      </div>
-      <div className="cert-export-host" aria-hidden="true">
-        <div className="cert-export-canvas" ref={exportRef}>
-          <div className="cert-root" style={{ width: CERT_W, height: CERT_H }}>
-            <div className="cert">
-              <CertificateArt data={data} uid="x" />
-            </div>
-          </div>
-        </div>
       </div>
     </section>
   );

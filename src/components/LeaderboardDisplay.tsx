@@ -18,16 +18,6 @@ function clampPercent(value: number, max: number) {
   return Math.min(100, Math.max(0, Math.round((value / max) * 100)));
 }
 
-function EnrollmentPill({ status }: { status?: LeaderboardRow['enrollment_status'] }) {
-  if (!status || status === 'active') return null;
-  const left = status === 'left';
-  return (
-    <span className={`ml-1.5 inline-flex shrink-0 rounded-full px-2 py-0.5 align-middle text-[10px] font-bold ${left ? 'bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300' : 'bg-slate-200 text-slate-500 dark:bg-white/10 dark:text-slate-400'}`}>
-      {left ? 'Left' : 'Removed'}
-    </span>
-  );
-}
-
 const PODIUM = [
   {
     pedestal: 'min-h-[64px] border-amber-300 bg-gradient-to-b from-[#FDE047] via-[#F59E0B] to-[#D97706] text-amber-950',
@@ -56,9 +46,9 @@ const PODIUM = [
 ] as const;
 
 export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
-  const { active, inactive } = leaderContext(rows);
+  const { active } = leaderContext(rows);
   const podiumSlots = [active[1], active[0], active[2]].filter((row): row is RankedLeaderboardRow => Boolean(row));
-  const standings = [...active.slice(3), ...inactive];
+  const standings = active.slice(3);
 
   return (
     <section className="overflow-hidden rounded-3xl bg-white text-slate-900 shadow-lg ring-1 ring-slate-200 dark:bg-[#171821] dark:text-slate-100 dark:ring-white/5">
@@ -73,7 +63,7 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
           </div>
         </header>
 
-        {rows.length === 0 ? (
+        {active.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-10 text-center dark:border-white/10 dark:bg-white/[0.03]">
             <Trophy className="mx-auto h-8 w-8 text-slate-500" aria-hidden="true" />
             <p className="mt-3 font-semibold text-slate-700 dark:text-slate-200">No points yet</p>
@@ -109,26 +99,19 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
             {standings.length > 0 ? (
               <ol aria-label="Standings" className="mt-5 space-y-2">
                 {standings.map((row) => {
-                  const ranked = row as RankedLeaderboardRow;
-                  const isActive = !row.enrollment_status || row.enrollment_status === 'active';
-                  const isMe = Boolean(row.is_me) && isActive;
+                  const isMe = Boolean(row.is_me);
                   const percent = clampPercent(Math.max(0, row.points || 0), 90);
                   return (
                     <li
-                      key={`${row.full_name}-${row.enrollment_status || 'active'}-${row.points}`}
+                      key={`${row.full_name}-${row.points}`}
                       className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 sm:px-4 ${
-                        !isActive
-                          ? 'border-dashed border-slate-300 bg-slate-50 text-slate-500 opacity-80 dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-400'
-                          : isMe
-                            ? 'border-[#146C38] bg-[#F1F8F3] dark:border-[#1E8A4C] dark:bg-[#146C38]/20'
-                            : 'border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]'
+                        isMe
+                          ? 'border-[#146C38] bg-[#F1F8F3] dark:border-[#1E8A4C] dark:bg-[#146C38]/20'
+                          : 'border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]'
                       }`}
                     >
-                      <span className="w-6 shrink-0 text-center text-xs font-extrabold tabular-nums text-slate-500 dark:text-slate-400">
-                        {isActive ? ranked.displayRank ?? '—' : '—'}
-                      </span>
                       <span
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${isActive ? 'bg-[#F1F8F3] text-[#146C38] ring-1 ring-[#B5D7C2] dark:bg-[#146C38]/25 dark:text-emerald-200' : 'bg-slate-200 text-slate-500 dark:bg-white/10 dark:text-slate-400'}`}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1F8F3] text-xs font-extrabold text-[#146C38] ring-1 ring-[#B5D7C2] dark:bg-[#146C38]/25 dark:text-emerald-200"
                         aria-hidden="true"
                       >
                         {initials(row.full_name)}
@@ -136,11 +119,10 @@ export function LeaderboardDisplay({ rows }: { rows: LeaderboardRow[] }) {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">
                           {row.full_name}
-                          {!isActive ? <EnrollmentPill status={row.enrollment_status} /> : null}
                           {isMe ? <span className="ml-1.5 inline-flex shrink-0 rounded-full bg-[#146C38] px-2 py-0.5 align-middle text-[10px] font-bold text-white">You</span> : null}
                         </p>
                         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10" role="img" aria-label={`${percent}% of 90 points`}>
-                          <div className={`h-full rounded-full ${isActive ? 'bg-[#1E8A4C]' : 'bg-slate-300 dark:bg-slate-500'}`} style={{ width: `${percent}%` }} />
+                          <div className="h-full rounded-full bg-[#1E8A4C]" style={{ width: `${percent}%` }} />
                         </div>
                       </div>
                       <span className="shrink-0 text-sm font-extrabold tabular-nums">

@@ -196,6 +196,22 @@ export default async function handler(req, res) {
   if (handleOptions(req, res)) return;
 
   try {
+    if (req.query.part === 'keep-alive') {
+      // Daily Vercel Cron ping (see vercel.json). One cheap head-count query
+      // counts as Supabase project activity, so the free-tier project never
+      // pauses from inactivity. Guarded by CRON_SECRET: Vercel Cron sends it
+      // as Authorization: Bearer automatically; x-cron-secret also accepted.
+      const expected = process.env.CRON_SECRET || '';
+      const bearerOk = expected !== '' && String(req.headers.authorization || '') === `Bearer ${expected}`;
+      const headerOk = expected !== '' && req.headers['x-cron-secret'] === expected;
+      if (!bearerOk && !headerOk) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+      const { error } = await supabase.from('profiles').select('id', { count: 'exact', head: true });
+      if (error) throw error;
+      return res.status(200).json({ ok: true, at: new Date().toISOString() });
+    }
+
     const actor = await getActor(req);
     if (!actor) return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
     if (req.method === 'POST' && req.query.part === 'notification-read') {

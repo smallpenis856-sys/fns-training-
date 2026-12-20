@@ -24,8 +24,7 @@ async function hydrateForAdmin(submissions) {
     supabase.from('tasks').select('id,title,deadline').in('id', taskIds),
     supabase.from('profiles').select('id,full_name,username').in('id', traineeIds).eq('is_hidden', false),
   ]);
-  const signed = [];
-  for (const f of files || []) {
+  const signed = await Promise.all((files || []).map(async (f) => {
     let url = null;
     if (f.provider === 'supabase' && f.storage_path) {
       const { data } = await supabase.storage
@@ -33,8 +32,8 @@ async function hydrateForAdmin(submissions) {
         .createSignedUrl(f.storage_path, 3600);
       url = data?.signedUrl || null;
     }
-    signed.push({ ...f, url });
-  }
+    return { ...f, url };
+  }));
   return submissions.map(({ grade: _grade, ...s }) => ({
     ...s,
     files: signed.filter((f) => f.submission_id === s.id),

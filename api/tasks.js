@@ -142,18 +142,20 @@ export default async function handler(req, res) {
       const { data: tasks, error } = await query;
       if (error) throw error;
       const ids = (tasks || []).map((t) => t.id);
-      const { data: files } = ids.length
-        ? await supabase.from('task_files').select('*').in('task_id', ids).order('id')
-        : { data: [] };
-      const { data: assignments } = ids.length
-        ? await supabase.from('task_assignments').select('task_id,trainee_id').in('task_id', ids)
-        : { data: [] };
-      const { data: submissions } = ids.length
-        ? await supabase
-            .from('submissions')
-            .select('id,task_id,trainee_id,status,is_late,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
-            .in('task_id', ids)
-        : { data: [] };
+      const [{ data: files }, { data: assignments }, { data: submissions }] = await Promise.all([
+        ids.length
+          ? supabase.from('task_files').select('*').in('task_id', ids).order('id')
+          : Promise.resolve({ data: [] }),
+        ids.length
+          ? supabase.from('task_assignments').select('task_id,trainee_id').in('task_id', ids)
+          : Promise.resolve({ data: [] }),
+        ids.length
+          ? supabase
+              .from('submissions')
+              .select('id,task_id,trainee_id,status,is_late,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
+              .in('task_id', ids)
+          : Promise.resolve({ data: [] }),
+      ]);
 
       const enriched = (tasks || []).map((t) => {
         const tFiles = (files || []).filter((f) => f.task_id === t.id);

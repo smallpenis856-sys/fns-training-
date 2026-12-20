@@ -23,7 +23,7 @@ async function traineeView(actor, settings) {
     .eq('trainee_id', actor.id);
   const taskIds = (assignments || []).map((a) => a.task_id);
 
-  const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, { data: rsvps }, { data: notificationReads }, leaderboard] =
+  const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, { data: rsvps }, { data: notificationReads }, { data: files }, { data: ledger }, leaderboard] =
     await Promise.all([
       taskIds.length
         ? supabase.from('tasks').select('id,title,description,deadline,default_points,created_at,approval_status,send_email_on_publish,email_sent_at').in('id', taskIds).order('deadline')
@@ -37,16 +37,12 @@ async function traineeView(actor, settings) {
       supabase.from('attendance').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('event_rsvps').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('notification_reads').select('notification_id').eq('trainee_id', actor.id),
+      taskIds.length
+        ? supabase.from('task_files').select('id,task_id,file_name,storage_path,mime_type,size_bytes,is_main').in('task_id', taskIds).order('id')
+        : Promise.resolve({ data: [] }),
+      supabase.from('points_ledger').select('id,trainee_id,source_type,task_id,event_id,submission_id,points,reason,updated_at').eq('trainee_id', actor.id),
       getLeaderboard(),
     ]);
-
-  const { data: files } = taskIds.length
-    ? await supabase.from('task_files').select('id,task_id,file_name,storage_path,mime_type,size_bytes,is_main').in('task_id', taskIds).order('id')
-    : { data: [] };
-  const { data: ledger } = await supabase
-    .from('points_ledger')
-    .select('id,trainee_id,source_type,task_id,event_id,submission_id,points,reason,updated_at')
-    .eq('trainee_id', actor.id);
 
   const mySubs = submissions || [];
   const enrichedTasks = (tasks || []).map((t) => {

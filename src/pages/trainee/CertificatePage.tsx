@@ -29,7 +29,7 @@ const CERT_CSS = `
   display: flex; flex-direction: column; align-items: center;
   overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
   border-radius: 40px 40px 0 0;
-  background: #f4f7f4; padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+  background: #f8f8f8; padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px));
   border: 1px solid #e3e5e2; border-bottom: 0;
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.15);
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -40,17 +40,11 @@ const CERT_CSS = `
 .cs-title {
   flex: none; margin: 19px 0 0; text-align: center;
   font-size: clamp(30px, 8.2vw, 37px); line-height: 1.15; font-weight: 700;
-  letter-spacing: -0.045em; color: #101318;
+  letter-spacing: -0.045em; color: #0f1419;
 }
 .cs-cert-wrap { position: relative; margin-top: 42px; width: min(80%, 620px); flex: none; }
-.cs-coming { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 68px 0 36px; text-align: center; font-family: 'Anton', 'Inter', sans-serif; font-size: clamp(54px, 15.5vw, 88px); font-weight: 400; line-height: 1.04; letter-spacing: .01em; color: #101318; }
+.cs-coming { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 68px 0 36px; text-align: center; font-family: 'Anton', 'Inter', sans-serif; font-size: clamp(54px, 15.5vw, 88px); font-weight: 400; line-height: 1.04; letter-spacing: .01em; color: #0f1419; }
 .cs-coming-line { display: block; }
-@media (prefers-color-scheme: dark) {
-  .cs-sheet { background: #171b1f; border-color: #2a3036; }
-  .cs-title { color: #f3f5f7; }
-  .cs-grabber { background: #3a4046; }
-  .cs-coming { color: #f3f5f7; }
-}
 .cert-root {
   position: relative; flex: none;
   box-shadow: 0 34px 84px -18px rgba(14,20,30,.46), 0 12px 26px -8px rgba(14,20,30,.22);

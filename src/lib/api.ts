@@ -25,13 +25,27 @@ async function parse(res: Response) {
   }
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(path, { headers: await authHeaders() });
-  const json = await parse(res);
-  if (!res.ok) {
-    throw new ApiError(json?.error || `Could not load (${res.status})`, res.status);
-  }
-  return json as T;
+const inFlightGets = new Map<string, Promise<unknown>>();
+
+export function apiGet<T>(path: string): Promise<T> {
+  const existing = inFlightGets.get(path);
+  if (existing) return existing as Promise<T>;
+  const promise = (async (): Promise<T> => {
+    const res = await fetch(path, { headers: await authHeaders() });
+    const json = await parse(res);
+    if (!res.ok) {
+      throw new ApiError(json?.error || `Could not load (${res.status})`, res.status);
+    }
+    return json as T;
+  })();
+  inFlightGets.set(path, promise);
+  // No stale caching: the entry is dropped as soon as the request settles,
+  // so only truly concurrent identical GETs share one network request.
+  promise.then(
+    () => inFlightGets.delete(path),
+    () => inFlightGets.delete(path),
+  );
+  return promise;
 }
 
 export async function apiSend<T>(

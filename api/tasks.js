@@ -157,10 +157,22 @@ export default async function handler(req, res) {
           : Promise.resolve({ data: [] }),
       ]);
 
+      const groupByTask = (rows) => {
+        const map = new Map();
+        (rows || []).forEach((row) => {
+          if (!map.has(row.task_id)) map.set(row.task_id, []);
+          map.get(row.task_id).push(row);
+        });
+        return map;
+      };
+      const filesByTask = groupByTask(files);
+      const assignmentsByTask = groupByTask(assignments);
+      const subsByTask = groupByTask(submissions);
+
       const enriched = (tasks || []).map((t) => {
-        const tFiles = (files || []).filter((f) => f.task_id === t.id);
-        const tAssignments = (assignments || []).filter((a) => a.task_id === t.id);
-        const tSubs = (submissions || []).filter((s) => s.task_id === t.id);
+        const tFiles = filesByTask.get(t.id) || [];
+        const tAssignments = assignmentsByTask.get(t.id) || [];
+        const tSubs = subsByTask.get(t.id) || [];
         const locked = !isAdmin && tSubs.some((s) => s.trainee_id === actor.id);
         const historicalSubmission = tSubs.find((s) => s.trainee_id === actor.id && s.is_historical);
         return {

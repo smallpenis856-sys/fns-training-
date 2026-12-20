@@ -41,9 +41,17 @@ export default async function handler(req, res) {
         isSummary ? Promise.resolve({ data: [] }) : supabase.from('task_files').select('*'),
       ]);
 
-    const nameOf = (id) => (profiles || []).find((p) => p.id === id)?.full_name || 'Deleted trainee';
-    const taskOf = (id) => (tasks || []).find((t) => t.id === id);
-    const eventOf = (id) => (events || []).find((e) => e.id === id);
+    const profileNameById = new Map((profiles || []).map((p) => [p.id, p.full_name]));
+    const taskById = new Map((tasks || []).map((t) => [t.id, t]));
+    const eventById = new Map((events || []).map((e) => [e.id, e]));
+    const nameOf = (id) => profileNameById.get(id) || 'Deleted trainee';
+    const taskOf = (id) => taskById.get(id);
+    const eventOf = (id) => eventById.get(id);
+    const filesBySubmission = new Map();
+    (subFiles || []).forEach((f) => {
+      if (!filesBySubmission.has(f.submission_id)) filesBySubmission.set(f.submission_id, []);
+      filesBySubmission.get(f.submission_id).push(f);
+    });
 
     // Overall performance and points summary per trainee (used by the Progress tab and reports).
     const groupByTrainee = (rows) => {
@@ -156,7 +164,7 @@ export default async function handler(req, res) {
         submissions: mine.map(({ grade: _grade, ...s }) => ({
           ...s,
           task_title: taskOf(s.task_id)?.title || '',
-          files: (subFiles || []).filter((f) => f.submission_id === s.id),
+          files: filesBySubmission.get(s.id) || [],
         })),
       });
     }
@@ -179,9 +187,7 @@ export default async function handler(req, res) {
         ...s,
         trainee_name: nameOf(s.trainee_id),
         task_title: taskOf(s.task_id)?.title || '',
-        files: (subFiles || [])
-          .filter((f) => f.submission_id === s.id)
-          .map((f) => f.file_name),
+        files: (filesBySubmission.get(s.id) || []).map((f) => f.file_name),
       })),
       attendance: (attendance || []).map((a) => ({
         ...a,

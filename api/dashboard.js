@@ -130,20 +130,14 @@ async function adminView(settings) {
     { count: pendingCount, data: pending },
     { data: deadlines },
     { data: events },
-    { data: assignments },
-    { data: allSubmissions },
     { data: taskRows },
-    { data: profileRows },
   ] = await Promise.all([
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'trainee').eq('is_deleted', false).eq('is_hidden', false),
     supabase.from('tasks').select('id', { count: 'exact', head: true }).gte('deadline', now.toISOString()),
     supabase.from('submissions').select('id,task_id,trainee_id,status,is_late,submitted_at', { count: 'exact' }).eq('status', 'submitted').order('submitted_at', { ascending: true }).limit(8),
     supabase.from('tasks').select('id,title,deadline').gte('deadline', startOfDay).lt('deadline', endOfDay).order('deadline').limit(20),
     supabase.from('events').select('id,title,type,starts_at').gte('starts_at', startOfDay).lt('starts_at', endOfDay).order('starts_at').limit(20),
-    supabase.from('task_assignments').select('task_id,trainee_id'),
-    supabase.from('submissions').select('task_id,trainee_id'),
     supabase.from('tasks').select('id,title,deadline').lt('deadline', now.toISOString()).limit(1000),
-    supabase.from('profiles').select('id,full_name').eq('is_deleted', false).eq('is_hidden', false),
   ]);
 
   const taskById = new Map((taskRows || []).map((task) => [task.id, task]));
@@ -152,7 +146,23 @@ async function adminView(settings) {
     const { data: pendingTasks } = await supabase.from('tasks').select('id,title').in('id', pendingTaskIds);
     (pendingTasks || []).forEach((task) => taskById.set(task.id, task));
   }
-  const profileById = new Map((profileRows || []).map((profile) => [profile.id, profile.full_name || 'Trainee']));
+  // Only rows tied to the tasks above can affect the overdue count or the
+  // pending names, so fetch those instead of whole tables. The pending-task
+  // merge runs first, keeping this identical to the old whole-table result.
+  const relevantTaskIds = [...taskById.keys()];
+  const pendingTraineeIds = [...new Set((pending || []).map((submission) => submission.trainee_id))];
+  const [{ data: assignments }, { data: allSubmissions }, { data: pendingProfiles }] = await Promise.all([
+    relevantTaskIds.length
+      ? supabase.from('task_assignments').select('task_id,trainee_id').in('task_id', relevantTaskIds)
+      : Promise.resolve({ data: [] }),
+    relevantTaskIds.length
+      ? supabase.from('submissions').select('task_id,trainee_id').in('task_id', relevantTaskIds)
+      : Promise.resolve({ data: [] }),
+    pendingTraineeIds.length
+      ? supabase.from('profiles').select('id,full_name').eq('is_deleted', false).eq('is_hidden', false).in('id', pendingTraineeIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const profileById = new Map((pendingProfiles || []).map((profile) => [profile.id, profile.full_name || 'Trainee']));
   const allSubmitted = new Set((allSubmissions || []).map((s) => `${s.task_id}:${s.trainee_id}`));
   let overdueCount = 0;
   for (const assignment of assignments || []) {

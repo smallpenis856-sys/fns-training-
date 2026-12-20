@@ -78,8 +78,8 @@ export function GalleryGrid({
       aria-label={`${selected.title} photo preview`}
       onClick={() => setSelected(null)}
     >
-      <button type="button" onClick={() => setSelected(null)} className="absolute right-4 top-4 z-10 rounded-full bg-white/10 p-3 text-white hover:bg-white/20" aria-label="Close preview">
-        <X className="h-6 w-6" />
+      <button type="button" onClick={() => setSelected(null)} className="absolute left-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition hover:bg-white/20 active:scale-95" aria-label="Close preview">
+        <X className="h-4 w-4" />
       </button>
       <img
         src={selected.url}
@@ -149,9 +149,28 @@ export function GalleryGrid({
                 <div className="mx-auto w-full max-w-4xl px-1.5 pb-3 pt-1.5 sm:px-2" onClick={(eventClick) => eventClick.stopPropagation()}>
                   <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 sm:gap-2">
                     {photos.map((photo) => (
-                      <button key={photo.id} type="button" onClick={() => setSelected(photo)} className="relative block w-full cursor-pointer overflow-hidden rounded-[16px] sm:rounded-[20px]" aria-label={`View photo: ${photo.title}`}>
-                        <img src={photo.url} alt={photo.title} loading="lazy" className="aspect-[3/4] w-full object-cover" />
-                      </button>
+                      <div key={photo.id} className="min-w-0">
+                        <div className="relative">
+                          <button type="button" onClick={() => setSelected(photo)} className="block w-full cursor-pointer overflow-hidden rounded-[16px] sm:rounded-[20px]" aria-label={`View photo: ${photo.title}`}>
+                            <img src={photo.url} alt={photo.title} loading="lazy" className="aspect-[3/4] w-full object-cover" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(eventClick) => { eventClick.stopPropagation(); void toggleLike(photo); }}
+                            aria-pressed={likeStateOf(photo).liked}
+                            aria-label={likeStateOf(photo).liked ? `Unlike ${photo.title}` : `Like ${photo.title}`}
+                            className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-full bg-black/45 py-1 pl-1.5 pr-2 text-[11px] font-bold leading-none text-white shadow backdrop-blur transition hover:bg-black/60 active:scale-95"
+                          >
+                            <Heart className={`h-3.5 w-3.5 ${likeStateOf(photo).liked ? 'fill-rose-500 text-rose-500' : ''}`} />
+                            {likeStateOf(photo).count}
+                          </button>
+                        </div>
+                        <div className="mt-1.5 rounded-xl border border-slate-200 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900">
+                          <p className="text-[9px] font-bold uppercase tracking-wide text-[#146C38]">{categoryLabel(photo.category)}</p>
+                          <p className="truncate text-[11px] font-bold leading-tight text-slate-800 dark:text-slate-100" title={photo.title}>{photo.title}</p>
+                          {photo.caption ? <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-slate-500 dark:text-slate-400">{photo.caption}</p> : null}
+                        </div>
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -212,13 +231,25 @@ export function GalleryGrid({
                     ) : null}
                   </div>
                 ) : null}
+                <button
+                  type="button"
+                  onClick={(eventClick) => { eventClick.stopPropagation(); void toggleLike(photo); }}
+                  aria-pressed={likeStateOf(photo).liked}
+                  aria-label={likeStateOf(photo).liked ? `Unlike ${photo.title}` : `Like ${photo.title}`}
+                  className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/45 py-1 pl-1.5 pr-2 text-[11px] font-bold leading-none text-white shadow backdrop-blur transition hover:bg-black/60 active:scale-95"
+                >
+                  <Heart className={`h-3.5 w-3.5 ${likeStateOf(photo).liked ? 'fill-rose-500 text-rose-500' : ''}`} />
+                  {likeStateOf(photo).count}
+                </button>
               </div>
               <div className="p-3 sm:p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="min-w-0 truncate text-sm font-bold text-slate-900 dark:text-slate-50" title={photo.title}>{photo.title}</p>
-                  <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#146C38] dark:bg-emerald-950/50 dark:text-emerald-300">{categoryLabel(photo.category)}</span>
+                <div className="rounded-2xl border border-slate-200 px-3 py-2.5 dark:border-slate-700">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="min-w-0 truncate text-sm font-bold text-slate-900 dark:text-slate-50" title={photo.title}>{photo.title}</p>
+                    <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#146C38] dark:bg-emerald-950/50 dark:text-emerald-300">{categoryLabel(photo.category)}</span>
+                  </div>
+                  {photo.caption ? <p className="mt-1 line-clamp-2 text-sm leading-snug text-slate-500 dark:text-slate-400">{photo.caption}</p> : null}
                 </div>
-                {photo.caption ? <p className="mt-1 line-clamp-2 text-sm leading-snug text-slate-500 dark:text-slate-400">{photo.caption}</p> : null}
               </div>
             </article>
           ))}

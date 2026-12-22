@@ -10,7 +10,7 @@ import { logActivity, requireAdmin } from '../server/lib/auth.js';
 import { getSettings, setSetting } from '../server/lib/settings.js';
 import { approvalWorkflowEnabled } from '../server/lib/approval.js';
 import { runReminderSweep } from '../server/lib/reminders.js';
-import { retryEmail, sendQueuedEmails, sendTestEmail, smtpConfigured } from '../server/lib/email.js';
+import { retryEmail, sendQueuedEmails, sendTestEmail, sendTestEmails, smtpConfigured } from '../server/lib/email.js';
 import { driveStatus } from '../server/lib/drive.js';
 
 const ROW_BYTES_ESTIMATE = 600;
@@ -205,7 +205,11 @@ export default async function handler(req, res) {
       if (action === 'email-test') {
         const to = String(body.email || '').trim();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) return res.status(400).json({ error: 'Please enter a valid email address.' });
-        const result = await sendTestEmail(to);
+        if (body.categories === undefined) {
+          const result = await sendTestEmail(to);
+          return res.status(200).json(result);
+        }
+        const result = await sendTestEmails(to, body.categories);
         return res.status(200).json(result);
       }
 

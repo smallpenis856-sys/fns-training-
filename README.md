@@ -261,7 +261,7 @@ node scripts/e2e-check.mjs https://your-app.app    # permission checks
 node scripts/e2e-features.mjs https://your-app.app # reminders, bulk create, deletes
 ```
 
----
+--- 
 
 ## 10. Free-tier notes
 

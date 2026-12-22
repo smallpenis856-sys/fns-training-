@@ -5,7 +5,7 @@
 import nodemailer from 'nodemailer';
 import supabase from '../../api/db-client.js';
 import { getSettings } from './settings.js';
-import { formatPktDate } from './util.js';
+import { formatPkt, formatPktDate } from './util.js';
 
 function emailLogoUrl() {
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app').replace(/\/$/, '');
@@ -262,6 +262,101 @@ export async function sendTestEmail(to) {
   } catch (err) {
     return { failed: true, reason: String(err.message || err).slice(0, 400) };
   }
+}
+
+function buildTestTemplates() {
+  const appUrl = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app').replace(/\/$/, '');
+  const futureIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const sampleTask = {
+    title: 'Sample Task',
+    description: 'This is a sample task description for testing.',
+    deadline: futureIso,
+  };
+  const sampleEventBase = {
+    id: 0,
+    starts_at: futureIso,
+    message: 'This is a sample message for testing.',
+    location: 'Sample Location',
+    venue: 'Sample Location',
+    meeting_link: 'https://example.com/meeting',
+  };
+  const genericSubject = 'Test email - Training Program';
+  const genericHtml = {
+    lead: genericSubject,
+    headline: 'Email configuration works',
+    greeting: 'Admin Officer',
+    body: '<p>This is a test email from Training Program Admin Settings. If you received this, your SMTP email configuration is working.</p><p>Test emails are sent directly and work even when global system emails are OFF.</p>',
+    ctaUrl: appUrl,
+    ctaLabel: 'Open the app',
+  };
+  return {
+    tasks: [
+      { label: 'New task', subject: `New task: ${sampleTask.title}`, html: taskEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, kind: 'new', appUrl }) },
+      { label: 'Reminder (1 day before)', subject: `Reminder: ${sampleTask.title} is due tomorrow`, html: taskEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, kind: 'reminder_before', appUrl }) },
+      { label: 'Reminder (deadline day)', subject: `Last day: ${sampleTask.title} is due tonight`, html: taskEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, kind: 'reminder_day', appUrl }) },
+      { label: 'Overdue', subject: `Overdue: ${sampleTask.title}`, html: taskEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, kind: 'overdue', appUrl }) },
+      { label: 'Deadline changed', subject: `Task deadline updated: ${sampleTask.title}`, html: taskEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, kind: 'deadline_changed', appUrl }) },
+      { label: 'Submission approved', subject: `Approved: ${sampleTask.title}`, html: decisionEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, decision: 'approved', feedback: 'Sample feedback for testing.', appUrl }) },
+      { label: 'Submission returned', subject: `Feedback on your submission: ${sampleTask.title}`, html: decisionEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, decision: 'rejected', feedback: 'Sample feedback for testing.', appUrl }) },
+    ],
+    events: [
+      { label: 'Event', subject: 'Upcoming event: Sample Event', html: eventEmailHtml({ traineeName: 'Test Trainee', event: { ...sampleEventBase, type: 'professional_visit', title: 'Sample Event' }, appUrl }) },
+    ],
+    sessions: [
+      { label: 'Session', subject: 'Upcoming event: Sample Session', html: eventEmailHtml({ traineeName: 'Test Trainee', event: { ...sampleEventBase, type: 'learning_session', title: 'Sample Session' }, appUrl }) },
+    ],
+    debates: [
+      { label: 'Debate', subject: 'Upcoming event: Sample Debate', html: eventEmailHtml({ traineeName: 'Test Trainee', event: { ...sampleEventBase, type: 'public_speaking_talk', title: 'Sample Debate' }, appUrl }) },
+    ],
+    announcements: [
+      { label: 'Announcement', subject: 'Announcement: Sample Announcement', html: eventEmailHtml({ traineeName: 'Test Trainee', event: { ...sampleEventBase, type: 'announcement', title: 'Sample Announcement', announcement_date: futureIso.slice(0, 10), announcement_time: '10:00' }, appUrl }) },
+    ],
+    admin: [
+      { label: 'Admin: new submission', subject: `New submission: Test Trainee — ${sampleTask.title}`, html: `<p><strong>Test Trainee</strong> submitted work for <strong>${sampleTask.title}</strong>.</p><p>Time: <strong>${formatPkt(futureIso)}</strong> (Asia/Karachi)</p><p>Files: sample-file.pdf</p><p><a href="${appUrl}/admin/review/0" style="background:#0d9488;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;display:inline-block;font-weight:600">Review this submission</a></p>` },
+      { label: 'Admin: post-deadline summary', subject: `Post-deadline summary: ${sampleTask.title}`, html: `<p><strong>${sampleTask.title}</strong> closed on ${formatPkt(futureIso)} (Asia/Karachi).</p><p>Submissions received: <strong>1</strong> (late: 0)</p><p><strong>Submitted:</strong> Test Trainee</p><p><strong>Did not submit:</strong> —</p>` },
+    ],
+    generic: [
+      { label: 'SMTP test', subject: genericSubject, html: genericHtml },
+    ],
+  };
+}
+
+/**
+ * Category test send straight over SMTP. Bypasses the global emails toggle,
+ * never writes to email_log, and only ever sends to `to` (never to trainees).
+ * Empty categories fall back to the generic SMTP test (old behaviour).
+ */
+export async function sendTestEmails(to, categories = []) {
+  const t = getTransporter();
+  if (!t) return { sent: 0, failed: 1, total: 1, details: [], reason: 'SMTP is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_FROM, then try again.' };
+  const allowed = ['tasks', 'events', 'sessions', 'debates', 'announcements', 'all'];
+  const selected = Array.isArray(categories) ? categories.filter((c) => allowed.includes(c)) : [];
+  const byCategory = buildTestTemplates();
+  let templates;
+  if (selected.length === 0) {
+    templates = byCategory.generic;
+  } else if (selected.includes('all')) {
+    templates = [...byCategory.tasks, ...byCategory.events, ...byCategory.sessions, ...byCategory.debates, ...byCategory.announcements, ...byCategory.admin, ...byCategory.generic];
+  } else {
+    templates = [];
+    for (const cat of selected) templates.push(...byCategory[cat]);
+  }
+  const details = [];
+  let sent = 0;
+  let failed = 0;
+  const { from, user } = smtpConfig();
+  for (const tpl of templates) {
+    const body = wrap(tpl.subject, tpl.html);
+    try {
+      await sendWithRetry(t, { from: from || user, to, subject: tpl.subject, html: body });
+      sent += 1;
+      details.push({ label: tpl.label, subject: tpl.subject, sent: true });
+    } catch (err) {
+      failed += 1;
+      details.push({ label: tpl.label, subject: tpl.subject, sent: false, reason: String(err.message || err).slice(0, 400) });
+    }
+  }
+  return { sent, failed, total: templates.length, details };
 }
 
 export async function hasLog(dedupeKey) {

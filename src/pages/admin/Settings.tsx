@@ -103,6 +103,24 @@ function buildSheets(data: FullReport): Sheet[] {
   ];
 }
 
+const TEST_CATEGORIES = [
+  { key: 'tasks', label: 'Tasks' },
+  { key: 'events', label: 'Events' },
+  { key: 'sessions', label: 'Sessions' },
+  { key: 'debates', label: 'Debates' },
+  { key: 'announcements', label: 'Announcements' },
+  { key: 'all', label: 'All Emails' },
+] as const;
+
+type TestCategoryKey = (typeof TEST_CATEGORIES)[number]['key'];
+
+interface TestEmailResult {
+  sent: number;
+  failed: number;
+  total: number;
+  details: { label: string; subject: string; sent: boolean; reason?: string }[];
+}
+
 export default function Settings() {
   const toast = useToast();
   const [tab, setTab] = useState<TabKey>(() => { const requested = new URLSearchParams(window.location.search).get('tab'); return requested === 'storage' || requested === 'export' ? requested : 'contact'; });
@@ -116,6 +134,8 @@ export default function Settings() {
   const [emailsEnabled, setEmailsEnabled] = useState(true);
   const [testEmail, setTestEmail] = useState('');
   const [testBusy, setTestBusy] = useState(false);
+  const [testCategories, setTestCategories] = useState<TestCategoryKey[]>([]);
+  const [testResult, setTestResult] = useState<TestEmailResult | null>(null);
   const [newOfficerName, setNewOfficerName] = useState('');
   const [newOfficerUsername, setNewOfficerUsername] = useState('');
   const [newOfficerEmail, setNewOfficerEmail] = useState('');
@@ -236,6 +256,11 @@ export default function Settings() {
     }
   };
 
+  const toggleTestCategory = (key: TestCategoryKey) => {
+    setTestCategories((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+    setTestResult(null);
+  };
+
   const sendTestEmailTo = async () => {
     const to = testEmail.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) {
@@ -243,9 +268,17 @@ export default function Settings() {
       return;
     }
     setTestBusy(true);
+    setTestResult(null);
     try {
-      const res = await apiSend<{ sent?: boolean; failed?: boolean; reason?: string }>('/api/admin?action=email-test', 'POST', { email: to });
-      toast.push(res.reason || (res.sent ? `Test email sent to ${to}.` : 'Test email failed.'), res.failed ? 'error' : 'success');
+      const res = await apiSend<{ sent?: boolean | number; failed?: boolean | number; total?: number; details?: TestEmailResult['details']; reason?: string }>('/api/admin?action=email-test', 'POST', { email: to, categories: testCategories });
+      if (Array.isArray(res.details)) {
+        const sentCount = Number(res.sent || 0);
+        const failedCount = Number(res.failed || 0);
+        setTestResult({ sent: sentCount, failed: failedCount, total: Number(res.total || res.details.length), details: res.details });
+        toast.push(res.reason || `${sentCount} test email(s) sent to ${to}${failedCount ? `, ${failedCount} failed` : ''}.`, failedCount ? 'error' : 'success');
+      } else {
+        toast.push(res.reason || (res.sent ? `Test email sent to ${to}.` : 'Test email failed.'), res.failed ? 'error' : 'success');
+      }
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not send test email.', 'error');
     } finally {
@@ -666,12 +699,45 @@ export default function Settings() {
               </button>
             </div>
             <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <div className="flex-1">
-                  <Field label="Test email address"><input type="email" className={inputClass} value={testEmail} onChange={(event) => setTestEmail(event.target.value)} placeholder="you@example.com" /></Field>
+              <Field label="Test email address"><input type="email" className={inputClass} value={testEmail} onChange={(event) => setTestEmail(event.target.value)} placeholder="you@example.com" /></Field>
+              <div className="mt-3">
+                <p className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Email categories</p>
+                <div className="flex flex-wrap gap-2">
+                  {TEST_CATEGORIES.map((cat) => {
+                    const selected = testCategories.includes(cat.key);
+                    return (
+                      <button
+                        key={cat.key}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => toggleTestCategory(cat.key)}
+                        className={`rounded-full px-4 py-2 text-sm font-semibold transition ${selected ? 'bg-teal-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-300'}`}
+                      >
+                        {cat.label}
+                      </button>
+                    );
+                  })}
                 </div>
-                <Button onClick={() => void sendTestEmailTo()} loading={testBusy} disabled={!testEmail.trim()}>Send Test Email</Button>
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Select one or more categories. No category selected sends the generic SMTP test.</p>
               </div>
+              <div className="mt-3">
+                <Button onClick={() => void sendTestEmailTo()} loading={testBusy} disabled={!testEmail.trim()}>Test Email</Button>
+              </div>
+              {testResult ? (
+                <div className={`mt-3 rounded-xl p-3 text-sm ${testResult.failed === 0 ? 'bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200' : testResult.sent > 0 ? 'bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200' : 'bg-rose-50 text-rose-900 dark:bg-rose-950/40 dark:text-rose-200'}`}>
+                  <p className="font-semibold">{testResult.failed === 0 ? `Success: ${testResult.sent} test email(s) sent to ${testEmail.trim()}.` : testResult.sent > 0 ? `Partial: ${testResult.sent} sent, ${testResult.failed} failed.` : `Failed: all ${testResult.total} test email(s) failed.`}</p>
+                  <ul className="mt-2 space-y-1 text-xs">
+                    {testResult.details.map((d) => (
+                      <li key={`${d.label}-${d.subject}`} className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">{d.label}</span>
+                        <span className="opacity-80">{d.subject}</span>
+                        <span className={`rounded-full px-2 py-0.5 font-bold ${d.sent ? 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-200' : 'bg-rose-600/15 text-rose-800 dark:text-rose-200'}`}>{d.sent ? 'Sent' : 'Failed'}</span>
+                        {!d.sent && d.reason ? <span className="opacity-80">{d.reason}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Test emails go directly through SMTP and work even when global system emails are OFF.</p>
             </div>
           </div>

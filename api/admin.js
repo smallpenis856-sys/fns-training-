@@ -10,7 +10,7 @@ import { logActivity, requireAdmin } from '../server/lib/auth.js';
 import { getSettings, setSetting } from '../server/lib/settings.js';
 import { approvalWorkflowEnabled } from '../server/lib/approval.js';
 import { runReminderSweep } from '../server/lib/reminders.js';
-import { retryEmail, sendQueuedEmails, smtpConfigured } from '../server/lib/email.js';
+import { retryEmail, sendQueuedEmails, sendTemplateTestEmails, smtpConfigured } from '../server/lib/email.js';
 import { driveStatus } from '../server/lib/drive.js';
 
 const ROW_BYTES_ESTIMATE = 600;
@@ -48,6 +48,7 @@ export default async function handler(req, res) {
             admin_email: settings.admin_email,
             admin_whatsapp: settings.admin_whatsapp,
             admin_name: settings.admin_name,
+            test_gmail_address: settings.test_gmail_address || '',
             require_admin_officer_approval: await approvalWorkflowEnabled(),
           },
           smtpConfigured: smtpConfigured(),
@@ -148,7 +149,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'PUT') {
       const body = req.body || {};
-      const allowed = ['program_name', 'batch_name', 'admin_email', 'admin_whatsapp'];
+      const allowed = ['program_name', 'batch_name', 'admin_email', 'admin_whatsapp', 'test_gmail_address'];
       for (const key of allowed) {
         if (body[key] !== undefined) await setSetting(key, String(body[key]).trim());
       }
@@ -168,6 +169,17 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       const body = req.body || {};
+
+      if (action === 'test-email') {
+        const settings = await getSettings();
+        const categories = Array.isArray(body.categories) ? body.categories : [];
+        const allowedCategories = new Set(['tasks', 'events', 'sessions', 'debates', 'announcements', 'all']);
+        if (!categories.length || categories.some((category) => !allowedCategories.has(category))) {
+          return res.status(400).json({ error: 'Choose one or more valid email categories.' });
+        }
+        const result = await sendTemplateTestEmails({ to: settings.test_gmail_address, categories });
+        return res.status(200).json(result);
+      }
 
       if (action === 'signed-urls') {
         const bucket = body.bucket === BUCKET_TASKS ? BUCKET_TASKS : BUCKET_SUBMISSIONS;

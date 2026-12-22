@@ -373,3 +373,42 @@ export function eventEmailHtml({ traineeName, event, appUrl = process.env.APP_UR
     minimalTask: true,
   };
 }
+
+
+export async function sendTemplateTestEmails({ to, categories }) {
+  const recipient = String(to || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(recipient)) throw new Error('Configure a valid Test Gmail Address first.');
+  const transport = getTransporter();
+  if (!transport) throw new Error('SMTP is not configured; test emails cannot be delivered.');
+  const selected = new Set(Array.isArray(categories) ? categories : []);
+  const all = selected.has('all');
+  const wants = (key) => all || selected.has(key);
+  const appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://fns-training.vercel.app';
+  const task = { title: 'Sample test task', description: 'Safe sample details for template testing.', deadline: new Date(Date.now() + 7 * 86400000).toISOString() };
+  const sampleEvent = (type, title) => ({ id: 0, type, title, starts_at: new Date(Date.now() + 86400000).toISOString(), message: 'Safe sample details for template testing.', location: type === 'professional_visit' ? 'Lahore, Pakistan' : null, venue: null, meeting_link: 'https://example.com/meeting', announcement_date: null, announcement_time: null });
+  const messages = [];
+  const smtp = smtpConfig();
+  const add = (subject, template) => messages.push({ from: smtp.from || smtp.user, to: recipient, subject: `[TEST] ${subject}`, html: withPublicLogo(wrap(`[TEST] ${subject}`, template)) });
+  if (wants('tasks')) {
+    for (const kind of ['new', 'deadline_changed', 'reminder_before', 'reminder_day', 'overdue']) {
+      add(`Task ${kind} template`, taskEmailHtml({ traineeName: 'Test Recipient', task, kind, appUrl }));
+    }
+    for (const decision of ['approved', 'rejected']) {
+      add(`Task ${decision} template`, decisionEmailHtml({ traineeName: 'Test Recipient', task, decision, grade: decision === 'approved' ? 'A' : null, feedback: 'Sample feedback only.', appUrl }));
+    }
+  }
+  if (wants('events')) add('Event template', eventEmailHtml({ traineeName: 'Test Recipient', event: sampleEvent('professional_visit', 'Sample test event'), appUrl }));
+  if (wants('sessions')) {
+    add('Session template', eventEmailHtml({ traineeName: 'Test Recipient', event: sampleEvent('learning_session', 'Sample test session'), appUrl }));
+    add('Workshop template', eventEmailHtml({ traineeName: 'Test Recipient', event: sampleEvent('workshop_other', 'Sample test workshop'), appUrl }));
+  }
+  if (wants('debates')) add('Debate template', eventEmailHtml({ traineeName: 'Test Recipient', event: sampleEvent('public_speaking_talk', 'Sample test debate'), appUrl }));
+  if (wants('announcements')) add('Announcement template', eventEmailHtml({ traineeName: 'Test Recipient', event: sampleEvent('announcement', 'Sample test announcement'), appUrl }));
+  if (!messages.length) throw new Error('Select at least one category.');
+  const templates = [];
+  for (const message of messages) {
+    await sendWithRetry(transport, message);
+    templates.push(message.subject.replace(/^\[TEST\] /, ''));
+  }
+  return { sent: templates.length, templates };
+}

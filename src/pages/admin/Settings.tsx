@@ -33,6 +33,7 @@ interface SettingsResponse {
     admin_email: string;
     admin_whatsapp: string;
     admin_name: string;
+    test_gmail_address: string;
     require_admin_officer_approval: boolean;
   };
   smtpConfigured: boolean;
@@ -123,6 +124,10 @@ export default function Settings() {
   const [whatsapp, setWhatsapp] = useState('');
   const [programName, setProgramName] = useState('');
   const [batchName, setBatchName] = useState('');
+  const [testGmailAddress, setTestGmailAddress] = useState('');
+  const [testCategories, setTestCategories] = useState<string[]>([]);
+  const [testEmailStatus, setTestEmailStatus] = useState('');
+  const [testEmailBusy, setTestEmailBusy] = useState(false);
 
   const [zipProgress, setZipProgress] = useState<number | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
@@ -147,6 +152,7 @@ export default function Settings() {
       setOfficer1Id(officerRes.officers.find((officer) => officer.officer_slot === 1)?.id || '');
       setOfficer2Id(officerRes.officers.find((officer) => officer.officer_slot === 2)?.id || '');
       setAdminEmail(settingsRes.settings.admin_email || '');
+      setTestGmailAddress(settingsRes.settings.test_gmail_address || '');
       const savedWhatsApp = settingsRes.settings.admin_whatsapp || '';
       const localDigits = savedWhatsApp.replace(/\D/g, '').replace(/^92/, '').replace(/^0/, '');
       setWhatsapp(localDigits);
@@ -189,6 +195,35 @@ export default function Settings() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const saveTestGmailAddress = async () => {
+    if (testGmailAddress && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(testGmailAddress.trim())) {
+      toast.push('Enter a valid Test Gmail Address.', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiSend('/api/admin', 'PUT', { test_gmail_address: testGmailAddress.trim() });
+      toast.push('Test Gmail Address saved.', 'success');
+      await load();
+    } catch (err) { toast.push(err instanceof Error ? err.message : 'Could not save Test Gmail Address.', 'error'); }
+    finally { setBusy(false); }
+  };
+
+  const runTemplateTest = async () => {
+    setTestEmailStatus('');
+    setTestEmailBusy(true);
+    try {
+      const result = await apiSend<{ sent: number; templates: string[] }>('/api/admin?action=test-email', 'POST', { categories: testCategories });
+      const status = `Success: ${result.sent} test email${result.sent === 1 ? '' : 's'} sent to ${testGmailAddress.trim()}. Templates: ${result.templates.join(', ')}.`;
+      setTestEmailStatus(status);
+      toast.push(status, 'success');
+    } catch (err) {
+      const status = err instanceof Error ? `Failure: ${err.message}` : 'Failure: test emails could not be sent.';
+      setTestEmailStatus(status);
+      toast.push(status, 'error');
+    } finally { setTestEmailBusy(false); }
   };
 
   const saveOfficerSlots = async () => {
@@ -610,6 +645,24 @@ export default function Settings() {
       ) : null}
 
       {tab === 'emails' ? (
+        <div className="space-y-4">
+        <Card className="max-w-3xl space-y-4 p-5">
+          <h2 className="text-base font-extrabold">Testing Gmail</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300">Test the existing email templates using safe sample data. These messages go only to this address and bypass the System Emails setting.</p>
+          <Field label="Test Gmail Address">
+            <input className={inputClass} type="email" value={testGmailAddress} onChange={(event) => setTestGmailAddress(event.target.value)} placeholder="your-test@gmail.com" />
+          </Field>
+          <Button variant="secondary" onClick={() => void saveTestGmailAddress()} loading={busy}>Save Test Gmail Address</Button>
+          <div className="flex flex-wrap gap-2" aria-label="Email template categories">
+            {[['tasks', 'Tasks'], ['events', 'Events'], ['sessions', 'Sessions'], ['debates', 'Debates'], ['announcements', 'Announcements'], ['all', 'All Emails']].map(([key, label]) => {
+              const selected = testCategories.includes(key);
+              return <button key={key} type="button" aria-pressed={selected} onClick={() => setTestCategories((current) => selected ? current.filter((item) => item !== key) : [...current.filter((item) => item !== 'all' && key !== 'all'), key])} className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${selected ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-emerald-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'}`}>{label}</button>;
+            })}
+          </div>
+          <Button onClick={() => void runTemplateTest()} loading={testEmailBusy} disabled={testEmailBusy || !testGmailAddress.trim() || testCategories.length === 0 || !info?.smtpConfigured}>Test Email</Button>
+          {!info?.smtpConfigured ? <p className="text-xs text-amber-700 dark:text-amber-300">SMTP must be configured to send test emails.</p> : null}
+          {testEmailStatus ? <p role="status" aria-live="polite" className={`text-sm font-semibold ${testEmailStatus.startsWith('Success:') ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}>{testEmailStatus}</p> : null}
+        </Card>
         <Card className="p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Mail className="h-5 w-5 text-teal-600" />
@@ -707,6 +760,7 @@ export default function Settings() {
             ) : null}
           </div>
         </Card>
+        </div>
       ) : null}
 
       {tab === 'drive' ? (

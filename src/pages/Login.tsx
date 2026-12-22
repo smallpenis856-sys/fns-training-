@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Lock, User, AlertCircle, MessageCircle } from 'lucide-react';
+import { Eye, EyeOff, Lock, User, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Button, Card, Field, inputClass } from '../components/ui';
 import { ApiError } from '../lib/api';
-import traineePfp from '../assets/trainee-pfp.png';
-
-const ADMIN_WHATSAPP = 'https://wa.me/923332288877';
+import { BrandMark } from '../components/BrandMark';
 
 export default function Login() {
   const { session, profile, loading, login } = useAuth();
@@ -49,9 +47,9 @@ export default function Login() {
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <img src={traineePfp} alt="Training Program" className="h-16 w-16 object-contain" />
+          <BrandMark className="h-16 w-16" />
           <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50">
-            Training Program
+            E Training Program
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Sign in with the username and password from your Admin Officer
@@ -124,19 +122,10 @@ export default function Login() {
             </Button>
           </form>
 
-          <div className="mt-5 border-t border-slate-100 pt-4 text-center dark:border-slate-800">
-            <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Don’t have your password? Contact your Admin Officer.
-            </p>
-            <a
-              href={ADMIN_WHATSAPP}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-teal-700 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
-            >
-              <MessageCircle className="h-4 w-4" /> Contact Admin Officer on WhatsApp
-            </a>
-          </div>
+          <p className="mt-5 text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            No account? Your Admin Officer creates every trainee account. Ask them for your
+            username and password.
+          </p>
         </Card>
       </div>
     </div>

@@ -10,12 +10,6 @@ function isSamePktDay(iso, iso2) {
   return pktDateString(new Date(iso)) === pktDateString(new Date(iso2));
 }
 
-function addPktDays(day, count) {
-  const date = new Date(`${day}T12:00:00+05:00`);
-  date.setUTCDate(date.getUTCDate() + count);
-  return pktDateString(date);
-}
-
 async function traineeView(actor, settings) {
   const { data: assignments } = await supabase
     .from('task_assignments')
@@ -26,14 +20,14 @@ async function traineeView(actor, settings) {
   const [{ data: tasks }, { data: submissions }, { data: events }, { data: attendance }, { data: rsvps }, { data: notificationReads }, leaderboard] =
     await Promise.all([
       taskIds.length
-        ? supabase.from('tasks').select('id,title,description,deadline,default_points,created_at,approval_status,send_email_on_publish,email_sent_at').in('id', taskIds).order('deadline')
+        ? supabase.from('tasks').select('*').in('id', taskIds).order('deadline')
         : Promise.resolve({ data: [] }),
       supabase
         .from('submissions')
         .select('id,task_id,is_late,status,grade,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
         .eq('trainee_id', actor.id)
         .order('submitted_at', { ascending: false }),
-      supabase.from('events').select('id,type,title,starts_at,announcement_date,announcement_time,message,speaker_name,image_url,location,venue,meeting_link,recipient_ids,approval_status,send_email_on_publish,email_sent_at,feedback_enabled,created_at,is_pinned').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
+      supabase.from('events').select('*').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('attendance').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('event_rsvps').select('event_id,status').eq('trainee_id', actor.id),
       supabase.from('notification_reads').select('notification_id').eq('trainee_id', actor.id),
@@ -41,11 +35,11 @@ async function traineeView(actor, settings) {
     ]);
 
   const { data: files } = taskIds.length
-    ? await supabase.from('task_files').select('id,task_id,file_name,storage_path,mime_type,size_bytes,is_main').in('task_id', taskIds).order('id')
+    ? await supabase.from('task_files').select('*').in('task_id', taskIds).order('id')
     : { data: [] };
   const { data: ledger } = await supabase
     .from('points_ledger')
-    .select('id,trainee_id,source_type,task_id,event_id,submission_id,points,reason,updated_at')
+    .select('*')
     .eq('trainee_id', actor.id);
 
   const mySubs = submissions || [];
@@ -71,28 +65,12 @@ async function traineeView(actor, settings) {
     if (gradeCounts[s.grade] !== undefined) gradeCounts[s.grade] += 1;
   });
   const approvedTaskIds = new Set(approved.map((s) => s.task_id));
-  const studentEvents = await Promise.all((events || []).filter((e) => e.type === 'professional_visit' || !e.recipient_ids || e.recipient_ids.includes(actor.id)).map(async (event) => ({
+  const studentEvents = await Promise.all((events || []).filter((e) => !e.recipient_ids || e.recipient_ids.includes(actor.id)).map(async (event) => ({
     ...event,
     image_url: event.image_url ? await getEventImageViewUrl(event.image_url) : null,
     my_attendance: (attendance || []).find((a) => a.event_id === event.id)?.status || null,
     my_rsvp: (rsvps || []).find((rsvp) => rsvp.event_id === event.id)?.status || null,
   })));
-
-  let pendingFeedbackEvents = [];
-  if (actor.is_lahore === true && actor.enrollment_status === 'active') {
-    const todayPkt = pktDateString(new Date());
-    const joinedPkt = actor.created_at ? pktDateString(new Date(actor.created_at)) : todayPkt;
-    const candidateEvents = (events || []).filter((event) => event.type === 'professional_visit'
-      && event.feedback_enabled === true && event.approval_status === 'approved'
-      && joinedPkt <= pktDateString(new Date(event.starts_at))
-      && todayPkt >= addPktDays(pktDateString(new Date(event.starts_at)), 1));
-    if (candidateEvents.length) {
-      const { data: submitted, error: feedbackError } = await supabase.from('event_feedback').select('event_id').eq('trainee_id', actor.id).in('event_id', candidateEvents.map((event) => event.id));
-      if (feedbackError) throw feedbackError;
-      const submittedIds = new Set((submitted || []).map((row) => row.event_id));
-      pendingFeedbackEvents = candidateEvents.filter((event) => !submittedIds.has(event.id)).map((event) => ({ id: event.id, title: event.title, event_date: event.starts_at }));
-    }
-  }
 
   const progress = {
     approved_tasks: approvedTaskIds.size,
@@ -110,13 +88,12 @@ async function traineeView(actor, settings) {
 
   return {
     role: 'trainee',
-    profile: { id: actor.id, full_name: actor.full_name, username: actor.username, is_lahore: actor.is_lahore === true },
+    profile: { id: actor.id, full_name: actor.full_name, username: actor.username },
     settings: publicSettings(settings),
     serverNow: new Date().toISOString(),
     tasks: enrichedTasks,
     events: studentEvents,
     notification_reads: (notificationReads || []).map((row) => row.notification_id),
-    pending_feedback_events: pendingFeedbackEvents,
     progress,
     leaderboard: leaderboard.map((row) => ({
       rank: row.rank,

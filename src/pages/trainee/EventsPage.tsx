@@ -4,13 +4,12 @@ import { Button, Card, Skeleton } from '../../components/ui';
 import { EventFeedCard } from '../../components/trainee/EventsSection';
 import type { TraineeOutletContext } from '../TraineeDashboard';
 
-type NavigationState = { targetType?: string; targetId?: number; filter?: 'upcoming' | 'past'; openFeedback?: boolean };
+type NavigationState = { targetType?: string; targetId?: number; filter?: 'upcoming' | 'past' };
 
 export default function EventsPage() {
   const { data, loading, error, load, now } = useOutletContext<TraineeOutletContext>();
   const [filter, setFilter] = useState<'upcoming' | 'past'>('upcoming');
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
-  const [feedbackTargetId, setFeedbackTargetId] = useState<number | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const handledTarget = useRef<number | null>(null);
@@ -40,11 +39,10 @@ export default function EventsPage() {
     if (!data || !targetId || handledTarget.current === targetId || !events.some((event) => event.id === targetId)) return;
     handledTarget.current = targetId;
     setHighlightedId(targetId);
-    if (navState.openFeedback) setFeedbackTargetId(targetId);
     window.setTimeout(() => document.getElementById(`event-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
     window.setTimeout(() => setHighlightedId(null), 3500);
     navigate(location.pathname, { replace: true, state: null });
-  }, [data, events, location.pathname, location.search, navigate, navState.targetId, navState.targetType, navState.openFeedback, queryTargetId, queryTargetType]);
+  }, [data, events, location.pathname, location.search, navigate, navState.targetId, navState.targetType, queryTargetId, queryTargetType]);
 
   if (loading) return <Skeleton className="h-64" />;
   if (error) return <Card className="p-6"><p className="font-bold text-rose-700 dark:text-rose-300">We could not load events</p><p className="mt-1 text-sm">{error}</p><Button className="mt-4" size="sm" onClick={() => void load()}>Try again</Button></Card>;
@@ -55,7 +53,7 @@ export default function EventsPage() {
     <div className="inline-flex rounded-full bg-slate-100 p-1 dark:bg-slate-800" role="group" aria-label="Filter events by date">
       {(['upcoming', 'past'] as const).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-full px-4 py-2 text-sm font-semibold capitalize transition ${filter === value ? 'bg-white text-teal-700 shadow-sm dark:bg-slate-700 dark:text-teal-200' : 'text-slate-600 dark:text-slate-300'}`}>{value}</button>)}
     </div>
-    {events.map((event) => <EventFeedCard key={event.id} event={event} highlighted={highlightedId === event.id} pendingFeedback={(data.pending_feedback_events || []).some((item) => item.id === event.id)} openFeedback={feedbackTargetId === event.id} />)}
+    {events.map((event) => <EventFeedCard key={event.id} event={event} highlighted={highlightedId === event.id} />)}
     {events.length === 0 ? <Card className="p-8 text-center"><p className="font-bold text-slate-800 dark:text-slate-100">No {filter} events</p></Card> : null}
   </section>;
 }

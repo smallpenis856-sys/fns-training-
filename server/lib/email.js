@@ -190,24 +190,13 @@ export async function markSkipped({ dedupeKey, recipient, category, subject }) {
 export async function sendQueuedEmails({ id = null } = {}) {
   const t = getTransporter();
   if (!t) return { sent: 0, failed: 0, reason: 'SMTP is not configured.' };
-  let query = supabase.from('email_log').select('id,recipient,subject,body_html,category,trainee_id,dedupe_key').eq('status', 'queued').order('created_at', { ascending: true }).limit(id ? 1 : 500);
+  let query = supabase.from('email_log').select('id,recipient,subject,body_html').eq('status', 'queued').order('created_at', { ascending: true }).limit(id ? 1 : 500);
   if (id !== null) query = query.eq('id', Number(id));
   const { data: rows, error: listError } = await query;
   if (listError) throw listError;
   let sent = 0;
   let failed = 0;
   for (const row of rows || []) {
-    const eventMailMatch = String(row.dedupe_key || '').match(/^content-email:event:(\d+):/);
-    if (row.category === 'event' && eventMailMatch && row.trainee_id) {
-      const [{ data: linkedEvent }, { data: recipientProfile }] = await Promise.all([
-        supabase.from('events').select('type').eq('id', Number(eventMailMatch[1])).maybeSingle(),
-        supabase.from('profiles').select('is_lahore,enrollment_status,is_deleted').eq('id', row.trainee_id).maybeSingle(),
-      ]);
-      if (linkedEvent?.type === 'professional_visit' && (!recipientProfile || recipientProfile.is_lahore !== true || recipientProfile.is_deleted || recipientProfile.enrollment_status !== 'active')) {
-        await supabase.from('email_log').update({ status: 'skipped', error: 'Physical event email is restricted to active Lahore trainees.' }).eq('id', row.id).eq('status', 'queued');
-        continue;
-      }
-    }
     const { data: claimed, error: claimError } = await supabase.from('email_log').update({ status: 'sending', error: null }).eq('id', row.id).eq('status', 'queued').select('id').maybeSingle();
     if (claimError) throw claimError;
     if (!claimed) continue;

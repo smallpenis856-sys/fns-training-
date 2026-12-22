@@ -5,7 +5,7 @@ import { EventFeedCard } from '../../components/trainee/EventsSection';
 import type { TraineeOutletContext } from '../TraineeDashboard';
 
 type NavigationState = { targetType?: string; targetId?: number; filter?: 'upcoming' | 'past' };
-const SESSION_TYPES = ['learning_session', 'workshop_other'];
+const SESSION_TYPES = ['learning_session', 'public_speaking_talk', 'workshop_other'];
 
 export default function SessionsPage() {
   const { data, loading, error, load, now } = useOutletContext<TraineeOutletContext>();

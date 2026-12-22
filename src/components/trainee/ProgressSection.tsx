@@ -1,42 +1,56 @@
+import { Award, CheckCircle2, Clock3, Presentation, Zap } from 'lucide-react';
 import type { EventItem, ProgressSummary, Task } from '../../lib/types';
+import { taskStatus } from '../../lib/taskStatus';
+import { Card } from '../ui';
 
 export function ProgressSection({ progress, tasks, events }: { progress: ProgressSummary; tasks: Task[]; events: EventItem[] }) {
-  const approvedTasks = progress.approved_tasks;
-  const taskPercent = tasks.length ? Math.min(100, Math.round((approvedTasks / tasks.length) * 100)) : 0;
-  const sessions = events.filter((event) => ['learning_session', 'public_speaking_talk', 'workshop_other'].includes(event.type));
-  const attendedSessions = sessions.filter((event) => event.my_attendance === 'present').length;
-  const sessionPercent = sessions.length ? Math.min(100, Math.round((attendedSessions / sessions.length) * 100)) : 0;
-  const overallPercent = tasks.length + sessions.length
-    ? Math.round(((approvedTasks + attendedSessions) / (tasks.length + sessions.length)) * 100)
-    : 0;
-  const pointsEarned = progress.total_points;
+  const pending = tasks.filter((task) => taskStatus(task) === 'pending' || taskStatus(task) === 'rejected').length;
+  const onTime = tasks.flatMap((task) => task.submissions).filter((submission) => !submission.is_late).length;
+  const submissions = tasks.flatMap((task) => task.submissions).length;
+  const sessions = events.filter((event) => ['learning_session', 'public_speaking_talk', 'workshop_other'].includes(event.type)).length;
+  const percent = tasks.length ? Math.round((progress.approved_tasks / tasks.length) * 100) : 0;
+  const circumference = 2 * Math.PI * 17;
+  const stats = [
+    { label: 'Assignments', value: `${progress.approved_tasks} / ${tasks.length}`, detail: 'completed', Icon: CheckCircle2 },
+    { label: 'Pending', value: pending, detail: 'tasks left', Icon: Clock3 },
+    { label: 'On-Time', value: `${onTime} / ${submissions}`, detail: 'submissions', Icon: Zap },
+    { label: 'Sessions', value: sessions, detail: 'available', Icon: Presentation },
+  ];
+  const points = [
+    { label: 'Total Points', value: progress.total_points, featured: true },
+    { label: 'Task Points', value: progress.task_points, featured: false },
+  ];
 
-  return (
-    <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-700 p-5 text-white shadow-lg sm:p-7" aria-label="Your progress">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-100">Your progress</p>
-        <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-bold">{overallPercent}% complete</span>
+  return <Card className="p-4 sm:p-5">
+    <div className="flex items-center justify-between gap-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"><Award className="h-5 w-5" /></span>
+        <div className="min-w-0"><h2 className="truncate text-lg font-extrabold text-slate-900 dark:text-slate-50">Your progress</h2><p className="text-xs font-medium text-slate-500 dark:text-slate-400">Overall completion</p></div>
       </div>
-      <div className="mt-5 grid grid-cols-[auto_1fr] items-center gap-5 sm:gap-8">
-        <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full border-[8px] border-white/25 text-center sm:h-36 sm:w-36">
-          <span className="text-3xl font-extrabold tabular-nums sm:text-4xl">{pointsEarned}</span>
-          <span className="mt-1 text-xs text-emerald-100">points earned</span>
-        </div>
-        <div className="space-y-5">
-          <div>
-            <div className="mb-2 flex items-center justify-between gap-3 text-sm font-semibold"><span>Tasks</span><span className="tabular-nums">{approvedTasks} / {tasks.length}</span></div>
-            <div className="h-3 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-emerald-200 transition-[width]" style={{ width: `${taskPercent}%` }} /></div>
-          </div>
-          <div>
-            <div className="mb-2 flex items-center justify-between gap-3 text-sm font-semibold"><span>Sessions attended</span><span className="tabular-nums">{attendedSessions} / {sessions.length}</span></div>
-            <div className="h-3 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-emerald-200 transition-[width]" style={{ width: `${sessionPercent}%` }} /></div>
-          </div>
-        </div>
+      <div className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center" role="img" aria-label={`Course completion ${percent}%`}>
+        <svg viewBox="0 0 44 44" className="h-full w-full -rotate-90"><circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" strokeWidth="4" className="text-slate-100 dark:text-slate-800" /><circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - percent / 100)} className="text-green-700 dark:text-green-400" /></svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold leading-none tabular-nums text-green-800 dark:text-green-300">{percent}%</span>
       </div>
-      <div className="mt-6 flex items-center justify-between gap-3 border-t border-white/20 pt-4 text-sm text-emerald-50">
-        <span>Overall completion: <strong>{overallPercent}%</strong></span>
-        <span className="font-bold">{Math.max(0, 100 - overallPercent)}% to go</span>
-      </div>
-    </section>
-  );
+    </div>
+    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" aria-hidden="true"><div className="h-full rounded-full bg-green-700 transition-[width] dark:bg-green-400" style={{ width: `${percent}%` }} /></div>
+
+    <div className="mt-4 grid grid-cols-2 gap-2.5">
+      {points.map(({ label, value, featured }) => <div key={label} className={`min-w-0 rounded-2xl border p-2.5 ${featured ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-900/70 dark:bg-emerald-950/40' : 'border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60'}`}>
+        <p className={`truncate text-[10px] font-bold uppercase tracking-wide ${featured ? 'text-emerald-800 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'}`}>{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-50">{value}</p>
+      </div>)}
+    </div>
+
+    <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+      {stats.map(({ label, value, detail, Icon }) => <div key={label} className="rounded-2xl border border-slate-200/80 p-3 dark:border-slate-800">
+        <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"><Icon className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" /><span className="text-[10px] font-bold uppercase tracking-wide">{label}</span></div>
+        <p className="mt-1 text-lg font-bold leading-tight tabular-nums text-slate-900 dark:text-slate-50">{value}</p><p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">{detail}</p>
+      </div>)}
+    </div>
+
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-3 dark:border-slate-800">
+      <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Grades</span>
+      {['A+', 'A', 'B', 'C', 'D', 'Pass'].map((grade) => <span key={grade} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200"><span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-slate-100 px-1 text-[10px] font-extrabold dark:bg-slate-800">{grade}</span>{progress.grade_counts[grade] || 0}</span>)}
+      <span className="ml-auto text-[10px] font-medium text-slate-500 dark:text-slate-400">Late: {progress.late_count}</span>
+    </div>
+  </Card>;
 }

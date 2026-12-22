@@ -8,7 +8,6 @@ const TraineeDashboard = lazy(() => import('./pages/TraineeDashboard'));
 const TraineeTasksPage = lazy(() => import('./pages/trainee/TasksPage'));
 const TraineeEventsPage = lazy(() => import('./pages/trainee/EventsPage'));
 const TraineeSessionsPage = lazy(() => import('./pages/trainee/SessionsPage'));
-const TraineeDebatesPage = lazy(() => import('./pages/trainee/DebatesPage'));
 const TraineeProgressPage = lazy(() => import('./pages/trainee/ProgressPage'));
 const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'));
 const Overview = lazy(() => import('./pages/admin/Overview'));
@@ -58,7 +57,6 @@ export default function App() {
               <Route path="tasks" element={<TraineeTasksPage />} />
               <Route path="events" element={<TraineeEventsPage />} />
               <Route path="sessions" element={<TraineeSessionsPage />} />
-              <Route path="debates" element={<TraineeDebatesPage />} />
               <Route path="progress" element={<TraineeProgressPage />} />
             </Route>
             <Route

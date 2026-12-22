@@ -5,7 +5,7 @@ export function BrandMark({ className = 'h-10 w-10' }: { className?: string }) {
     <img
       src={brandLogo}
       className={`${className} object-contain`}
-      alt="Training Program"
+      alt="E Training Program"
     />
   );
 }

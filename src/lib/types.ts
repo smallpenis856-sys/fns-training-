@@ -36,8 +36,11 @@ export interface SubmissionFileMeta {
   id: number;
   submission_id: number;
   file_name: string;
+  mime_type?: string | null;
   uploaded_at: string;
   size_bytes: number;
+  provider?: string | null;
+  drive_file_id?: string | null;
 }
 
 export interface Submission {

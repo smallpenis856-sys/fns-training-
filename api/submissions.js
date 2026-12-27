@@ -54,6 +54,24 @@ export default async function handler(req, res) {
 
     // ------------------------------------------------------------- GET
     if (req.method === 'GET') {
+      if (action === 'file-url') {
+        // Preview/download link for a submitted file. Trainees may only
+        // open their own files; the Admin Officer may open any.
+        const fileId = Number(req.query.fileId);
+        const { data: file } = await supabase.from('submission_files').select('*').eq('id', fileId).maybeSingle();
+        if (!file) return res.status(404).json({ error: 'Submission file not found.' });
+        const { data: owner } = await supabase.from('submissions').select('id,trainee_id').eq('id', file.submission_id).maybeSingle();
+        if (!owner) return res.status(404).json({ error: 'Submission not found.' });
+        if (!isAdmin && owner.trainee_id !== actor.id) return res.status(403).json({ error: 'This file is not yours.' });
+        if (file.provider === 'drive') {
+          return res.status(200).json({ url: null, file_name: file.file_name, mime_type: file.mime_type, size_bytes: file.size_bytes, provider: 'drive', drive_file_id: file.drive_file_id || null });
+        }
+        if (!file.storage_path) return res.status(404).json({ error: 'This file cannot be opened.' });
+        const { data, error } = await supabase.storage.from(BUCKET_SUBMISSIONS).createSignedUrl(file.storage_path, 3600);
+        if (error) throw error;
+        return res.status(200).json({ url: data.signedUrl, file_name: file.file_name, mime_type: file.mime_type, size_bytes: file.size_bytes, provider: 'supabase', drive_file_id: null });
+      }
+
       if (!isAdmin) {
         // Trainees only ever see their own submissions, and only file names +
         // upload times — never a link that could re-open an uploaded file.

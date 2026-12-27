@@ -30,7 +30,7 @@ async function traineeView(actor, settings) {
         : Promise.resolve({ data: [] }),
       supabase
         .from('submissions')
-        .select('id,task_id,is_late,status,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
+        .select('id,task_id,is_late,status,feedback,note,submitted_at,reviewed_at,is_historical,historical_label,awarded_points,points_awarded,points_is_custom')
         .eq('trainee_id', actor.id)
         .order('submitted_at', { ascending: false }),
       supabase.from('events').select('id,type,title,starts_at,announcement_date,announcement_time,message,speaker_name,image_url,location,venue,meeting_link,recipient_ids,approval_status,send_email_on_publish,email_sent_at,feedback_enabled,created_at,is_pinned').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
@@ -45,6 +45,13 @@ async function traineeView(actor, settings) {
     ]);
 
   const mySubs = submissions || [];
+  // File details for the trainee's own submissions so they can see (and
+  // preview) exactly what they sent. No storage paths are exposed here —
+  // preview links come from /api/submissions?action=file-url on demand.
+  const mySubIds = mySubs.map((s) => s.id);
+  const { data: mySubFiles } = mySubIds.length
+    ? await supabase.from('submission_files').select('id,submission_id,file_name,mime_type,size_bytes,provider,drive_file_id,uploaded_at').in('submission_id', mySubIds).order('id')
+    : { data: [] };
   const enrichedTasks = (tasks || []).map((t) => {
     const taskSubs = mySubs.filter((s) => s.task_id === t.id);
     // Locked only while a submission is awaiting review or approved.
@@ -57,8 +64,9 @@ async function traineeView(actor, settings) {
     description: locked && !historicalSubmission ? null : t.description,
     files: locked ? [] : (files || []).filter((f) => f.task_id === t.id),
     submissions: taskSubs
-      .map(({ id, task_id, status, is_late, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom }) => ({
-        id, task_id, status, is_late, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom, files: [],
+      .map(({ id, task_id, status, is_late, feedback, note, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom }) => ({
+        id, task_id, status, is_late, feedback: feedback ?? null, note: note ?? null, submitted_at, reviewed_at, is_historical, historical_label, awarded_points, points_awarded, points_is_custom,
+        files: (mySubFiles || []).filter((f) => f.submission_id === id),
       })),
     };
   });

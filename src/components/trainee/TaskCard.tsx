@@ -15,7 +15,7 @@ import {
   MessageSquare,
   Timer,
 } from 'lucide-react';
-import type { Submission, Task, TaskFile } from '../../lib/types';
+import type { Submission, SubmissionFileMeta, Task, TaskFile } from '../../lib/types';
 import { countdown, formatBytes, formatDate } from '../../lib/format';
 import { isOverdue, latestSubmission, taskStatus } from '../../lib/taskStatus';
 import { apiGet, apiSend } from '../../lib/api';
@@ -40,13 +40,26 @@ interface Props {
 function SubmissionRow({
   submission,
   onChanged,
+  onPreview,
 }: {
   submission: Submission;
   onChanged: () => void | Promise<void>;
+  onPreview?: (file: SubmissionFileMeta) => Promise<void>;
 }) {
   const toast = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [previewBusyId, setPreviewBusyId] = useState<number | null>(null);
+
+  const previewFile = async (file: SubmissionFileMeta) => {
+    if (!onPreview) return;
+    setPreviewBusyId(file.id);
+    try {
+      await onPreview(file);
+    } finally {
+      setPreviewBusyId(null);
+    }
+  };
 
   const remove = async () => {
     setBusy(true);
@@ -92,8 +105,21 @@ function SubmissionRow({
         {submission.files.map((file) => (
           <li key={file.id} className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <FileText className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate break-anywhere">{file.file_name}</span>
-            <span className="ml-auto shrink-0">{formatDate(file.uploaded_at)}</span>
+            <span className="min-w-0 flex-1 truncate break-anywhere">{file.file_name}</span>
+            <span className="hidden shrink-0 min-[420px]:inline">{formatDate(file.uploaded_at)}</span>
+            {onPreview ? (
+              <button
+                type="button"
+                disabled={previewBusyId === file.id}
+                onClick={() => void previewFile(file)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                {previewBusyId === file.id ? 'Opening…' : 'Preview'}
+              </button>
+            ) : (
+              <span className="ml-auto shrink-0 min-[420px]:ml-0">{formatDate(file.uploaded_at)}</span>
+            )}
           </li>
         ))}
       </ul>
@@ -168,6 +194,43 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
     }
   };
 
+  // Preview of the trainee's own submitted file (same viewer the Admin
+  // Officer uses). Drive files open via their Drive id; Supabase files get
+  // a short-lived signed link from the server after an ownership check.
+  const openSubmissionFile = async (file: SubmissionFileMeta) => {
+    try {
+      if (file.provider === 'drive' && file.drive_file_id) {
+        setPreview({
+          name: file.file_name,
+          url: null,
+          mime: file.mime_type,
+          size: file.size_bytes,
+          provider: 'drive',
+          driveFileId: file.drive_file_id,
+        });
+        return;
+      }
+      const res = await apiGet<{
+        url: string | null;
+        file_name: string;
+        mime_type: string | null;
+        size_bytes: number | null;
+        provider: string;
+        drive_file_id: string | null;
+      }>(`/api/submissions?action=file-url&fileId=${file.id}`);
+      setPreview({
+        name: res.file_name,
+        url: res.url,
+        mime: res.mime_type,
+        size: res.size_bytes,
+        provider: res.provider === 'drive' ? 'drive' : 'supabase',
+        driveFileId: res.drive_file_id,
+      });
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not open the file.', 'error');
+    }
+  };
+
   const cleanFilePart = (value: string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '');
   const uploadNamed = (file: File, progress: (fraction: number) => void) => {
     const week = task.title.match(/week\s*(\d+)/i)?.[1];
@@ -212,12 +275,40 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
   // feedback and can submit again.
   if (submitted && (status === 'submitted' || status === 'approved')) {
     return (
-      <Card id={`task-${task.id}`} className={`overflow-hidden rounded-2xl border-emerald-300 dark:border-emerald-900/70 ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
-        <div className="space-y-1 p-3.5">
-          <h2 className="break-words text-base font-bold leading-snug text-gray-900 dark:text-slate-50">{task.title}</h2>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#146C38] dark:text-emerald-300"><Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />{status === 'approved' ? 'Approved' : 'Submitted'}</span>
-        </div>
-      </Card>
+      <>
+        <Card id={`task-${task.id}`} className={`overflow-hidden rounded-2xl border-emerald-300 dark:border-emerald-900/70 ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
+          <div className="flex items-start justify-between gap-3 p-3.5">
+            <div className="space-y-1">
+              <h2 className="break-words text-base font-bold leading-snug text-gray-900 dark:text-slate-50">{task.title}</h2>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#146C38] dark:text-emerald-300"><Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />{status === 'approved' ? 'Approved' : 'Submitted'}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+            >
+              {expanded ? 'Hide file' : 'View file'}
+              <ChevronDown className={`h-3.5 w-3.5 transition ${expanded ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+          {expanded ? (
+            <div className="border-t border-emerald-100 p-3.5 dark:border-emerald-900/50">
+              <h3 className="mb-2 text-sm font-bold text-slate-800 dark:text-slate-100">Your submitted file(s)</h3>
+              <ul className="space-y-2">
+                {task.submissions.map((submission) => (
+                  <SubmissionRow
+                    key={submission.id}
+                    submission={submission}
+                    onChanged={onChanged}
+                    onPreview={openSubmissionFile}
+                  />
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </Card>
+        <FilePreview file={preview} onClose={() => setPreview(null)} />
+      </>
     );
   }
 
@@ -385,6 +476,7 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
                       key={submission.id}
                       submission={submission}
                       onChanged={onChanged}
+                      onPreview={openSubmissionFile}
                     />
                   ))}
                 </ul>

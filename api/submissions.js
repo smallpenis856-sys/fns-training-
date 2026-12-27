@@ -9,7 +9,7 @@ import {
 import { getActor, logActivity, requireAdmin } from '../server/lib/auth.js';
 import { createSubmissionUploadTarget } from '../server/lib/upload.js';
 import { recomputeTaskPoints } from '../server/lib/points.js';
-import { decisionEmailHtml, notifyAdmin } from '../server/lib/email.js';
+import { notifyAdmin } from '../server/lib/email.js';
 import { isDriveReady } from '../server/lib/drive.js';
 
 const appUrl = () => process.env.APP_URL || process.env.VITE_APP_URL || '';
@@ -189,10 +189,6 @@ export default async function handler(req, res) {
           .eq('id', sub.trainee_id)
           .maybeSingle();
 
-        if (trainee?.real_email && task) {
-          await sendDecisionEmail({ trainee, task, decision, feedback, submissionId, reviewedAt });
-        }
-
         await logActivity({
           actorId: admin.id,
           actorName: admin.full_name,
@@ -327,23 +323,4 @@ export default async function handler(req, res) {
   }
 }
 
-async function sendDecisionEmail({ trainee, task, decision, feedback, submissionId, reviewedAt }) {
-  const { sendEmail } = await import('../server/lib/email.js');
-  await sendEmail({
-    to: trainee.real_email,
-    subject:
-      decision === 'approved'
-        ? `Approved: ${task.title}`
-        : `Feedback on your submission: ${task.title}`,
-    html: decisionEmailHtml({
-      traineeName: trainee.full_name.split(' ')[0],
-      task,
-      decision,
-      feedback,
-      appUrl: appUrl(),
-    }),
-    dedupeKey: `decision:${submissionId}:${decision}:${reviewedAt}`,
-    category: 'decision',
-    traineeId: trainee.id,
-  });
-}
+

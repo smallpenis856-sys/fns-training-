@@ -291,12 +291,7 @@ function buildTestTemplates() {
   return {
     tasks: [
       { label: 'New task', subject: `New task: ${sampleTask.title}`, html: taskEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, kind: 'new', appUrl }) },
-      { label: 'Reminder (1 day before)', subject: `Reminder: ${sampleTask.title} is due tomorrow`, html: taskEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, kind: 'reminder_before', appUrl }) },
-      { label: 'Reminder (deadline day)', subject: `Last day: ${sampleTask.title} is due tonight`, html: taskEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, kind: 'reminder_day', appUrl }) },
-      { label: 'Overdue', subject: `Overdue: ${sampleTask.title}`, html: taskEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, kind: 'overdue', appUrl }) },
-      { label: 'Deadline changed', subject: `Task deadline updated: ${sampleTask.title}`, html: taskEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, kind: 'deadline_changed', appUrl }) },
-      { label: 'Submission approved', subject: `Approved: ${sampleTask.title}`, html: decisionEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, decision: 'approved', feedback: 'Sample feedback for testing.', appUrl }) },
-      { label: 'Submission returned', subject: `Feedback on your submission: ${sampleTask.title}`, html: decisionEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, decision: 'rejected', feedback: 'Sample feedback for testing.', appUrl }) },
+      { label: 'Reminder (2 days before)', subject: `Reminder: ${sampleTask.title} is due in 2 days`, html: taskEmailHtml({ traineeName: 'Test Trainee', task: sampleTask, kind: 'reminder_2days', appUrl }) },
     ],
     events: [
       { label: 'Event', subject: 'Upcoming event: Sample Event', html: eventEmailHtml({ traineeName: 'Test Trainee', event: { ...sampleEventBase, type: 'professional_visit', title: 'Sample Event' }, appUrl }) },
@@ -395,38 +390,15 @@ export function taskEmailHtml({ traineeName, task, kind, appUrl }) {
   const description = task.description ? emailLine('Details', escapeHtml(task.description).replace(/\\n/g, '<br />')) : '';
   const intro = kind === 'new'
     ? 'A new task has been assigned to you!'
-    : kind === 'deadline_changed'
-      ? 'The deadline for your task has been updated. Please note the new date below:'
-      : kind === 'reminder_before'
-        ? 'This is a friendly reminder that your task is due tomorrow. Please review the details below:'
-        : kind === 'reminder_day'
-          ? 'Your task is due today. Please submit your work by the deadline below:'
-          : kind === 'reminder_2days'
-            ? 'This is a friendly reminder that your task is due in 2 days. Please review the details below:'
-            : 'Your task deadline has passed. Late submissions are still accepted, so please submit your work as soon as possible:';
+    : 'This is a friendly reminder that your task is due in 2 days. Please review the details below:';
   return {
     greeting: traineeName,
-    lead: kind === 'new' ? `New task assigned: ${task.title}.` : kind === 'deadline_changed' ? 'Task deadline updated.' : 'Task reminder.',
-    headline: kind === 'new' ? 'Your new task\\nis ready.' : kind === 'deadline_changed' ? 'Your task deadline\\nhas changed.' : kind === 'reminder_before' ? 'Your task is due\\ntomorrow.' : kind === 'reminder_day' ? 'Your task is due\\ntoday.' : kind === 'reminder_2days' ? 'Your task is due\\nin 2 days.' : 'Your task is\\noverdue.',
+    lead: kind === 'new' ? `New task assigned: ${task.title}.` : 'Task reminder.',
+    headline: kind === 'new' ? 'Your new task\\nis ready.' : 'Your task is due\\nin 2 days.',
     body: `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${intro}</p><div>${emailLine('Task', title)}${emailLine(kind === 'new' ? 'Deadline' : 'Date', deadline)}${kind === 'new' ? '' : description}</div>`,
     ctaUrl: appUrl,
     ctaLabel: kind === 'new' ? 'Open Task' : 'Open the app',
-    minimalTask: true,
-  };
-}
-
-export function decisionEmailHtml({ traineeName, task, decision, feedback, appUrl }) {
-  const approved = decision === 'approved';
-  const result = approved ? 'Approved' : 'Returned for revision';
-  const feedbackLine = feedback ? emailLine('Feedback', escapeHtml(feedback).replace(/\\n/g, '<br />')) : '';
-  return {
-    lead: 'Assignment reviewed.',
-    headline: 'Your submission\\nhas been reviewed.',
-    greeting: traineeName,
-    body: `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${approved ? 'Your work has been reviewed. Well done!' : 'Your submission has been reviewed. Please read the feedback and update your work.'}</p><div>${emailLine('Assignment', escapeHtml(task.title))}${emailLine('Result', result)}${feedbackLine}</div>`,
-    ctaUrl: appUrl,
-    ctaLabel: 'Open the app',
-    minimalTask: true,
+    minimalTask: kind === 'new',
   };
 }
 

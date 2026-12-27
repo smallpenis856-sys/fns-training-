@@ -411,7 +411,7 @@ export function taskEmailHtml({ traineeName, task, kind, appUrl }) {
     body: `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${intro}</p><div>${emailLine('Task', title)}${emailLine(kind === 'new' ? 'Deadline' : 'Date', deadline)}${kind === 'new' ? '' : description}</div>`,
     ctaUrl: appUrl,
     ctaLabel: kind === 'new' ? 'Open Task' : 'Open the app',
-    minimalTask: kind === 'new',
+    minimalTask: true,
   };
 }
 
@@ -426,6 +426,7 @@ export function decisionEmailHtml({ traineeName, task, decision, feedback, appUr
     body: `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${approved ? 'Your work has been reviewed. Well done!' : 'Your submission has been reviewed. Please read the feedback and update your work.'}</p><div>${emailLine('Assignment', escapeHtml(task.title))}${emailLine('Result', result)}${feedbackLine}</div>`,
     ctaUrl: appUrl,
     ctaLabel: 'Open the app',
+    minimalTask: true,
   };
 }
 

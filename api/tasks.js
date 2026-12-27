@@ -11,7 +11,7 @@ import {
 import { getActor, logActivity, requireAdmin } from '../server/lib/auth.js';
 import { createTaskUploadTarget } from '../server/lib/upload.js';
 import { skipPastReminders } from '../server/lib/reminders.js';
-import { recomputeTaskPoints } from '../server/lib/points.js';
+import { recomputeTaskPoints, syncWeeklyTaskMarks } from '../server/lib/points.js';
 import { approvalFields, resetApprovalFields, sendPublishedContentEmails } from '../server/lib/approval.js';
 
 const appUrl = () => process.env.APP_URL || process.env.VITE_APP_URL || '';
@@ -300,6 +300,9 @@ export default async function handler(req, res) {
           updated_at: reviewedAt,
         })));
         if (ledgerError) throw ledgerError;
+        for (const submission of insertedSubmissions || []) {
+          await syncWeeklyTaskMarks(submission.trainee_id, task);
+        }
       }
 
       const approvalRequired = task.approval_status === 'pending_approval';

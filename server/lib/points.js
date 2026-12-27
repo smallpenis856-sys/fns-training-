@@ -6,6 +6,61 @@
 //    or Professional Visit.
 import supabase from '../../api/db-client.js';
 
+function submissionPoints(submission) {
+  return submission.is_historical
+    ? submission.awarded_points ?? submission.points_awarded ?? 0
+    : submission.points_is_custom
+    ? submission.points_awarded ?? 0
+    : submission.awarded_points ?? submission.points_awarded ?? 0;
+}
+
+function weekForDeadline(deadlineIso, anchorMs) {
+  const diffDays = (new Date(deadlineIso).getTime() - anchorMs) / 86400000;
+  return Math.min(6, Math.max(1, Math.floor(diffDays / 7) + 1));
+}
+
+// Mark-sheet connection: a week's task marks are the total of the trainee's
+// approved submission points on that week's tasks (the program runs one task
+// per week, weeks counted from the earliest task deadline), capped at the
+// weekly task component maximum of 10. Session/debate marks entered manually
+// on the mark sheet are preserved.
+export async function syncWeeklyTaskMarks(traineeId, task) {
+  if (!traineeId || !task?.deadline) return;
+  const { data: tasks } = await supabase.from('tasks').select('id,deadline');
+  if (!tasks?.length) return;
+  const anchorMs = Math.min(...tasks.map((t) => new Date(t.deadline).getTime()));
+  const week = weekForDeadline(task.deadline, anchorMs);
+  const weekTaskIds = tasks.filter((t) => weekForDeadline(t.deadline, anchorMs) === week).map((t) => t.id);
+  let total = 0;
+  if (weekTaskIds.length) {
+    const { data: subs } = await supabase
+      .from('submissions')
+      .select('*')
+      .eq('trainee_id', traineeId)
+      .eq('status', 'approved')
+      .in('task_id', weekTaskIds);
+    total = (subs || []).reduce((sum, s) => sum + (submissionPoints(s) || 0), 0);
+  }
+  total = Math.max(0, Math.min(10, total));
+  const { data: existing } = await supabase
+    .from('weekly_marks')
+    .select('session_marks,debate_marks')
+    .eq('trainee_id', traineeId)
+    .eq('week', week)
+    .maybeSingle();
+  await supabase.from('weekly_marks').upsert(
+    {
+      trainee_id: traineeId,
+      week,
+      task_marks: total,
+      session_marks: existing?.session_marks ?? 0,
+      debate_marks: week === 6 ? existing?.debate_marks ?? null : null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'trainee_id,week' }
+  );
+}
+
 export async function recomputeTaskPoints(taskId, traineeId) {
   if (!taskId || !traineeId) return;
   const { data: task } = await supabase
@@ -26,26 +81,27 @@ export async function recomputeTaskPoints(taskId, traineeId) {
     .eq('trainee_id', traineeId)
     .eq('source_type', 'task')
     .eq('task_id', taskId);
-  if (!submissions?.length) return;
-
-  const now = new Date().toISOString();
-  const entries = submissions.map((submission) => {
-    const calculated = submission.is_historical
-      ? { points: submission.awarded_points ?? submission.points_awarded ?? 0, reason: 'Historical task points' }
-      : submission.points_is_custom
-      ? { points: submission.points_awarded ?? 0, reason: 'Admin-assigned task points' }
-      : { points: submission.awarded_points ?? submission.points_awarded ?? 0, reason: 'Task points' };
-    return {
+  if (submissions?.length) {
+    const now = new Date().toISOString();
+    const entries = submissions.map((submission) => ({
       trainee_id: traineeId,
       source_type: 'task',
       task_id: taskId,
       submission_id: submission.id,
-      points: calculated.points,
-      reason: calculated.reason,
+      points: submissionPoints(submission),
+      reason: submission.is_historical
+        ? 'Historical task points'
+        : submission.points_is_custom
+        ? 'Admin-assigned task points'
+        : 'Task points',
       updated_at: now,
-    };
-  });
-  await supabase.from('points_ledger').insert(entries);
+    }));
+    await supabase.from('points_ledger').insert(entries);
+  }
+
+  // Keep the mark sheet (weekly_marks) in sync with the review outcome —
+  // also runs when nothing is approved anymore (reject / delete).
+  await syncWeeklyTaskMarks(traineeId, task);
 }
 
 export async function recomputeEventPoints(eventId, traineeId) {

@@ -402,11 +402,13 @@ export function taskEmailHtml({ traineeName, task, kind, appUrl }) {
         ? 'This is a friendly reminder that your task is due tomorrow. Please review the details below:'
         : kind === 'reminder_day'
           ? 'Your task is due today. Please submit your work by the deadline below:'
-          : 'Your task deadline has passed. Late submissions are still accepted, so please submit your work as soon as possible:';
+          : kind === 'reminder_2days'
+            ? 'This is a friendly reminder that your task is due in 2 days. Please review the details below:'
+            : 'Your task deadline has passed. Late submissions are still accepted, so please submit your work as soon as possible:';
   return {
     greeting: traineeName,
     lead: kind === 'new' ? `New task assigned: ${task.title}.` : kind === 'deadline_changed' ? 'Task deadline updated.' : 'Task reminder.',
-    headline: kind === 'new' ? 'Your new task\\nis ready.' : kind === 'deadline_changed' ? 'Your task deadline\\nhas changed.' : kind === 'reminder_before' ? 'Your task is due\\ntomorrow.' : kind === 'reminder_day' ? 'Your task is due\\ntoday.' : 'Your task is\\noverdue.',
+    headline: kind === 'new' ? 'Your new task\\nis ready.' : kind === 'deadline_changed' ? 'Your task deadline\\nhas changed.' : kind === 'reminder_before' ? 'Your task is due\\ntomorrow.' : kind === 'reminder_day' ? 'Your task is due\\ntoday.' : kind === 'reminder_2days' ? 'Your task is due\\nin 2 days.' : 'Your task is\\noverdue.',
     body: `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#4b5563">${intro}</p><div>${emailLine('Task', title)}${emailLine(kind === 'new' ? 'Deadline' : 'Date', deadline)}${kind === 'new' ? '' : description}</div>`,
     ctaUrl: appUrl,
     ctaLabel: kind === 'new' ? 'Open Task' : 'Open the app',

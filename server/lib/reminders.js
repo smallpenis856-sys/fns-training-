@@ -1,9 +1,7 @@
 // Automatic reminder engine (no manual reminder button anywhere).
 // Per trainee + task:
-//   1. New task email        — sent immediately when the task is assigned
-//   2. Reminder 1 day before — ~9:00 AM Asia/Karachi
-//   3. Reminder on deadline day
-//   4. ONE overdue reminder, the day after the deadline (once, never repeated)
+//   1. New task email   — sent immediately when the task is assigned
+//   2. ONE due reminder — 2 days before the deadline, ~9:00 AM Asia/Karachi
 // Reminders stop as soon as the trainee has a submission waiting for review,
 // stop permanently after an approval, and resume (only the ones not sent yet)
 // after a rejection.
@@ -29,17 +27,11 @@ export function appUrl() {
 function reminderPlan(deadlineIso) {
   const hour = reminderHour();
   const d = pktDateString(new Date(deadlineIso));
-  return [
-    { kind: 'reminder_before', at: pktAt(addDays(d, -1), hour) },
-    { kind: 'reminder_day', at: pktAt(d, hour) },
-    { kind: 'overdue', at: pktAt(addDays(d, 1), hour) },
-  ];
+  return [{ kind: 'reminder_2days', at: pktAt(addDays(d, -2), hour) }];
 }
 
 const SUBJECT = {
-  reminder_before: (task) => `Reminder: ${task.title} is due tomorrow`,
-  reminder_day: (task) => `Last day: ${task.title} is due tonight`,
-  overdue: (task) => `Overdue: ${task.title}`,
+  reminder_2days: (task) => `Reminder: ${task.title} is due in 2 days`,
 };
 
 /**
@@ -146,8 +138,8 @@ export async function runReminderSweep({ force = false } = {}) {
     }
 
     // Post-deadline summary for the Admin Officer (once per task).
-    const overdueAt = plan[2].at;
-    if (overdueAt.getTime() <= now.getTime()) {
+    const summaryAt = pktAt(addDays(pktDateString(new Date(task.deadline)), 1), hour);
+    if (summaryAt.getTime() <= now.getTime()) {
       const key = `postdeadline:${task.id}`;
       if (!(await hasLog(key))) {
         const lateCount = (submissions || []).filter(

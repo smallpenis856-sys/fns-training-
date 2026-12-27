@@ -101,28 +101,39 @@ function SubmissionRow({
         ) : null}
       </div>
 
-      <ul className="mt-2 space-y-1">
-        {submission.files.map((file) => (
-          <li key={file.id} className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <FileText className="h-3.5 w-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 truncate break-anywhere">{file.file_name}</span>
-            <span className="hidden shrink-0 min-[420px]:inline">{formatDate(file.uploaded_at)}</span>
-            {onPreview ? (
-              <button
-                type="button"
-                disabled={previewBusyId === file.id}
-                onClick={() => void previewFile(file)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              >
-                <Eye className="h-3.5 w-3.5" />
-                {previewBusyId === file.id ? 'Opening…' : 'Preview'}
-              </button>
-            ) : (
-              <span className="ml-auto shrink-0 min-[420px]:ml-0">{formatDate(file.uploaded_at)}</span>
-            )}
-          </li>
-        ))}
-      </ul>
+      {submission.files.length > 0 ? (
+        <ul className="mt-2 space-y-2">
+          {submission.files.map((file) => (
+            <li key={file.id} className="text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex items-start gap-2">
+                <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 break-all font-medium text-slate-700 dark:text-slate-200">{file.file_name}</span>
+                {onPreview ? (
+                  <button
+                    type="button"
+                    disabled={previewBusyId === file.id}
+                    onClick={() => void previewFile(file)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    {previewBusyId === file.id ? 'Opening…' : 'Preview'}
+                  </button>
+                ) : null}
+              </div>
+              <p className="mt-0.5 pl-5 text-[11px]">
+                {formatDate(file.uploaded_at)}
+                {file.size_bytes ? ` · ${formatBytes(file.size_bytes)}` : ''}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          {submission.is_historical
+            ? 'This is an imported submission — no file is on record for it.'
+            : 'No file is attached to this submission. Its marks were recorded by the Admin Officer.'}
+        </p>
+      )}
 
       {submission.feedback ? (
         <div className="mt-2 flex gap-2 rounded-lg bg-slate-50 p-2.5 text-xs leading-relaxed text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">

@@ -47,7 +47,9 @@ async function traineeView(actor, settings) {
   const mySubs = submissions || [];
   const enrichedTasks = (tasks || []).map((t) => {
     const taskSubs = mySubs.filter((s) => s.task_id === t.id);
-    const locked = taskSubs.length > 0;
+    // Locked only while a submission is awaiting review or approved.
+    // A rejected submission unlocks the task so it can be done again.
+    const locked = taskSubs.some((s) => s.status === 'submitted' || s.status === 'approved');
     const historicalSubmission = taskSubs.find((submission) => submission.is_historical);
     return {
     ...t,

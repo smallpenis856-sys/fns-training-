@@ -207,12 +207,15 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
         : 'border-amber-300 dark:border-amber-900/70'
       : '';
 
-  if (submitted) {
+  // Collapsed card only while awaiting review or approved. A rejected
+  // submission falls through to the full card so the trainee sees the
+  // feedback and can submit again.
+  if (submitted && (status === 'submitted' || status === 'approved')) {
     return (
       <Card id={`task-${task.id}`} className={`overflow-hidden rounded-2xl border-emerald-300 dark:border-emerald-900/70 ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
         <div className="space-y-1 p-3.5">
           <h2 className="break-words text-base font-bold leading-snug text-gray-900 dark:text-slate-50">{task.title}</h2>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#146C38] dark:text-emerald-300"><Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />Submitted</span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#146C38] dark:text-emerald-300"><Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />{status === 'approved' ? 'Approved' : 'Submitted'}</span>
         </div>
       </Card>
     );

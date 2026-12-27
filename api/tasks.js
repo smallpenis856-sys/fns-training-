@@ -57,7 +57,8 @@ export default async function handler(req, res) {
             .eq('trainee_id', actor.id)
             .maybeSingle();
           if (!assignment) return res.status(403).json({ error: 'This task is not assigned to you.' });
-          const { data: submitted } = await supabase.from('submissions').select('id').eq('task_id', file.task_id).eq('trainee_id', actor.id).limit(1);
+          // Rejected submissions unlock the task files again for a retry.
+          const { data: submitted } = await supabase.from('submissions').select('id').eq('task_id', file.task_id).eq('trainee_id', actor.id).in('status', ['submitted', 'approved']).limit(1);
           if (submitted?.length) return res.status(403).json({ error: 'Submitted assignments are locked.' });
         }
         const { data, error } = await supabase.storage
@@ -173,7 +174,8 @@ export default async function handler(req, res) {
         const tFiles = filesByTask.get(t.id) || [];
         const tAssignments = assignmentsByTask.get(t.id) || [];
         const tSubs = subsByTask.get(t.id) || [];
-        const locked = !isAdmin && tSubs.some((s) => s.trainee_id === actor.id);
+        // Locked only while awaiting review or approved; rejected unlocks.
+        const locked = !isAdmin && tSubs.some((s) => s.trainee_id === actor.id && (s.status === 'submitted' || s.status === 'approved'));
         const historicalSubmission = tSubs.find((s) => s.trainee_id === actor.id && s.is_historical);
         return {
           ...t,

@@ -270,22 +270,6 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
                 <p className="break-anywhere font-medium"><span className="font-bold">Admin comment:</span> {submitted.feedback}</p>
               </div>
             ) : null}
-            {submitted.files.length > 0 ? (
-              <ul className="mt-2.5 space-y-2">
-                {submitted.files.map((file) => (
-                  <li key={file.id} className="text-xs text-slate-500 dark:text-slate-400">
-                    <div className="flex items-start gap-2">
-                      <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span className="min-w-0 flex-1 break-all font-medium text-slate-700 dark:text-slate-200">{file.file_name}</span>
-                    </div>
-                    <p className="mt-0.5 pl-5 text-[11px]">
-                      {formatDate(file.uploaded_at)}
-                      {file.size_bytes ? ` · ${formatBytes(file.size_bytes)}` : ''}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
             {submitted.status === 'submitted' ? (
               <div className="mt-2 flex justify-end">
                 <button

@@ -15,7 +15,7 @@ import {
   MessageSquare,
   Timer,
 } from 'lucide-react';
-import type { Submission, SubmissionFileMeta, Task, TaskFile } from '../../lib/types';
+import type { Submission, Task, TaskFile } from '../../lib/types';
 import { countdown, formatBytes, formatDate } from '../../lib/format';
 import { isOverdue, latestSubmission, taskStatus } from '../../lib/taskStatus';
 import { apiGet, apiSend } from '../../lib/api';
@@ -40,26 +40,13 @@ interface Props {
 function SubmissionRow({
   submission,
   onChanged,
-  onPreview,
 }: {
   submission: Submission;
   onChanged: () => void | Promise<void>;
-  onPreview?: (file: SubmissionFileMeta) => Promise<void>;
 }) {
   const toast = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [previewBusyId, setPreviewBusyId] = useState<number | null>(null);
-
-  const previewFile = async (file: SubmissionFileMeta) => {
-    if (!onPreview) return;
-    setPreviewBusyId(file.id);
-    try {
-      await onPreview(file);
-    } finally {
-      setPreviewBusyId(null);
-    }
-  };
 
   const remove = async () => {
     setBusy(true);
@@ -108,17 +95,6 @@ function SubmissionRow({
               <div className="flex items-start gap-2">
                 <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span className="min-w-0 flex-1 break-all font-medium text-slate-700 dark:text-slate-200">{file.file_name}</span>
-                {onPreview ? (
-                  <button
-                    type="button"
-                    disabled={previewBusyId === file.id}
-                    onClick={() => void previewFile(file)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    {previewBusyId === file.id ? 'Opening…' : 'Preview'}
-                  </button>
-                ) : null}
               </div>
               <p className="mt-0.5 pl-5 text-[11px]">
                 {formatDate(file.uploaded_at)}
@@ -136,9 +112,9 @@ function SubmissionRow({
       )}
 
       {submission.feedback ? (
-        <div className="mt-2 flex gap-2 rounded-lg bg-slate-50 p-2.5 text-xs leading-relaxed text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
-          <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600" />
-          <span className="break-anywhere">{submission.feedback}</span>
+        <div className="mt-2 flex gap-2 rounded-lg border border-emerald-300 bg-emerald-50/70 p-3 text-sm leading-relaxed text-slate-800 dark:border-emerald-700 dark:bg-emerald-950/30 dark:text-slate-100">
+          <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
+          <span className="break-anywhere font-medium">{submission.feedback}</span>
         </div>
       ) : null}
 
@@ -204,43 +180,6 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
       toast.push(err instanceof Error ? err.message : 'Could not open the file.', 'error');
     } finally {
       setLoadingFile(null);
-    }
-  };
-
-  // Preview of the trainee's own submitted file (same viewer the Admin
-  // Officer uses). Drive files open via their Drive id; Supabase files get
-  // a short-lived signed link from the server after an ownership check.
-  const openSubmissionFile = async (file: SubmissionFileMeta) => {
-    try {
-      if (file.provider === 'drive' && file.drive_file_id) {
-        setPreview({
-          name: file.file_name,
-          url: null,
-          mime: file.mime_type,
-          size: file.size_bytes,
-          provider: 'drive',
-          driveFileId: file.drive_file_id,
-        });
-        return;
-      }
-      const res = await apiGet<{
-        url: string | null;
-        file_name: string;
-        mime_type: string | null;
-        size_bytes: number | null;
-        provider: string;
-        drive_file_id: string | null;
-      }>(`/api/submissions?action=file-url&fileId=${file.id}`);
-      setPreview({
-        name: res.file_name,
-        url: res.url,
-        mime: res.mime_type,
-        size: res.size_bytes,
-        provider: res.provider === 'drive' ? 'drive' : 'supabase',
-        driveFileId: res.drive_file_id,
-      });
-    } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Could not open the file.', 'error');
     }
   };
 
@@ -326,9 +265,9 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
               ) : null}
             </div>
             {submitted.feedback ? (
-              <div className="mt-2.5 flex gap-2 rounded-lg border border-emerald-300 bg-emerald-50/70 p-2.5 text-xs leading-relaxed text-slate-700 dark:border-emerald-700 dark:bg-emerald-950/30 dark:text-slate-200">
-                <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600" />
-                <p className="break-anywhere"><span className="font-semibold">Admin comment:</span> {submitted.feedback}</p>
+              <div className="mt-2.5 flex gap-2 rounded-lg border border-emerald-300 bg-emerald-50/70 p-3 text-sm leading-relaxed text-slate-800 dark:border-emerald-700 dark:bg-emerald-950/30 dark:text-slate-100">
+                <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
+                <p className="break-anywhere font-medium"><span className="font-bold">Admin comment:</span> {submitted.feedback}</p>
               </div>
             ) : null}
             {submitted.files.length > 0 ? (
@@ -338,15 +277,6 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
                     <div className="flex items-start gap-2">
                       <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <span className="min-w-0 flex-1 break-all font-medium text-slate-700 dark:text-slate-200">{file.file_name}</span>
-                      <button
-                        type="button"
-                        disabled={loadingFile === file.id}
-                        onClick={() => { setLoadingFile(file.id); void openSubmissionFile(file).finally(() => setLoadingFile(null)); }}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        {loadingFile === file.id ? 'Opening…' : 'Preview'}
-                      </button>
                     </div>
                     <p className="mt-0.5 pl-5 text-[11px]">
                       {formatDate(file.uploaded_at)}
@@ -378,7 +308,6 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
                     key={submission.id}
                     submission={submission}
                     onChanged={onChanged}
-                    onPreview={openSubmissionFile}
                   />
                 ))}
               </ul>
@@ -564,7 +493,6 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
                       key={submission.id}
                       submission={submission}
                       onChanged={onChanged}
-                      onPreview={openSubmissionFile}
                     />
                   ))}
                 </ul>

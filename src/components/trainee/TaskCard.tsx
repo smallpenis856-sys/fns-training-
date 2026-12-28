@@ -288,19 +288,52 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
     return (
       <>
         <Card id={`task-${task.id}`} className={`overflow-hidden rounded-2xl border-emerald-300 dark:border-emerald-900/70 ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
-          <div className="flex items-start justify-between gap-3 p-3.5">
-            <div className="space-y-1">
-              <h2 className="break-words text-base font-bold leading-snug text-gray-900 dark:text-slate-50">{task.title}</h2>
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#146C38] dark:text-emerald-300"><Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />{status === 'approved' ? 'Approved' : 'Submitted'}</span>
+          <div className="p-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h2 className="break-words text-base font-bold leading-snug text-gray-900 dark:text-slate-50">{task.title}</h2>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#146C38] dark:text-emerald-300"><Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />{status === 'approved' ? 'Approved' : 'Submitted'}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+              >
+                {expanded ? 'Hide file' : 'View file'}
+                <ChevronDown className={`h-3.5 w-3.5 transition ${expanded ? 'rotate-180' : ''}`} />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
-            >
-              {expanded ? 'Hide file' : 'View file'}
-              <ChevronDown className={`h-3.5 w-3.5 transition ${expanded ? 'rotate-180' : ''}`} />
-            </button>
+            {submitted.feedback ? (
+              <div className="mt-2.5 flex gap-2 rounded-lg bg-slate-50 p-2.5 text-xs leading-relaxed text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600" />
+                <p className="break-anywhere"><span className="font-semibold">Admin comment:</span> {submitted.feedback}</p>
+              </div>
+            ) : null}
+            {submitted.files.length > 0 ? (
+              <ul className="mt-2.5 space-y-2">
+                {submitted.files.map((file) => (
+                  <li key={file.id} className="text-xs text-slate-500 dark:text-slate-400">
+                    <div className="flex items-start gap-2">
+                      <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span className="min-w-0 flex-1 break-all font-medium text-slate-700 dark:text-slate-200">{file.file_name}</span>
+                      <button
+                        type="button"
+                        disabled={loadingFile === file.id}
+                        onClick={() => { setLoadingFile(file.id); void openSubmissionFile(file).finally(() => setLoadingFile(null)); }}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        {loadingFile === file.id ? 'Opening…' : 'Preview'}
+                      </button>
+                    </div>
+                    <p className="mt-0.5 pl-5 text-[11px]">
+                      {formatDate(file.uploaded_at)}
+                      {file.size_bytes ? ` · ${formatBytes(file.size_bytes)}` : ''}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
           {expanded ? (
             <div className="border-t border-emerald-100 p-3.5 dark:border-emerald-900/50">

@@ -227,7 +227,7 @@ export default async function handler(req, res) {
     if (req.method === 'POST' && req.query.part === 'notification-read') {
       if (actor.role !== 'trainee') return res.status(403).json({ error: 'Trainee access required.' });
       const notificationId = String(req.body?.notificationId || '').trim();
-      if (!/^(task|event):\d+$/.test(notificationId)) return res.status(400).json({ error: 'Invalid notification.' });
+      if (!/^(task|event|comment):\d+$/.test(notificationId)) return res.status(400).json({ error: 'Invalid notification.' });
       const { error } = await supabase.from('notification_reads').upsert(
         { trainee_id: actor.id, notification_id: notificationId },
         { onConflict: 'trainee_id,notification_id', ignoreDuplicates: true }

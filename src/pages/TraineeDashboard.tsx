@@ -85,6 +85,23 @@ export default function TraineeDashboard() {
       const timer = countdown(task.deadline, now);
       if (timer.ms < 48 * 3600000) list.push({ id: notificationId, notificationId, targetType: 'task', targetId: task.id, title: task.title, kind: 'due', detail: timer.text });
     });
+    // Admin comments on reviewed submissions stay in the bell until the
+    // trainee opens them (then they are marked read, like task/event notices).
+    data.tasks.forEach((task) => {
+      (task.submissions || []).forEach((submission) => {
+        if (submission.status !== 'approved' && submission.status !== 'rejected') return;
+        const feedback = (submission.feedback || '').trim();
+        if (!feedback) return;
+        const notificationId = `comment:${submission.id}`;
+        if (readIds.has(notificationId)) return;
+        list.push({
+          id: notificationId, notificationId, targetType: 'task', targetId: task.id,
+          title: submission.status === 'approved' ? 'Admin comment on your submission' : 'Submission returned — admin comment',
+          kind: 'feedback',
+          detail: feedback.length > 110 ? `${feedback.slice(0, 110)}…` : feedback,
+        });
+      });
+    });
     data.events.forEach((event) => {
       if (event.type === 'professional_visit' && !data.profile.is_lahore) return;
       if (event.type === 'announcement' && !event.is_pinned) return;
@@ -103,7 +120,7 @@ export default function TraineeDashboard() {
   const waHref = whatsappLink(settings?.admin_whatsapp || data?.settings.admin_whatsapp || '', `Hi, I am ${profile?.full_name || ''} (username: ${profile?.username || ''}). I need help with: `);
   const go = (path: string) => { setStudentNavOpen(false); setAccountMenuOpen(false); navigate(path); };
   const openNotice = async (notice: Notice) => {
-    if (notice.kind !== 'feedback') {
+    if (notice.kind !== 'feedback' || notice.notificationId.startsWith('comment:')) {
       try {
         await apiSend('/api/dashboard?part=notification-read', 'POST', { notificationId: notice.notificationId });
         setData((current) => current ? { ...current, notification_reads: [...new Set([...(current.notification_reads || []), notice.notificationId])] } : current);

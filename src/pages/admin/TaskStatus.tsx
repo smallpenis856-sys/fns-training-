@@ -161,7 +161,7 @@ export default function TaskStatus() {
                           to={`/admin/review/${row.latest_submission_id}`}
                           className="text-xs font-bold text-teal-600 hover:underline"
                         >
-                          Review
+                          {row.status === 'submitted' ? 'Review' : 'View'}
                         </Link>
                       ) : null}
                     </td>

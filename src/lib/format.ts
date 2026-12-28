@@ -161,6 +161,7 @@ export function activityLabel(action: string): string {
     submission: 'Submission',
     submission_approved: 'Approved',
     submission_rejected: 'Rejected',
+    submission_feedback: 'Comment added',
     submission_deleted: 'Submission deleted',
     file_download: 'File opened',
     task_created: 'Task created',

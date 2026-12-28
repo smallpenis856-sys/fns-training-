@@ -31,6 +31,8 @@ export default function ReviewDetail() {
   const [lateSubmission, setLateSubmission] = useState(false);
   const [pointsAwarded, setPointsAwarded] = useState('0');
   const [feedback, setFeedback] = useState('');
+  const [commentText, setCommentText] = useState('');
+  const [commentBusy, setCommentBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<PreviewFile | null>(null);
   const [formError, setFormError] = useState('');
@@ -47,6 +49,7 @@ export default function ReviewDetail() {
       setLateSubmission(Boolean(data.submission.is_late));
       setPointsAwarded(String(data.submission.points_is_custom ? data.submission.points_awarded ?? 0 : data.submission.task?.default_points ?? 0));
       setFeedback(data.submission.feedback || '');
+      setCommentText(data.submission.feedback || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load this submission.');
     } finally {
@@ -76,8 +79,8 @@ export default function ReviewDetail() {
       });
       toast.push(
         decision === 'approved'
-          ? `Approved and awarded ${pointsAwarded} points. The trainee has been emailed.`
-          : 'Rejected. The trainee has been emailed your feedback.',
+          ? `Approved and awarded ${pointsAwarded} points.`
+          : 'Rejected.',
         'success'
       );
       if (approveNext && decision === 'approved') {
@@ -89,6 +92,25 @@ export default function ReviewDetail() {
       toast.push(err instanceof Error ? err.message : 'Could not save the decision.', 'error');
     } finally {
       setBusy(false);
+    }
+  };
+
+  // Comment-only save for already-reviewed submissions — status and
+  // points stay exactly as they are.
+  const saveComment = async () => {
+    if (!submission) return;
+    setCommentBusy(true);
+    try {
+      await apiSend('/api/submissions?action=feedback', 'POST', {
+        submissionId: submission.id,
+        feedback: commentText,
+      });
+      toast.push('Comment saved. The trainee will see it on their task page.', 'success');
+      await load();
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not save the comment.', 'error');
+    } finally {
+      setCommentBusy(false);
     }
   };
 
@@ -248,6 +270,31 @@ export default function ReviewDetail() {
           </ul>
         )}
       </Card>
+
+      {alreadyReviewed ? (
+        <Card className="p-5">
+          <h2 className="mb-1 text-base font-extrabold text-slate-900 dark:text-slate-50">
+            Add / edit comment
+          </h2>
+          <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
+            This submission is already {submission.status}
+            {submission.status === 'approved' && submission.points_is_custom ? ` with ${submission.points_awarded ?? 0} points` : ''}.
+            Saving a comment will not change its status or marks — the trainee will see it on their task page.
+          </p>
+          <Field label="Comment for trainee">
+            <textarea
+              className={`${inputClass} min-h-28`}
+              value={commentText}
+              onChange={(event) => setCommentText(event.target.value)}
+              placeholder="Write your comment for the trainee…"
+            />
+          </Field>
+          <div className="mt-3 flex flex-wrap gap-2">{['Well done, neat work!', 'PDF form incomplete, please fill all fields and re-submit.', 'Video link/file is unclear.', 'Please add more detail to your answers.', 'Please review the instructions and try again.'].map((text) => <button key={text} type="button" onClick={() => setCommentText(text)} className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:border-teal-500 dark:border-slate-700">{text}</button>)}</div>
+          <Button className="mt-4" size="lg" block loading={commentBusy} onClick={() => void saveComment()}>
+            Save comment
+          </Button>
+        </Card>
+      ) : null}
 
       <Card className="p-5">
         <h2 className="mb-1 text-base font-extrabold text-slate-900 dark:text-slate-50">

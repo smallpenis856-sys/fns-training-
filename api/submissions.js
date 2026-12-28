@@ -157,6 +157,41 @@ export default async function handler(req, res) {
         return res.status(200).json({ ...target, driveReady: await isDriveReady() });
       }
 
+      if (action === 'feedback') {
+        // Add/edit the comment on an already-reviewed submission without
+        // touching its status, points, or late flag.
+        const admin = await requireAdmin(req, res);
+        if (!admin) return;
+        const submissionId = Number(body.submissionId);
+        const feedback = String(body.feedback || '').trim().slice(0, 5000);
+
+        const { data: sub } = await supabase
+          .from('submissions')
+          .select('id,task_id,trainee_id,status')
+          .eq('id', submissionId)
+          .maybeSingle();
+        if (!sub) return res.status(404).json({ error: 'Submission not found.' });
+
+        const { data: updated, error } = await supabase
+          .from('submissions')
+          .update({ feedback })
+          .eq('id', submissionId)
+          .select()
+          .single();
+        if (error) throw error;
+
+        const { data: task } = await supabase.from('tasks').select('title').eq('id', sub.task_id).maybeSingle();
+        const { data: trainee } = await supabase.from('profiles').select('full_name').eq('id', sub.trainee_id).maybeSingle();
+        await logActivity({
+          actorId: admin.id,
+          actorName: admin.full_name,
+          action: 'submission_feedback',
+          detail: `${feedback ? 'Added/updated comment' : 'Cleared comment'} on the ${sub.status} submission of ${trainee?.full_name || 'a trainee'} for "${task?.title || ''}"`,
+        });
+
+        return res.status(200).json({ submission: updated });
+      }
+
       if (action === 'review') {
         const admin = await requireAdmin(req, res);
         if (!admin) return;

@@ -167,6 +167,8 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
   const [submitting, setSubmitting] = useState(false);
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
   const [loadingFile, setLoadingFile] = useState<number | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deletingLatest, setDeletingLatest] = useState(false);
 
   const status = taskStatus(task);
   const overdue = isOverdue(task, now);
@@ -242,6 +244,21 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
     }
   };
 
+  const deleteLatestSubmission = async () => {
+    if (!submitted) return;
+    setDeletingLatest(true);
+    try {
+      await apiSend('/api/submissions', 'DELETE', { id: submitted.id });
+      toast.push('Submission deleted.', 'success');
+      setDeleteConfirmOpen(false);
+      await onChanged();
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not delete.', 'error');
+    } finally {
+      setDeletingLatest(false);
+    }
+  };
+
   const cleanFilePart = (value: string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '');
   const uploadNamed = (file: File, progress: (fraction: number) => void) => {
     const week = task.title.match(/week\s*(\d+)/i)?.[1];
@@ -285,6 +302,9 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
   // submission falls through to the full card so the trainee sees the
   // feedback and can submit again.
   if (submitted && (status === 'submitted' || status === 'approved')) {
+    // The card face already shows the latest submission's comment and files,
+    // so the expanded section only lists earlier attempts (no duplication).
+    const earlierSubmissions = task.submissions.filter((s) => s.id !== submitted.id);
     return (
       <>
         <Card id={`task-${task.id}`} className={`overflow-hidden rounded-2xl border-emerald-300 dark:border-emerald-900/70 ${highlighted ? 'ring-4 ring-teal-400 ring-offset-2' : ''}`}>
@@ -294,17 +314,19 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
                 <h2 className="break-words text-base font-bold leading-snug text-gray-900 dark:text-slate-50">{task.title}</h2>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#146C38] dark:text-emerald-300"><Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />{status === 'approved' ? 'Approved' : 'Submitted'}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => setExpanded((v) => !v)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
-              >
-                {expanded ? 'Hide file' : 'View file'}
-                <ChevronDown className={`h-3.5 w-3.5 transition ${expanded ? 'rotate-180' : ''}`} />
-              </button>
+              {earlierSubmissions.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setExpanded((v) => !v)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+                >
+                  {expanded ? 'Hide' : 'Earlier submissions'}
+                  <ChevronDown className={`h-3.5 w-3.5 transition ${expanded ? 'rotate-180' : ''}`} />
+                </button>
+              ) : null}
             </div>
             {submitted.feedback ? (
-              <div className="mt-2.5 flex gap-2 rounded-lg bg-slate-50 p-2.5 text-xs leading-relaxed text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+              <div className="mt-2.5 flex gap-2 rounded-lg border border-emerald-300 bg-emerald-50/70 p-2.5 text-xs leading-relaxed text-slate-700 dark:border-emerald-700 dark:bg-emerald-950/30 dark:text-slate-200">
                 <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600" />
                 <p className="break-anywhere"><span className="font-semibold">Admin comment:</span> {submitted.feedback}</p>
               </div>
@@ -334,12 +356,24 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
                 ))}
               </ul>
             ) : null}
+            {submitted.status === 'submitted' ? (
+              <div className="mt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirmOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete submission
+                </button>
+              </div>
+            ) : null}
           </div>
-          {expanded ? (
+          {expanded && earlierSubmissions.length > 0 ? (
             <div className="border-t border-emerald-100 p-3.5 dark:border-emerald-900/50">
-              <h3 className="mb-2 text-sm font-bold text-slate-800 dark:text-slate-100">Your submitted file(s)</h3>
+              <h3 className="mb-2 text-sm font-bold text-slate-800 dark:text-slate-100">Earlier submissions</h3>
               <ul className="space-y-2">
-                {task.submissions.map((submission) => (
+                {earlierSubmissions.map((submission) => (
                   <SubmissionRow
                     key={submission.id}
                     submission={submission}
@@ -351,6 +385,16 @@ export function TaskCard({ task, now, variant, onChanged, highlighted = false }:
             </div>
           ) : null}
         </Card>
+        <ConfirmDialog
+          open={deleteConfirmOpen}
+          title="Delete this submission?"
+          message="Your uploaded files for this submission will be removed. You can upload again before the Admin Officer reviews it."
+          confirmLabel="Delete submission"
+          danger
+          busy={deletingLatest}
+          onConfirm={() => void deleteLatestSubmission()}
+          onCancel={() => setDeleteConfirmOpen(false)}
+        />
         <FilePreview file={preview} onClose={() => setPreview(null)} />
       </>
     );
